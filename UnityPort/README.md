@@ -1,53 +1,63 @@
-# Commonspoly Unity — base de migración
+# Commonspoly Unity — proyecto de migración
 
-Esta carpeta inicia la migración del juego web Commonspoly 2026 a Unity. El proyecto original React/TypeScript permanece intacto; esta base vive en la rama `unity-port-foundation`.
+Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción del juego web Commonspoly 2026. El repositorio original permanece intacto; todo el trabajo vive en la rama `unity-port-foundation`.
 
-## Estado honesto
-Esta entrega contiene contratos de dominio y arquitectura inicial, no una conversión completa del motor ni un juego listo para publicar. Las reglas de producción deben portarse desde `src/store/gameEngine.ts` y sus módulos auxiliares, conservando sus resultados y cubriéndolos con pruebas de paridad.
+## Estado de esta entrega
 
-## Objetivos confirmados
-- Recreación fiel de las reglas y contenidos existentes.
-- Presentación 3D optimizada y escalable.
-- Modo individual, IA, multijugador local y online.
-- Plataformas: Windows, Linux, WebGL/itch.io, Steam Deck, Android y, sujeto a programas/SDK/certificación, Nintendo Switch, PS5 y Xbox Series X|S.
+**Base Unity importable + motor C# parcial + prototipo de tablero 3D.** No es todavía una versión final ni está certificada para distribución.
+
+### Incluido
+- Estructura Unity con versión fijada en `6000.3.30f1`.
+- Universal Render Pipeline 17.3.0 declarado como dependencia del proyecto.
+- Núcleo de dominio C# separado de UnityEngine.
+- Tablero original de 57 nodos, 8 personajes oficiales y textos de 44 cartas.
+- Efectos de las 44 cartas, barajado determinista y RNG Mulberry32.
+- Setup, asignación de estados iniciales, movimiento del perímetro y columnas del Ágora.
+- Acciones de recursos, reputación, casillas especiales, especuladores, ciclo de ronda y reglas de victoria.
+- Primer renderer 3D procedural que crea casillas y fichas a partir del estado de dominio.
+- Pruebas EditMode para datos y transiciones centrales.
+
+### Aún pendiente
+- Ejecutar importación y compilación en Unity Editor.
+- Ejecutar realmente las pruebas EditMode y corregir cualquier diferencia detectada.
+- Terminar portabilidad de reglas ampliadas: crisis dinámicas, clima avanzado, eventos, reputación contextual, votaciones vecinales, logros, estadísticas y replay.
+- Completar toma de decisiones de IA y el bucle completo de interfaz.
+- Implementar networking autoritativo, salas, reconexión, chat y persistencia multiplataforma.
+- Reconstruir arte, animación, sonido, accesibilidad y localización.
+- Crear perfiles de rendimiento y builds por plataforma.
+
+## Abrir el proyecto
+
+1. Instalar Unity Hub.
+2. Instalar **Unity 6.3 LTS, versión 6000.3.30f1**. Se eligió LTS para fijar una base soportada para producción; Unity indica soporte de 6.3 LTS hasta diciembre de 2027.
+3. En Unity Hub, seleccionar **Add / Open project** y elegir esta carpeta `UnityPort` (la que contiene `Assets`, `Packages` y `ProjectSettings`).
+4. Esperar la resolución de los paquetes declarados en `Packages/manifest.json`.
+5. En el menú del Editor, ejecutar **Commonspoly → Prototype → Create 3D Board Scene**.
+6. Abrir `Assets/Scenes/CommonspolyPrototype.unity` si no queda abierta automáticamente y pulsar Play.
+
+El menú de prototipo genera la escena y registra la escena en Build Settings. El renderer usa geometría procedural temporal; no pretende ser el arte final.
+
+## Universal Render Pipeline
+
+El paquete URP está declarado en el manifiesto. Tras la primera importación, crear un URP Pipeline Asset desde el menú de creación de Rendering y asignarlo en **Project Settings → Graphics** y en los niveles de calidad de **Project Settings → Quality**. Unity separa la instalación del paquete de la asignación del pipeline en el proyecto; revisar la configuración al abrirlo.
+
+El renderer 3D intenta usar el shader URP/Lit cuando hay un pipeline SRP activo y usa Standard como fallback de vista previa mientras el proyecto no esté configurado con URP.
+
+## Ejecutar las pruebas
+
+En Unity Editor: **Window → General → Test Runner → EditMode → Run All**. La suite está en `Assets/Commonspoly/Tests/Editor`.
+
+Estas pruebas están incorporadas al repositorio, pero todavía no se han ejecutado en una instalación real de Unity en esta sesión. La primera importación debe tratarse como paso de verificación.
 
 ## Arquitectura
-- `Assets/Commonspoly/Core`: modelo de dominio, estado, reglas puras y aleatoriedad reproducible.
-- `Gameplay`: orquestación de turnos, fases y acciones.
-- `Board`: tablero, casillas y representación visual.
-- `AI`: decisiones de bots.
-- `Online`: sincronización autoritativa y salas; no acoplada al motor.
-- `Persistence`: guardado versionado y migraciones.
-- `Presentation`: UI, animaciones, audio, clima y cámara.
-- `Platforms`: adaptadores de entrada, almacenamiento, red y ciclo de vida.
 
-## Reglas que ya aparecen en el dominio original
-- Bienes: Salud, Urbanos, Conocimiento y Medioambiente.
-- Estados de bienes: Privado, Público y Común.
-- Dificultades: MAD_MAX, EN_TRANSICION y COMUNLANDIA.
-- Reglaset: OFICIAL y EXPANDED.
-- Fases: título, configuración, carta global, turno, tirada, movimiento, decisión de casilla, Ágora, turno de especuladores, transición y fin.
-- Recursos de jugador: Bienestar y Legitimidad.
-- 20 rondas, hasta 8 participantes y tablero de 57 nodos (validar los datos exactos al portar `src/data/tiles.ts`).
+- `Assets/Commonspoly/Core`: modelo, reglas, RNG y catálogos sin dependencias de UnityEngine.
+- `Assets/Commonspoly/Presentation`: vista 3D y sesión de escena.
+- `Assets/Commonspoly/Editor`: herramientas para generar escenas y configuración de desarrollo.
+- `Assets/Commonspoly/Tests`: pruebas automatizadas del núcleo.
 
-## Criterio de fidelidad
-No simplificar eventos, cartas, crisis, reputación, clima, especuladores, decisiones vecinales, estadísticas, logros, replay ni reglas ampliadas. Cada módulo TypeScript deberá tener un equivalente C# y pruebas de paridad. No reemplazar contenido original con datos inventados.
+## Modos y plataformas previstos
 
-## Abrir en Unity
-1. Crear/abrir un proyecto Unity 6 LTS con plantilla 3D URP.
-2. Copiar el contenido de `Assets` de esta carpeta al `Assets` del proyecto.
-3. Activar Input System y TextMeshPro desde Package Manager cuando se incorporen las capas de presentación.
-4. Ejecutar EditMode tests antes de integrar reglas portadas.
+El modelo distingue modo individual contra bots, multijugador local y multijugador online. El modo online todavía necesita una capa de autoridad de servidor y sincronización; declarar el modo no equivale a tener salas online implementadas.
 
-## Siguientes hitos
-1. Inventario exhaustivo de reglas y contenidos (cartas, personajes, casillas, eventos).
-2. Portar el motor de estado/turnos y RNG con pruebas de paridad.
-3. Portar tablero de 57 nodos y personajes.
-4. Implementar IA y modalidad local.
-5. Añadir persistencia versionada y replay.
-6. Añadir multijugador online con autoridad de servidor, reconexión y validación.
-7. UI/3D escalable, localización, accesibilidad y audio.
-8. Builds, QA por plataforma, rendimiento y certificación.
-
-## Limitaciones de plataforma
-WebGL tiene restricciones de threading, almacenamiento y networking respecto de escritorio. Consolas requieren acceso de desarrollador, SDK propietario, kits y certificación oficial. No se prometen builds de consola sin esos requisitos.
+Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, Nintendo Switch, PlayStation 5 y Xbox Series X|S. Las consolas requieren acceso oficial de desarrollador, SDK/kits, acuerdos y certificación; por eso no se declaran builds de consola disponibles en esta entrega.
