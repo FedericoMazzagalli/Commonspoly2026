@@ -31,6 +31,13 @@ namespace Commonspoly.Core.Domain
         public List<SpeculatorActionRecord> SpeculatorActionLogs = new List<SpeculatorActionRecord>();
         public bool PendingDetentionRescue;
         public bool PendingAgoraVote;
+        public UnexpectedCrisisEvent ActiveCrisis;
+        public int TurnsSinceLastCrisis;
+        public string LastCrisisId;
+        public DynamicWeatherEvent ActiveWeatherEvent;
+        public int TurnsSinceLastWeatherEvent;
+        public DynamicWeatherEventKind? LastWeatherKind;
+        public WeatherAdvancedConfig WeatherAdvancedConfig = new WeatherAdvancedConfig();
 
         public PlayerState ActivePlayer
         {
@@ -65,7 +72,14 @@ namespace Commonspoly.Core.Domain
                 SituationDeckCursor = SituationDeckCursor,
                 CurrentSituationCardId = CurrentSituationCardId,
                 PendingDetentionRescue = PendingDetentionRescue,
-                PendingAgoraVote = PendingAgoraVote
+                PendingAgoraVote = PendingAgoraVote,
+                ActiveCrisis = ActiveCrisis?.Clone(),
+                TurnsSinceLastCrisis = TurnsSinceLastCrisis,
+                LastCrisisId = LastCrisisId,
+                ActiveWeatherEvent = ActiveWeatherEvent?.Clone(),
+                TurnsSinceLastWeatherEvent = TurnsSinceLastWeatherEvent,
+                LastWeatherKind = LastWeatherKind,
+                WeatherAdvancedConfig = WeatherAdvancedConfig?.Clone()
             };
             if (Players != null) foreach (var player in Players) copy.Players.Add(player.Clone());
             if (Speculators != null)
