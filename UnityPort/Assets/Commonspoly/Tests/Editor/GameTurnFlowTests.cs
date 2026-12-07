@@ -157,6 +157,89 @@ namespace Commonspoly.Tests
             Assert.AreEqual(0, result.State.ActivePlayerIndex);
         }
 
+
+        [Test]
+        public void ResolveBureaucracy_WhenSuccessful_ConvertsAndAdvances()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 10;
+            state.ActivePlayer.Wellness = 8;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = GameTurnCoordinator.ResolveBureaucracy(state, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(GoodState.Public, result.State.Tiles.Single(t => t.Id == 2).State);
+        }
+
+        [Test]
+        public void ResolveCrowdfunding_WhenSuccessful_TransfersAndAdvances()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 38;
+            state.ActivePlayer.Wellness = 10;
+            state.Players[1].Wellness = 5;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = GameTurnCoordinator.ResolveCrowdfunding(state, state.Players[1].Id, 1);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(9, result.State.Players[0].Wellness);
+            Assert.AreEqual(6, result.State.Players[1].Wellness);
+            Assert.AreEqual(7, result.State.Players[0].Legitimacy);
+        }
+
+        [Test]
+        public void ResolveTragedyVote_WhenSuccessful_PrivatizesSelectionAndAdvances()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 20;
+            state.Phase = GamePhase.TileActionDecision;
+            foreach (var id in new[] { 1, 2, 5 })
+                state.Tiles.Single(t => t.Id == id).State = GoodState.Common;
+
+            var result = GameTurnCoordinator.ResolveTragedyVote(state, new[] { 1, 2, 5 });
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            foreach (var id in new[] { 1, 2, 5 })
+                Assert.AreEqual(GoodState.Private, result.State.Tiles.Single(t => t.Id == id).State);
+        }
+
+        [Test]
+        public void ResolveAgoraVote_WhenCollectiveDecisionSucceeds_AdvancesOnce()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.AgoraCouncil;
+            state.PendingAgoraVote = true;
+            foreach (var player in state.Players)
+            {
+                player.Position = 100;
+                player.InAgora = true;
+                player.RoundsInAgora = 1;
+            }
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Health))
+                tile.State = GoodState.Public;
+
+            var result = GameTurnCoordinator.ResolveAgoraVote(state, GoodType.Health);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.IsFalse(result.State.PendingAgoraVote);
+            Assert.IsTrue(result.State.Tiles
+                .Where(t => t.GoodType == GoodType.Health)
+                .All(t => t.State == GoodState.Common));
+            Assert.AreEqual(GamePhase.PlayerTurnReady, state.Phase,
+                "The source state must remain unchanged.");
+        }
+
         [Test]
         public void BasicGameRulesFacade_ExposesTheCoordinatedTurnFlow()
         {
