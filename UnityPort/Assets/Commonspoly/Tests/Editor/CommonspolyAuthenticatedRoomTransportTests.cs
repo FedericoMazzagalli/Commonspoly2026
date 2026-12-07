@@ -66,6 +66,22 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Connect_RejectsIdentityDifferentFromRequestedLocalUid()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.ExpectedUid = "expected-user";
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                Assert.IsFalse(transport.IsAuthenticated);
+                Assert.AreEqual("AUTH_UID_MISMATCH", transport.LastError);
+                Assert.IsNull(gateway.ConnectedIdentity);
+            }
+        }
+
+        [Test]
         public void Connect_QueuesRoomJoinUntilAuthenticationCompletes()
         {
             var auth = new FakeAuth();
