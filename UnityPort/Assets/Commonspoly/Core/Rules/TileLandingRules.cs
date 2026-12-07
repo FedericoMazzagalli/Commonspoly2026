@@ -207,8 +207,13 @@ namespace Commonspoly.Core.Rules
         public static ResourceActionResult ResolveBureaucracy(GameState source, int tileId)
         {
             if (source == null) return ResourceFail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.TileActionDecision)
+                return ResourceFail("INVALID_PHASE", "No hay una decisión de Burocracia pendiente.", source);
             var playerSource = source.ActivePlayer;
             if (playerSource == null) return ResourceFail("ACTIVE_PLAYER_INVALID", "No hay participante activo.", source);
+            var decisionTile = source.Tiles.FirstOrDefault(t => t.Id == playerSource.Position);
+            if (decisionTile == null || decisionTile.SpecialType != SpecialTileType.Bureaucracy)
+                return ResourceFail("INVALID_BUREAUCRACY_CONTEXT", "La decisión sólo puede resolverse al caer en Burocracia.", source);
             var cost = ReputationRules.GetEffectiveBureaucracyCost(playerSource, source.Ruleset);
             if (playerSource.Wellness <= cost)
                 return ResourceFail("INSUFFICIENT_WELLNESS", "Burocracia exige disponer de más Bienestar que el coste.", source);
@@ -244,9 +249,16 @@ namespace Commonspoly.Core.Rules
         public static ResourceActionResult ResolveCrowdfunding(GameState source, string recipientId, int amount)
         {
             if (source == null) return ResourceFail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.TileActionDecision)
+                return ResourceFail("INVALID_PHASE", "No hay una decisión de Crowdfunding pendiente.", source);
+            var donorSource = source.ActivePlayer;
+            if (donorSource == null)
+                return ResourceFail("ACTIVE_PLAYER_INVALID", "No hay participante donante activo.", source);
+            var decisionTile = source.Tiles.FirstOrDefault(t => t.Id == donorSource.Position);
+            if (decisionTile == null || decisionTile.SpecialType != SpecialTileType.Crowdfunding)
+                return ResourceFail("INVALID_CROWDFUNDING_CONTEXT", "La donación sólo puede resolverse al caer en Crowdfunding.", source);
             if (amount < 1 || amount > 3)
                 return ResourceFail("INVALID_AMOUNT", "Crowdfunding permite donar entre 1 y 3 puntos.", source);
-            var donorSource = source.ActivePlayer;
             var recipientSource = source.Players.FirstOrDefault(p => p.Id == recipientId);
             if (donorSource == null || recipientSource == null || donorSource.Id == recipientSource.Id)
                 return ResourceFail("INVALID_RECIPIENT", "Debe elegirse otra persona participante.", source);
