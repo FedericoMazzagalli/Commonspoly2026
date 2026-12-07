@@ -144,9 +144,10 @@ namespace Commonspoly.Presentation
             header.style.alignItems = Align.Center;
 
             var identity = new VisualElement();
-            identity.style.width = new Length(22, LengthUnit.Percent);
-            identity.Add(MakeLabel("COMMONSPOLY", 20, true, TextColor));
-            identity.Add(MakeLabel("JUEGO COOPERATIVO", 10, true, AccentColor));
+            identity.style.width = new Length(_compactLayout ? 42 : 22, LengthUnit.Percent);
+            identity.Add(MakeLabel("COMMONSPOLY", _compactLayout ? 16 : 20, true, TextColor));
+            if (!_compactLayout)
+                identity.Add(MakeLabel("JUEGO COOPERATIVO", 10, true, AccentColor));
             header.Add(identity);
 
             var metrics = new VisualElement();
@@ -154,30 +155,39 @@ namespace Commonspoly.Presentation
             metrics.style.flexGrow = 1;
             metrics.style.justifyContent = Justify.SpaceAround;
             metrics.Add(MakeMetric("RONDA", state.Round + " / 20"));
-            metrics.Add(MakeMetric("MODO", state.Mode.ToString()));
-            metrics.Add(MakeMetric("DIFICULTAD", state.Difficulty.ToString()));
-            metrics.Add(MakeMetric("REGLAS", state.Ruleset.ToString()));
+            if (!_compactLayout)
+            {
+                metrics.Add(MakeMetric("MODO", state.Mode.ToString()));
+                metrics.Add(MakeMetric("DIFICULTAD", state.Difficulty.ToString()));
+                metrics.Add(MakeMetric("REGLAS", state.Ruleset.ToString()));
+            }
             header.Add(metrics);
 
-            var active = state.ActivePlayer == null ? "—" : state.ActivePlayer.Name;
-            var turn = new VisualElement();
-            turn.style.width = new Length(22, LengthUnit.Percent);
-            turn.Add(MakeLabel("TURNO ACTUAL", 10, true, MutedColor));
-            turn.Add(MakeLabel(active, 15, true, TextColor));
-            header.Add(turn);
+            if (!_compactLayout)
+            {
+                var active = state.ActivePlayer == null ? "—" : state.ActivePlayer.Name;
+                var turn = new VisualElement();
+                turn.style.width = new Length(22, LengthUnit.Percent);
+                turn.Add(MakeLabel("TURNO ACTUAL", 10, true, MutedColor));
+                turn.Add(MakeLabel(active, 15, true, TextColor));
+                header.Add(turn);
+            }
 
             var atmosphere = MakeLabel(GetAtmosphereSummary(state), 10, false, MutedColor);
             atmosphere.style.position = Position.Absolute;
             atmosphere.style.left = 14;
             atmosphere.style.bottom = 4;
-            atmosphere.style.right = 180;
+            atmosphere.style.right = _compactLayout ? 14 : 180;
             header.Add(atmosphere);
 
-            var phase = MakeLabel(GetPhaseLabel(state.Phase), 10, true, AccentColor);
-            phase.style.position = Position.Absolute;
-            phase.style.right = 14;
-            phase.style.bottom = 4;
-            header.Add(phase);
+            if (!_compactLayout)
+            {
+                var phase = MakeLabel(GetPhaseLabel(state.Phase), 10, true, AccentColor);
+                phase.style.position = Position.Absolute;
+                phase.style.right = 14;
+                phase.style.bottom = 4;
+                header.Add(phase);
+            }
 
             _root.Add(header);
         }
