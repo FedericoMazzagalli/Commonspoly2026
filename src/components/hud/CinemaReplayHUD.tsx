@@ -33,6 +33,8 @@ import { GameLogEntry, Tile, TurnReplayFrame } from '../../types/game';
 import { computeFrameDecisionDeltas } from '../../utils/replay';
 import { formatSignedScore } from '../../utils/reputation';
 import { playSound } from '../../utils/audio';
+import { useI18n } from '../../i18n';
+import { getLocalizedActorName, getLocalizedLogMessage, getLocalizedTileName } from '../../i18n/content';
 
 export type CinemaCameraMode = 'ISOMETRIC' | 'TOP_DOWN' | 'FOLLOW';
 
@@ -95,7 +97,18 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
   tiles,
   onExit
 }) => {
+  const { t, language } = useI18n();
   const [showAnalysisPanel, setShowAnalysisPanel] = useState(true);
+
+  const goodLabels = useMemo(
+    () => ({
+      HEALTH: t.common.health,
+      URBAN: t.common.urban,
+      KNOWLEDGE: t.common.knowledge,
+      ENVIRONMENT: t.common.environment
+    }),
+    [t.common.health, t.common.urban, t.common.knowledge, t.common.environment]
+  );
 
   const safeIndex = Math.max(0, Math.min(currentIndex, Math.max(0, frames.length - 1)));
   const currentFrame = frames[safeIndex] ?? null;
@@ -103,10 +116,10 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
 
   const tileNameMap = useMemo(() => {
     const map = new Map<number, string>();
-    tiles.forEach(t => map.set(t.id, t.name));
-    map.set(100, 'Ágora Central');
+    tiles.forEach(tile => map.set(tile.id, getLocalizedTileName(tile.id, tile.name, language)));
+    map.set(100, t.insightHud.agoraPos);
     return map;
-  }, [tiles]);
+  }, [tiles, t.insightHud.agoraPos, language]);
 
   const analysis = useMemo(() => {
     if (!currentFrame) return null;
@@ -249,22 +262,24 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
     <div
       className="fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-3 sm:p-4 gap-3"
       role="region"
-      aria-label="Modo Cine de Repetición de Partida"
+      aria-label={t.cinema.ariaLabel}
     >
       {/* 1. BARRA SUPERIOR DE TELEMETRÍA Y CÁMARA */}
       <div className="hud-surface pointer-events-auto flex flex-wrap items-center justify-between gap-2 bg-slate-950/92 border border-slate-700/80 rounded-2xl px-3.5 py-2.5 shadow-2xl">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 text-amber-300 font-black text-xs sm:text-sm tracking-tight">
             <Film className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>Modo Cine</span>
+            <span>{t.cinema.title}</span>
             <span className="text-slate-600 font-normal">·</span>
             <span className="text-slate-200 font-semibold tabular-nums">
-              Fotograma {safeIndex + 1}/{frames.length}
+              {t.cinema.frameOf
+                .replace('{idx}', String(safeIndex + 1))
+                .replace('{total}', String(frames.length))}
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-xs text-slate-300 tabular-nums border-l border-slate-800 pl-3">
-            <span className="font-semibold text-white">Ronda {currentFrame.round}/20</span>
+          <div className="hidden sm:flex items-center gap-2 text-xs text-slate-300 tabular-nums border-s border-slate-800 ps-3">
+            <span className="font-semibold text-white">{t.common.round} {currentFrame.round}/20</span>
             <span className="text-slate-600">·</span>
             <span className="inline-flex items-center gap-1.5">
               <span
@@ -272,7 +287,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                 style={{ backgroundColor: currentFrame.actorColor }}
               />
               <span className="font-semibold text-slate-100 truncate max-w-[140px]">
-                {currentFrame.actorName}
+                {getLocalizedActorName(currentFrame.actorName, language)}
               </span>
             </span>
             {currentFrame.diceRoll !== null && (
@@ -280,18 +295,18 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                 <span className="text-slate-600">·</span>
                 <span className="inline-flex items-center gap-1 text-teal-300 font-bold">
                   <Dices className="w-3.5 h-3.5" />
-                  Dado {currentFrame.diceRoll}
+                  {t.cinema.diceLabel} {currentFrame.diceRoll}
                 </span>
               </>
             )}
             <span className="text-slate-600">·</span>
             <span className="text-emerald-300 font-semibold">
-              {currentFrame.commonCount} Comunes
+              {currentFrame.commonCount} {t.hud.commonPlural}
             </span>
             <span className="text-slate-600">/</span>
-            <span className="text-sky-300">{currentFrame.publicCount} Públicos</span>
+            <span className="text-sky-300">{currentFrame.publicCount} {t.hud.publicPlural}</span>
             <span className="text-slate-600">/</span>
-            <span className="text-rose-300">{currentFrame.privateCount} Privados</span>
+            <span className="text-rose-300">{currentFrame.privateCount} {t.hud.privatePlural}</span>
           </div>
         </div>
 
@@ -300,16 +315,16 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
           <div
             className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5 text-[11px]"
             role="group"
-            aria-label="Ángulo de cámara en Modo Cine"
+            aria-label={t.cinema.camGroupAria}
           >
             <span className="hidden md:inline-flex items-center gap-1 px-2 text-slate-400">
               <Camera className="w-3.5 h-3.5" />
             </span>
             {(
               [
-                { id: 'FOLLOW', label: 'Seguimiento' },
-                { id: 'ISOMETRIC', label: 'Isométrica' },
-                { id: 'TOP_DOWN', label: 'Cenital' }
+                { id: 'FOLLOW', label: t.hud.camFollow },
+                { id: 'ISOMETRIC', label: t.hud.camIsometric },
+                { id: 'TOP_DOWN', label: t.hud.camTopDown }
               ] as const
             ).map(cam => (
               <button
@@ -319,7 +334,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                   playSound.uiClick();
                   onChangeCameraMode(cam.id);
                 }}
-                className={`px-2.5 py-1 rounded-lg font-semibold transition-colors ${
+                className={`min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg font-semibold transition-colors ${
                   cameraMode === cam.id
                     ? 'bg-teal-500 text-slate-950'
                     : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -337,14 +352,14 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
               setShowAnalysisPanel(prev => !prev);
             }}
             className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            title={showAnalysisPanel ? 'Ocultar panel de análisis' : 'Mostrar panel de análisis'}
+            title={showAnalysisPanel ? t.cinema.toggleAnalysisHide : t.cinema.toggleAnalysisShow}
           >
             {showAnalysisPanel ? (
               <PanelRightClose className="w-3.5 h-3.5 text-teal-400" />
             ) : (
               <PanelRightOpen className="w-3.5 h-3.5 text-teal-400" />
             )}
-            <span className="hidden md:inline">Análisis</span>
+            <span className="hidden md:inline">{t.cinema.analysisBtn}</span>
           </button>
 
           <button
@@ -356,7 +371,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
             className="min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Salir (Esc)</span>
+            <span>{t.cinema.exitEsc}</span>
           </button>
         </div>
       </div>
@@ -365,15 +380,15 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
       <div className="flex-1 min-h-0 flex justify-end items-stretch overflow-hidden">
         {showAnalysisPanel && analysis && (
           <aside
-            className="hud-surface pointer-events-auto w-full sm:w-80 md:w-96 max-h-full bg-slate-950/92 border border-slate-700/80 rounded-2xl p-3.5 shadow-2xl flex flex-col gap-3 overflow-y-auto"
-            aria-label="Análisis de decisiones del turno"
+            className="hud-surface pointer-events-auto w-full sm:w-80 md:w-96 max-h-full bg-slate-950/92 border border-slate-700/80 rounded-2xl p-3.5 shadow-2xl flex flex-col gap-3 overflow-y-auto text-start"
+            aria-label={t.cinema.panelAria}
           >
             {/* Cabecera del turno */}
             <div className="space-y-1.5 border-b border-slate-800 pb-2.5">
               <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 tabular-nums">
                 <span className="font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                   <BarChart3 className="w-3.5 h-3.5" />
-                  Análisis del Turno
+                  {t.cinema.turnAnalysisHeader}
                 </span>
                 <span>{currentFrame.timestamp}</span>
               </div>
@@ -386,7 +401,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                   {currentFrame.activeWeatherTitle && (
                     <span className="inline-flex items-center gap-1 text-sky-300">
                       <CloudLightning className="w-3.5 h-3.5 shrink-0" />
-                      Clima: {currentFrame.activeWeatherTitle}
+                      {t.cinema.weatherPrefix} {currentFrame.activeWeatherTitle}
                     </span>
                   )}
                   {currentFrame.activeWeatherTitle && currentFrame.activeCrisisTitle && (
@@ -395,7 +410,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                   {currentFrame.activeCrisisTitle && (
                     <span className="inline-flex items-center gap-1 text-amber-300">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      Crisis: {currentFrame.activeCrisisTitle}
+                      {t.cinema.crisisPrefix} {currentFrame.activeCrisisTitle}
                     </span>
                   )}
                 </div>
@@ -404,21 +419,21 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
               {/* Balance de cambios en el tablero respecto al fotograma anterior */}
               <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px] tabular-nums">
                 <div className="bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1 flex items-center justify-between">
-                  <span className="text-emerald-300">Comunes</span>
+                  <span className="text-emerald-300 truncate">{t.hud.commonPlural}</span>
                   <span className="font-bold text-white">
                     {currentFrame.commonCount}{' '}
                     <DeltaReadout value={analysis.commonDelta} />
                   </span>
                 </div>
                 <div className="bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1 flex items-center justify-between">
-                  <span className="text-sky-300">Públicos</span>
+                  <span className="text-sky-300 truncate">{t.hud.publicPlural}</span>
                   <span className="font-bold text-white">
                     {currentFrame.publicCount}{' '}
                     <DeltaReadout value={analysis.publicDelta} />
                   </span>
                 </div>
                 <div className="bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1 flex items-center justify-between">
-                  <span className="text-rose-300">Privados</span>
+                  <span className="text-rose-300 truncate">{t.hud.privatePlural}</span>
                   <span className="font-bold text-white">
                     {currentFrame.privateCount}{' '}
                     <DeltaReadout value={analysis.privateDelta} />
@@ -430,7 +445,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
             {/* Estado y deltas por participante */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Estado y Variación por Participante
+                {t.cinema.participantSection}
               </div>
               <div className="space-y-1.5">
                 {currentFrame.players.map((p, idx) => {
@@ -438,7 +453,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                   const isTurnActor =
                     p.id === currentFrame.actorId || idx === currentFrame.activePlayerIndex;
                   const tileName =
-                    tileNameMap.get(p.position) ?? `Casilla #${p.position}`;
+                    tileNameMap.get(p.position) ?? `${t.hud.specTilePrefix}${p.position}`;
                   const prevTileName =
                     delta?.prevPosition !== null && delta?.prevPosition !== undefined
                       ? tileNameMap.get(delta.prevPosition) ?? `#${delta.prevPosition}`
@@ -465,16 +480,16 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                             {p.name}
                           </span>
                           <span className="text-[10px] text-slate-400">
-                            · {p.controller === 'HUMAN' ? 'Humana' : 'Bot'}
+                            · {p.controller === 'HUMAN' ? t.common.human : t.common.bot}
                           </span>
                         </div>
                         {p.isDetained ? (
                           <span className="text-[10px] font-semibold text-rose-300">
-                            Detenida ({p.detentionRoundsLeft}r)
+                            {t.cinema.detainedShort} ({p.detentionRoundsLeft}{t.hud.turnShortUnit})
                           </span>
                         ) : p.inAgora ? (
                           <span className="text-[10px] font-semibold text-amber-300">
-                            En Ágora
+                            {t.cinema.inAgoraShort}
                           </span>
                         ) : null}
                       </div>
@@ -483,21 +498,21 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                         {moved ? (
                           <>
                             <span className="text-slate-400 truncate">{prevTileName}</span>
-                            <ArrowRight className="w-3 h-3 text-teal-400 shrink-0" />
+                            <ArrowRight className="w-3 h-3 text-teal-400 shrink-0 rtl:rotate-180" />
                             <span className="text-teal-200 font-medium truncate">
                               {tileName}
                             </span>
                           </>
                         ) : (
                           <span className="text-slate-400 truncate">
-                            Posición: {tileName}
+                            {t.cinema.posPrefix}: {tileName}
                           </span>
                         )}
                       </div>
 
                       <div className="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums pt-0.5">
                         <div className="flex items-center justify-between bg-slate-950/70 rounded px-1.5 py-0.5">
-                          <span className="text-slate-400">Bien.</span>
+                          <span className="text-slate-400">{t.cinema.wellShort}.</span>
                           <span className="font-bold text-emerald-300">
                             {p.wellness}{' '}
                             {delta && delta.wellnessDelta !== 0 && (
@@ -506,7 +521,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                           </span>
                         </div>
                         <div className="flex items-center justify-between bg-slate-950/70 rounded px-1.5 py-0.5">
-                          <span className="text-slate-400">Legit.</span>
+                          <span className="text-slate-400">{t.cinema.legShort}.</span>
                           <span className="font-bold text-sky-300">
                             {p.legitimacy}{' '}
                             {delta && delta.legitimacyDelta !== 0 && (
@@ -517,7 +532,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                         <div className="flex items-center justify-between bg-slate-950/70 rounded px-1.5 py-0.5">
                           <span className="text-slate-400 inline-flex items-center gap-0.5">
                             <ShieldCheck className="w-3 h-3 text-teal-400" />
-                            Rep.
+                            {t.cinema.repShort}.
                           </span>
                           <span className="font-bold text-slate-100">
                             {formatSignedScore(p.neighborhoodReputation)}{' '}
@@ -536,11 +551,11 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
             {/* Registro cronológico de logs almacenados para este turno */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Logs del Turno ({currentFrame.turnLogs.length})
+                {t.cinema.logsSection} ({currentFrame.turnLogs.length})
               </div>
               {currentFrame.turnLogs.length === 0 ? (
                 <p className="text-[11px] text-slate-400 italic">
-                  Sin registros adicionales en este fotograma.
+                  {t.cinema.noFrameLogs}
                 </p>
               ) : (
                 <ul className="space-y-1.5">
@@ -551,10 +566,10 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                     >
                       {renderLogTypeIcon(log.type)}
                       <div className="min-w-0 flex-1">
-                        <span className="text-slate-400 mr-1.5 tabular-nums">
-                          R{log.round}
+                        <span className="text-slate-400 me-1.5 tabular-nums">
+                          {t.chatHistoryPanel.roundShort}{log.round}
                         </span>
-                        <span>{log.message}</span>
+                        <span>{getLocalizedLogMessage(log, tiles, language, goodLabels)}</span>
                       </div>
                     </li>
                   ))}
@@ -570,7 +585,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
         {/* Línea de tiempo interactiva con marcadores por turno */}
         <div className="flex items-center gap-3">
           <span className="text-[11px] font-bold text-slate-400 tabular-nums shrink-0">
-            R{frames[0]?.round ?? 1}
+            {t.chatHistoryPanel.roundShort}{frames[0]?.round ?? 1}
           </span>
           <div className="flex-1 space-y-1">
             <input
@@ -582,13 +597,17 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                 onSetPlaying(false);
                 onSelectFrame(Number(e.target.value));
               }}
-              aria-label="Línea temporal de turnos guardados"
-              className="w-full accent-teal-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+              aria-label={t.cinema.timelineAria}
+              className="w-full accent-teal-400 cursor-pointer h-2 sm:h-1.5 bg-slate-800 rounded-lg"
             />
             {frames.length > 1 && (
               <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
                 {frames.map((frame, idx) => {
                   const isCurrent = idx === safeIndex;
+                  const tipPrefix = t.cinema.frameTooltipPrefix
+                    .replace('{num}', String(idx + 1))
+                    .replace('{round}', String(frame.round))
+                    .replace('{com}', String(frame.commonCount));
                   return (
                     <button
                       key={`${frame.frameIndex}_${idx}`}
@@ -598,14 +617,14 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                         onSetPlaying(false);
                         onSelectFrame(idx);
                       }}
-                      title={`Fotograma ${idx + 1} · R${frame.round} · ${frame.actorName}: ${frame.eventSummary}`}
+                      title={`${tipPrefix} · ${getLocalizedActorName(frame.actorName, language)}: ${frame.eventSummary}`}
                       className={`h-2 flex-1 min-w-[8px] rounded-sm transition-all ${
                         isCurrent
                           ? 'ring-2 ring-white scale-y-125'
                           : 'opacity-55 hover:opacity-100'
                       }`}
                       style={{ backgroundColor: frame.actorColor }}
-                      aria-label={`Ir al fotograma ${idx + 1}, Ronda ${frame.round}, ${frame.actorName}`}
+                      aria-label={`${tipPrefix}, ${getLocalizedActorName(frame.actorName, language)}`}
                     />
                   );
                 })}
@@ -613,7 +632,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
             )}
           </div>
           <span className="text-[11px] font-bold text-slate-400 tabular-nums shrink-0">
-            R{frames[frames.length - 1]?.round ?? currentFrame.round}
+            {t.chatHistoryPanel.roundShort}{frames[frames.length - 1]?.round ?? currentFrame.round}
           </span>
         </div>
 
@@ -625,40 +644,40 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
               onClick={handleJumpStart}
               disabled={safeIndex === 0}
               className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 text-slate-200 transition-colors"
-              title="Ir al primer fotograma (Inicio)"
-              aria-label="Ir al primer fotograma"
+              title={t.cinema.firstFrameTitle}
+              aria-label={t.cinema.firstFrameTitle}
             >
-              <SkipBack className="w-4 h-4" />
+              <SkipBack className="w-4 h-4 rtl:rotate-180" />
             </button>
             <button
               type="button"
               onClick={() => handleStep(-1)}
               disabled={safeIndex === 0}
               className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 text-slate-200 transition-colors"
-              title="Turno anterior (Flecha izquierda)"
-              aria-label="Turno anterior"
+              title={t.cinema.prevTurnTitle}
+              aria-label={t.cinema.prevTurnTitle}
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
             </button>
             <button
               type="button"
               onClick={handleTogglePlay}
               disabled={frames.length <= 1}
               className="min-h-[44px] sm:min-h-[36px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg transition-colors"
-              title="Reproducir o pausar repetición (Espacio)"
+              title={t.cinema.playPauseTitle}
             >
               {isPlaying ? (
                 <>
                   <Pause className="w-4 h-4 fill-current" />
-                  <span>Pausar</span>
+                  <span>{t.cinema.pauseBtn}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-4 h-4 fill-current" />
                   <span>
                     {safeIndex >= frames.length - 1 && frames.length > 1
-                      ? 'Repetir'
-                      : 'Reproducir'}
+                      ? t.cinema.repeatBtn
+                      : t.cinema.playBtn}
                   </span>
                 </>
               )}
@@ -668,25 +687,25 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
               onClick={() => handleStep(1)}
               disabled={safeIndex >= frames.length - 1}
               className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 text-slate-200 transition-colors"
-              title="Siguiente turno (Flecha derecha)"
-              aria-label="Siguiente turno"
+              title={t.cinema.nextTurnTitle}
+              aria-label={t.cinema.nextTurnTitle}
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 rtl:rotate-180" />
             </button>
             <button
               type="button"
               onClick={handleJumpEnd}
               disabled={safeIndex >= frames.length - 1}
               className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center p-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 text-slate-200 transition-colors"
-              title="Ir al último fotograma (Fin)"
-              aria-label="Ir al último fotograma"
+              title={t.cinema.lastFrameTitle}
+              aria-label={t.cinema.lastFrameTitle}
             >
-              <SkipForward className="w-4 h-4" />
+              <SkipForward className="w-4 h-4 rtl:rotate-180" />
             </button>
           </div>
 
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-400 hidden sm:inline">Velocidad:</span>
+            <span className="text-slate-400 hidden sm:inline">{t.cinema.speedLabel}</span>
             <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-0.5 tabular-nums">
               {SPEED_OPTIONS.map(speed => (
                 <button
@@ -696,7 +715,7 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                     playSound.uiClick();
                     onChangeSpeed(speed);
                   }}
-                  className={`min-h-[36px] sm:min-h-[28px] px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                  className={`min-h-[44px] sm:min-h-[28px] px-2.5 sm:px-2 py-1 rounded-lg text-[11px] font-bold transition-colors ${
                     playbackSpeed === speed
                       ? 'bg-teal-500 text-slate-950'
                       : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -706,8 +725,8 @@ export const CinemaReplayHUD: React.FC<CinemaReplayHUDProps> = ({
                 </button>
               ))}
             </div>
-            <span className="hidden lg:inline text-[11px] text-slate-400 pl-1">
-              Espacio: Play/Pausa · ←/→: Turno · 1/2/3: Cámara
+            <span className="hidden lg:inline text-[11px] text-slate-400 ps-1">
+              {t.cinema.shortcutsHint}
             </span>
           </div>
         </div>

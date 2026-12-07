@@ -25,7 +25,7 @@ import { type User } from '../../firebase';
 import { OFFICIAL_CHARACTERS } from '../../data/characters';
 import { DifficultyLevel, RulesetMode } from '../../types/game';
 import { playSound } from '../../utils/audio';
-import { loadSavedLeaderboardAlias } from '../../utils/leaderboard';
+import { loadSavedLeaderboardAlias } from '../../utils/leaderboardLocal';
 import {
   fetchPublicWaitingRooms,
   MultiplayerRoom
@@ -54,6 +54,9 @@ interface MultiplayerLobbyModalProps {
   onUpdateMember: (characterId: string, ready: boolean) => Promise<void>;
   onLeaveRoom: () => Promise<void>;
   onLaunchMatch: () => Promise<void>;
+  needsSeatReclaim?: boolean;
+  isReclaimingSeat?: boolean;
+  onReclaimSeat?: () => void;
 }
 
 export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
@@ -69,10 +72,13 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
   onJoinById,
   onUpdateMember,
   onLeaveRoom,
-  onLaunchMatch
+  onLaunchMatch,
+  needsSeatReclaim = false,
+  isReclaimingSeat = false,
+  onReclaimSeat
 }) => {
   const { t } = useI18n();
-  const [alias, setAlias] = useState(() => loadSavedLeaderboardAlias() || 'Activista');
+  const [alias, setAlias] = useState(() => loadSavedLeaderboardAlias() || t.multiplayer.defaultAlias);
   const [selectedCharId, setSelectedCharId] = useState(OFFICIAL_CHARACTERS[0].id);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('EN_TRANSICION');
   const [rulesetMode, setRulesetMode] = useState<RulesetMode>('EXPANDED');
@@ -93,7 +99,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
       const list = await fetchPublicWaitingRooms(15);
       setPublicRooms(list);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al buscar salas públicas.');
+      setErrorMsg(err instanceof Error ? err.message : t.multiplayer.errFetchRooms);
     } finally {
       setIsLoadingRooms(false);
     }
@@ -106,16 +112,18 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
   }, [isOpen, authUser, isOnline, activeRoom]);
 
   useEffect(() => {
-    if (authUser?.displayName && (!alias || alias === 'Activista')) {
+    if (authUser?.displayName && (!alias || alias === t.multiplayer.defaultAlias || alias === 'Activista')) {
       setAlias(loadSavedLeaderboardAlias() || authUser.displayName.slice(0, 32));
     }
-  }, [authUser, alias]);
+  }, [authUser, alias, t.multiplayer.defaultAlias]);
 
   const isHost = Boolean(activeRoom && authUser && activeRoom.hostUid === authUser.uid);
   const currentMember = activeRoom?.members.find(m => m.uid === authUser?.uid);
   const usedCharIds = new Set(
     (activeRoom?.members ?? []).filter(m => m.uid !== authUser?.uid).map(m => m.characterId)
   );
+  const hostLastHeartbeat = activeRoom?.hostHeartbeatAtMs ?? activeRoom?.updatedAtMs ?? 0;
+  const isHostHeartbeatFresh = hostLastHeartbeat > 0 && Date.now() - hostLastHeartbeat < 25000;
 
   const handleCopyCode = async () => {
     if (!activeRoom) return;
@@ -124,7 +132,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
       setCopiedCode(true);
       window.setTimeout(() => setCopiedCode(false), 1800);
     } catch {
-      // Ignorar si clipboard no está disponible
+      // Ignore if clipboard API is unavailable
     }
   };
 
@@ -134,7 +142,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
     try {
       await onCreateRoom(alias, selectedCharId, difficulty, maxPlayers, isPublic, rulesetMode);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo crear la sala.');
+      setErrorMsg(err instanceof Error ? err.message : t.multiplayer.errCreateRoom);
     } finally {
       setIsSubmitting(false);
     }
@@ -147,7 +155,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
     try {
       await onJoinByCode(joinCode, alias, selectedCharId);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo entrar en la sala.');
+      setErrorMsg(err instanceof Error ? err.message : t.multiplayer.errJoinCode);
     } finally {
       setIsSubmitting(false);
     }
@@ -159,7 +167,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
     try {
       await onJoinById(roomId, alias, selectedCharId);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo unir a la sala.');
+      setErrorMsg(err instanceof Error ? err.message : t.multiplayer.errJoinRoom);
     } finally {
       setIsSubmitting(false);
     }
@@ -171,7 +179,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
     try {
       await onLaunchMatch();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al iniciar la partida.');
+      setErrorMsg(err instanceof Error ? err.message : t.multiplayer.errStartMatch);
     } finally {
       setIsSubmitting(false);
     }
@@ -185,6 +193,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
           backdropClassName="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 overflow-y-auto pointer-events-auto"
           className="w-full max-w-3xl bg-slate-900 border border-teal-500/50 rounded-2xl shadow-2xl p-5 sm:p-6 text-slate-100 my-auto space-y-5"
           onBackdropClick={onClose}
+          onEscape={onClose}
         >
         {/* Cabecera */}
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-800">
@@ -205,7 +214,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
@@ -248,7 +257,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
             <div className="p-4 rounded-xl bg-slate-950 border border-teal-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-teal-300 font-bold">
-                  {t.multiplayer.activeRoom} · {activeRoom.isPublic ? t.multiplayer.publicRoom : t.multiplayer.privateRoom} · {activeRoom.difficulty} · {activeRoom.rulesetMode === 'OFFICIAL' ? (t.setup.rulesetOfficialLabel || 'Official') : (t.setup.rulesetExpandedLabel || 'Expanded')}
+                  {t.multiplayer.activeRoom} · {activeRoom.isPublic ? t.multiplayer.publicRoom : t.multiplayer.privateRoom} · {activeRoom.difficulty} · {activeRoom.rulesetMode === 'OFFICIAL' ? t.setup.rulesetOfficialLabel : t.setup.rulesetExpandedLabel}
                 </div>
                 <div className="flex items-center gap-2.5 mt-1">
                   <span className="text-2xl font-black font-mono tracking-widest text-white tabular-nums">
@@ -257,23 +266,55 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="min-h-[34px] px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-teal-200 flex items-center gap-1"
+                    className="min-h-[44px] px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-teal-200 flex items-center gap-1"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>{copiedCode ? t.multiplayer.copied : t.multiplayer.copyCode}</span>
                   </button>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
+                  <span>{isHost ? t.multiplayer.youAreHost : (isHostHeartbeatFresh ? t.multiplayer.hostHeartbeatActive : t.multiplayer.hostHeartbeatStale)}</span>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => void onLeaveRoom()}
-                className="min-h-[40px] px-3.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/60 text-rose-200 font-bold text-xs flex items-center gap-1.5 self-start sm:self-auto"
+                className="min-h-[44px] px-3.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/60 text-rose-200 font-bold text-xs flex items-center gap-1.5 self-start sm:self-auto"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>{t.multiplayer.leaveRoom}</span>
               </button>
             </div>
+
+            {needsSeatReclaim && onReclaimSeat && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="p-3.5 rounded-xl bg-amber-950/80 border border-amber-500/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-white">
+                    {t.multiplayer.reclaimSeatTitle}
+                  </div>
+                  <p className="text-[11px] text-amber-200/90 mt-0.5">
+                    {t.multiplayer.reclaimSeatDesc}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="reclaim-seat-lobby-btn"
+                  disabled={isReclaimingSeat}
+                  onClick={onReclaimSeat}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-black text-xs inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isReclaimingSeat ? 'animate-spin' : ''}`} />
+                  <span>
+                    {isReclaimingSeat ? t.multiplayer.reclaimingSeatBtn : t.multiplayer.reclaimSeatBtn}
+                  </span>
+                </button>
+              </div>
+            )}
 
             {errorMsg && (
               <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
@@ -340,7 +381,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                         type="button"
                         disabled={takenByOther}
                         onClick={() => void onUpdateMember(char.id, currentMember.ready)}
-                        className={`p-2 rounded-lg border text-left text-[11px] transition-colors flex items-center gap-2 ${
+                        className={`p-2 rounded-lg border text-start text-[11px] transition-colors flex items-center gap-2 ${
                           isMine
                             ? 'bg-teal-950/60 border-teal-400 text-white font-bold'
                             : takenByOther
@@ -383,7 +424,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => void handleStart()}
-                  className="ml-auto min-h-[44px] px-6 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-2 transition-colors"
+                  className="ms-auto min-h-[44px] px-6 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-2 transition-colors"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>
@@ -391,7 +432,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                   </span>
                 </button>
               ) : (
-                <span className="text-xs text-slate-400 ml-auto">
+                <span className="text-xs text-slate-400 ms-auto">
                   {t.multiplayer.waiting}
                 </span>
               )}
@@ -483,7 +524,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
 
                 <div>
                   <label htmlFor="mp-ruleset" className="block text-[10px] text-slate-400 mb-1">
-                    {t.setup.rulesetTitle || 'Reglamento'}
+                    {t.setup.rulesetTitle}
                   </label>
                   <select
                     id="mp-ruleset"
@@ -491,8 +532,8 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                     onChange={e => setRulesetMode(e.target.value as RulesetMode)}
                     className="w-full min-h-[36px] px-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white"
                   >
-                    <option value="EXPANDED">{t.setup.rulesetExpandedLabel || 'Edición Digital Expandida'}</option>
-                    <option value="OFFICIAL">{t.setup.rulesetOfficialLabel || 'Edición Verde Oficial (ZEMOS98)'}</option>
+                    <option value="EXPANDED">{t.setup.rulesetExpandedLabel}</option>
+                    <option value="OFFICIAL">{t.setup.rulesetOfficialLabel}</option>
                   </select>
                 </div>
 
@@ -510,7 +551,7 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => void handleCreate()}
-                  className="w-full min-h-[42px] rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs transition-colors"
+                  className="w-full min-h-[44px] rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs transition-colors"
                 >
                   {isSubmitting ? t.multiplayer.creating : t.multiplayer.createRoomBtn}
                 </button>
@@ -527,7 +568,8 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                     type="button"
                     onClick={() => void loadRooms()}
                     disabled={isLoadingRooms}
-                    className="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300"
+                    aria-label={t.multiplayer.refreshRooms}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300"
                     title={t.multiplayer.refreshRooms}
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRooms ? 'animate-spin' : ''}`} />
@@ -541,18 +583,18 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                     value={joinCode}
                     onChange={e => setJoinCode(e.target.value.toUpperCase())}
                     placeholder={t.multiplayer.enterCodePlaceholder}
-                    className="flex-1 min-h-[38px] px-3 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono uppercase tracking-wider text-white focus:border-sky-400 focus:outline-none"
+                    className="flex-1 min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono uppercase tracking-wider text-white focus:border-sky-400 focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={isSubmitting || joinCode.trim().length < 4}
-                    className="min-h-[38px] px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-black text-xs whitespace-nowrap"
+                    className="min-h-[44px] px-3.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-black text-xs whitespace-nowrap"
                   >
                     {t.multiplayer.joinBtn}
                   </button>
                 </form>
 
-                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pe-1">
                   {isLoadingRooms ? (
                     <div className="text-[11px] text-slate-400 py-3 text-center">
                       {t.common.loading}
@@ -572,14 +614,14 @@ export const MultiplayerLobbyModal: React.FC<MultiplayerLobbyModalProps> = ({
                             {r.roomCode} · {r.members.length}/{r.maxPlayers}
                           </div>
                           <div className="text-[10px] text-slate-400 truncate">
-                            {t.multiplayer.hostBadge}: {r.members[0]?.displayAlias || 'Comunidad'} · {r.difficulty}
+                            {t.multiplayer.hostBadge}: {r.members[0]?.displayAlias || t.coopLog.communityActor} · {r.difficulty}
                           </div>
                         </div>
                         <button
                           type="button"
                           disabled={isSubmitting}
                           onClick={() => void handleJoinPublic(r.roomId)}
-                          className="px-2.5 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/50 text-teal-200 font-bold text-[11px] shrink-0"
+                          className="min-h-[44px] px-3 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/50 text-teal-200 font-bold text-[11px] shrink-0"
                         >
                           {t.multiplayer.joinThisRoom}
                         </button>

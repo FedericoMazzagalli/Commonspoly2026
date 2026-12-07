@@ -30,7 +30,8 @@ import {
 import {
   CooperativeAchievement,
   GameEngineState,
-  GameLogEntry
+  GameLogEntry,
+  Tile
 } from '../../types/game';
 import {
   extractMilestonesFromGame,
@@ -38,9 +39,11 @@ import {
   MilestoneCategory
 } from '../../utils/gameTimeline';
 import { playSound } from '../../utils/audio';
+import { useI18n } from '../../i18n';
 
 interface GameTimelinePanelProps {
   logs: GameLogEntry[];
+  tiles?: Tile[];
   achievements?: CooperativeAchievement[];
   gameResult?: GameEngineState['gameResult'];
   gameResultDetails?: string;
@@ -51,6 +54,7 @@ interface GameTimelinePanelProps {
 
 export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
   logs,
+  tiles = [],
   achievements = [],
   gameResult,
   gameResultDetails,
@@ -58,6 +62,8 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
   className = '',
   compact = false
 }) => {
+  const { t, language } = useI18n();
+  const tl = t.timeline;
   const [categoryFilter, setCategoryFilter] = useState<MilestoneCategory>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [chronologicalAsc, setChronologicalAsc] = useState(true);
@@ -65,8 +71,8 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
 
   // Extraer todos los hitos clave disponibles en la partida
   const allMilestones = useMemo(() => {
-    return extractMilestonesFromGame(logs, achievements, gameResult, gameResultDetails);
-  }, [logs, achievements, gameResult, gameResultDetails]);
+    return extractMilestonesFromGame(logs, achievements, gameResult, gameResultDetails, tiles);
+  }, [logs, tiles, achievements, gameResult, gameResultDetails, language]);
 
   // Filtrado y ordenación
   const filteredMilestones = useMemo(() => {
@@ -184,27 +190,27 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
   return (
     <div
       className={`flex flex-col h-full select-text min-h-0 ${className}`}
-      aria-label="Timeline de Hitos Clave de la Partida"
+      aria-label={tl.ariaLabel}
     >
       {/* 1. BARRA DE CONTROLES Y FILTROS */}
       <div className="p-3 bg-slate-950/70 border-b border-slate-800 space-y-2.5 shrink-0">
         <div className="flex items-center gap-2">
           {/* Campo de búsqueda */}
           <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar hito, logro, tragedia, actor..."
-              className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-teal-500"
+              placeholder={tl.searchPlaceholder}
+              className="w-full bg-slate-900 border border-slate-800 rounded-lg ps-8 pe-7 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-teal-500"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-                aria-label="Limpiar búsqueda"
+                className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                aria-label={tl.clearSearch}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -218,8 +224,8 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               playSound.uiClick();
               setChronologicalAsc(prev => !prev);
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center gap-1 shrink-0 transition-colors"
-            title={chronologicalAsc ? 'Cronológico: 1 → N' : 'Recientes: N → 1'}
+            className="min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center gap-1 shrink-0 transition-colors"
+            title={chronologicalAsc ? tl.orderAsc : tl.orderDesc}
           >
             <ArrowUpDown className="w-3.5 h-3.5 text-teal-400" />
             <span>{chronologicalAsc ? '1 → N' : 'N → 1'}</span>
@@ -240,7 +246,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
             }`}
           >
-            Todos ({allMilestones.length})
+            {tl.filterAll} ({allMilestones.length})
           </button>
 
           {categoryCounts.TRAGEDY > 0 && (
@@ -257,7 +263,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               }`}
             >
               <Flame className="w-3 h-3 text-rose-400" />
-              Tragedias ({categoryCounts.TRAGEDY})
+              {tl.filterTragedies} ({categoryCounts.TRAGEDY})
             </button>
           )}
 
@@ -275,7 +281,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               }`}
             >
               <Trophy className="w-3 h-3 text-amber-400" />
-              Logros ({categoryCounts.ACHIEVEMENT})
+              {tl.filterAchievements} ({categoryCounts.ACHIEVEMENT})
             </button>
           )}
 
@@ -293,7 +299,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               }`}
             >
               <AlertTriangle className="w-3 h-3 text-orange-400" />
-              Crisis ({categoryCounts.CRISIS})
+              {tl.filterCrises} ({categoryCounts.CRISIS})
             </button>
           )}
 
@@ -311,7 +317,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               }`}
             >
               <Trees className="w-3 h-3 text-emerald-400" />
-              Comunes ({categoryCounts.COMMON})
+              {tl.filterCommons} ({categoryCounts.COMMON})
             </button>
           )}
 
@@ -329,7 +335,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               }`}
             >
               <Vote className="w-3 h-3 text-sky-400" />
-              Decisiones ({categoryCounts.DECISION})
+              {tl.filterDecisions} ({categoryCounts.DECISION})
             </button>
           )}
         </div>
@@ -338,9 +344,9 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
         <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
           <div className="flex items-center gap-1.5 tabular-nums">
             <span className="font-semibold text-slate-300">{filteredMilestones.length}</span>
-            <span>de {allMilestones.length} hitos</span>
+            <span>{tl.milestonesOf.replace('{total}', String(allMilestones.length))}</span>
             <span aria-hidden="true">·</span>
-            <span>Ronda {round}/20</span>
+            <span>{t.common.round} {round}/20</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -350,7 +356,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               className="hover:text-teal-300 flex items-center gap-1 transition-colors"
             >
               <ArrowUp className="w-3 h-3" />
-              <span>{chronologicalAsc ? 'Inicio' : 'Último'}</span>
+              <span>{chronologicalAsc ? tl.navStart : tl.navLatest}</span>
             </button>
             <span aria-hidden="true">·</span>
             <button
@@ -359,7 +365,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
               className="hover:text-teal-300 flex items-center gap-1 transition-colors"
             >
               <ArrowDown className="w-3 h-3" />
-              <span>{chronologicalAsc ? 'Actual' : 'Inicio'}</span>
+              <span>{chronologicalAsc ? tl.navCurrent : tl.navStart}</span>
             </button>
           </div>
         </div>
@@ -373,7 +379,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
         {filteredMilestones.length === 0 ? (
           <div className="py-14 text-center text-slate-400 text-xs italic space-y-2">
             <Milestone className="w-8 h-8 text-slate-600 mx-auto opacity-50" />
-            <p>No se encontraron hitos clave con los filtros actuales.</p>
+            <p>{tl.emptyMsg}</p>
             {(categoryFilter !== 'ALL' || searchQuery) && (
               <button
                 type="button"
@@ -384,15 +390,15 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
                 }}
                 className="text-teal-400 hover:underline font-semibold"
               >
-                Restablecer filtros
+                {tl.resetFilters}
               </button>
             )}
           </div>
         ) : (
-          <div className="relative pl-6 sm:pl-7 space-y-4">
+          <div className="relative ps-6 sm:ps-7 space-y-4">
             {/* Raíl vertical continuo */}
             <div
-              className="absolute left-[13px] sm:left-[15px] top-2 bottom-3 w-0.5 bg-gradient-to-b from-teal-500/80 via-purple-500/50 to-slate-800"
+              className="absolute start-[13px] sm:start-[15px] top-2 bottom-3 w-0.5 bg-gradient-to-b from-teal-500/80 via-purple-500/50 to-slate-800"
               aria-hidden="true"
             />
 
@@ -406,7 +412,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
                 >
                   {/* Nodo circular en el raíl vertical */}
                   <div
-                    className={`absolute -left-[27px] sm:-left-[31px] top-2.5 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 z-10 ${nodeClasses}`}
+                    className={`absolute -start-[27px] sm:-start-[31px] top-2.5 w-7 h-7 rounded-full border-2 flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 z-10 ${nodeClasses}`}
                   >
                     {renderMilestoneIcon(milestone.iconType)}
                   </div>
@@ -443,7 +449,7 @@ export const GameTimelinePanel: React.FC<GameTimelinePanelProps> = ({
 
                       {/* Ronda y hora en cifras tabulares */}
                       <div className="text-[10px] text-slate-400 font-mono tabular-nums flex items-center gap-1">
-                        <span>Ronda {milestone.round}</span>
+                        <span>{t.common.round} {milestone.round}</span>
                         <span aria-hidden="true">·</span>
                         <span>{milestone.timestamp}</span>
                       </div>

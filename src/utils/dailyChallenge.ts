@@ -1,6 +1,7 @@
 /**
  * dailyChallenge.ts
- * Retos Diarios Deterministas por Semilla UTC (YYYY-MM-DD) y Clasificatoria Diaria en Firestore.
+ * Clasificatoria Diaria en Firestore.
+ * Re-exporta la configuración determinista y respaldo local desde ./dailyChallengeConfig.
  */
 
 import {
@@ -20,128 +21,19 @@ import {
   type Unsubscribe
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, type User } from '../firebase';
-import { OFFICIAL_CHARACTERS } from '../data/characters';
-import { DifficultyLevel, SetupInitialRolls, WeatherMode } from '../types/game';
 import {
+  DAILY_CHALLENGES_COLLECTION,
+  DailyChallengeEntry,
+  sortDailyEntries
+} from './dailyChallengeConfig';
+import {
+  clampLeaderboardInt,
   isRecordBetter,
   LeaderboardMatchSnapshot,
-  loadSavedLeaderboardAlias,
-  MatchResultType
-} from './leaderboard';
-import { createMulberry32, getUtcDateKey, hashStringToSeed, rollSeededDice } from './prng';
+  loadSavedLeaderboardAlias
+} from './leaderboardLocal';
 
-export const DAILY_CHALLENGES_COLLECTION = 'dailyChallenges';
-export const DAILY_LOCAL_CACHE_KEY = 'commonspoly_daily_local_v1';
-
-export interface DailyChallengeConfig {
-  challengeDate: string;
-  seedNumber: number;
-  title: string;
-  themeSubtitle: string;
-  weatherMode: WeatherMode;
-  rolls: SetupInitialRolls;
-  roster: Array<{ baseCharId: string; controller: 'HUMAN' | 'BOT' }>;
-}
-
-export interface DailyChallengeEntry {
-  uid: string;
-  challengeDate: string;
-  seedNumber: number;
-  displayAlias: string;
-  leadCharacterId: string;
-  efficiencyPct: number;
-  boardRecoveryPct: number;
-  teamSynergyPct: number;
-  tierLabel: string;
-  result: MatchResultType;
-  round: number;
-  commonCount: number;
-  totalResourceTiles: number;
-  totalCooperativeActions: number;
-  isPublic: true;
-  createdAtMs?: number;
-  updatedAtMs?: number;
-}
-
-const DAILY_THEMES: Array<{ title: string; subtitle: string; weather: WeatherMode }> = [
-  {
-    title: 'Asamblea bajo Lluvia Fértil',
-    subtitle: 'Clima húmedo favorable al cuidado y regeneración de acuíferos.',
-    weather: 'RAIN'
-  },
-  {
-    title: 'Solsticio de Bienes Comunes',
-    subtitle: 'Jornada luminosa propicia para la cooperación vecinal y el Ágora.',
-    weather: 'SUNNY'
-  },
-  {
-    title: 'Resistencia frente a la Sequía',
-    subtitle: 'Tensión climática que exige priorizar alianzas y evitar detenciones.',
-    weather: 'DROUGHT'
-  },
-  {
-    title: 'Equilibrio del Barrio Verde',
-    subtitle: 'Condiciones templadas para optimizar rutas en equipo.',
-    weather: 'TEMPERATE'
-  },
-  {
-    title: 'Marea Ciudadana en Transición',
-    subtitle: 'Clima dinámico según el estado ambiental del tablero.',
-    weather: 'AUTO'
-  }
-];
-
-export function getDailyChallengeConfig(dateKey: string = getUtcDateKey()): DailyChallengeConfig {
-  const seedNumber = hashStringToSeed(`commonspoly-daily-v1-${dateKey}`);
-  const rng = createMulberry32(seedNumber);
-
-  const health = rollSeededDice(rng);
-  const urban = rollSeededDice(rng);
-  const knowledge = rollSeededDice(rng);
-  const environment = rollSeededDice(rng);
-  const totalSum = health + urban + knowledge + environment;
-
-  const difficulty: DifficultyLevel =
-    totalSum <= 10 ? 'MAD_MAX' : totalSum <= 16 ? 'EN_TRANSICION' : 'COMUNLANDIA';
-  const speculatorsCount = difficulty === 'MAD_MAX' || rng() < 0.45 ? 3 : 2;
-
-  const theme = DAILY_THEMES[Math.floor(rng() * DAILY_THEMES.length)] ?? DAILY_THEMES[0];
-
-  // Seleccionar 4 personajes deterministas sin repetir
-  const pool = [...OFFICIAL_CHARACTERS];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const picked = pool.slice(0, 4);
-  const roster = picked.map((c, idx) => ({
-    baseCharId: c.id,
-    controller: idx === 0 ? ('HUMAN' as const) : ('BOT' as const)
-  }));
-
-  return {
-    challengeDate: dateKey,
-    seedNumber,
-    title: theme.title,
-    themeSubtitle: theme.subtitle,
-    weatherMode: theme.weather,
-    rolls: {
-      health,
-      urban,
-      knowledge,
-      environment,
-      totalSum,
-      difficulty,
-      speculatorsCount
-    },
-    roster
-  };
-}
-
-function clampInt(val: number, min: number, max: number): number {
-  if (!Number.isFinite(val)) return min;
-  return Math.max(min, Math.min(max, Math.round(val)));
-}
+export * from './dailyChallengeConfig';
 
 function toMillis(ts: unknown): number | undefined {
   if (ts instanceof Timestamp) return ts.toMillis();
@@ -155,70 +47,28 @@ function docToDailyEntry(id: string, challengeDate: string, data: Record<string,
   return {
     uid: typeof data.uid === 'string' ? data.uid : id,
     challengeDate: typeof data.challengeDate === 'string' ? data.challengeDate : challengeDate,
-    seedNumber: clampInt(Number(data.seedNumber ?? 1), 1, 4294967295),
+    seedNumber: clampLeaderboardInt(Number(data.seedNumber ?? 1), 1, 4294967295),
     displayAlias: (typeof data.displayAlias === 'string' ? data.displayAlias : 'Cooperativa').slice(0, 48),
     leadCharacterId: (typeof data.leadCharacterId === 'string' ? data.leadCharacterId : 'carolina')
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, '')
       .slice(0, 32) || 'carolina',
-    efficiencyPct: clampInt(Number(data.efficiencyPct ?? 0), 0, 100),
-    boardRecoveryPct: clampInt(Number(data.boardRecoveryPct ?? 0), 0, 100),
-    teamSynergyPct: clampInt(Number(data.teamSynergyPct ?? 0), 0, 100),
+    efficiencyPct: clampLeaderboardInt(Number(data.efficiencyPct ?? 0), 0, 100),
+    boardRecoveryPct: clampLeaderboardInt(Number(data.boardRecoveryPct ?? 0), 0, 100),
+    teamSynergyPct: clampLeaderboardInt(Number(data.teamSynergyPct ?? 0), 0, 100),
     tierLabel: (typeof data.tierLabel === 'string' ? data.tierLabel : 'Transición Parcial').slice(0, 48),
     result:
       data.result === 'VICTORY' || data.result === 'DRAW' || data.result === 'DEFEAT'
         ? data.result
         : 'DRAW',
-    round: clampInt(Number(data.round ?? 1), 1, 20),
-    commonCount: clampInt(Number(data.commonCount ?? 0), 0, 40),
-    totalResourceTiles: clampInt(Number(data.totalResourceTiles ?? 22), 1, 40),
-    totalCooperativeActions: clampInt(Number(data.totalCooperativeActions ?? 0), 0, 9999),
+    round: clampLeaderboardInt(Number(data.round ?? 1), 1, 20),
+    commonCount: clampLeaderboardInt(Number(data.commonCount ?? 0), 0, 40),
+    totalResourceTiles: clampLeaderboardInt(Number(data.totalResourceTiles ?? 22), 1, 40),
+    totalCooperativeActions: clampLeaderboardInt(Number(data.totalCooperativeActions ?? 0), 0, 9999),
     isPublic: true,
     createdAtMs: toMillis(data.createdAt),
     updatedAtMs: toMillis(data.updatedAt)
   };
-}
-
-export function sortDailyEntries(entries: DailyChallengeEntry[]): DailyChallengeEntry[] {
-  return [...entries].sort((a, b) => {
-    if (b.efficiencyPct !== a.efficiencyPct) return b.efficiencyPct - a.efficiencyPct;
-    if (a.round !== b.round) return a.round - b.round;
-    if (b.totalCooperativeActions !== a.totalCooperativeActions) {
-      return b.totalCooperativeActions - a.totalCooperativeActions;
-    }
-    return (a.updatedAtMs ?? 0) - (b.updatedAtMs ?? 0);
-  });
-}
-
-export function saveLocalDailyResult(
-  challengeDate: string,
-  efficiencyPct: number,
-  result: MatchResultType
-): void {
-  try {
-    const raw = localStorage.getItem(DAILY_LOCAL_CACHE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Record<string, { efficiencyPct: number; result: MatchResultType }>) : {};
-    const prev = parsed[challengeDate];
-    if (!prev || efficiencyPct >= prev.efficiencyPct) {
-      parsed[challengeDate] = { efficiencyPct, result };
-      localStorage.setItem(DAILY_LOCAL_CACHE_KEY, JSON.stringify(parsed));
-    }
-  } catch {
-    // Ignorar errores de cuota
-  }
-}
-
-export function loadLocalDailyResult(
-  challengeDate: string
-): { efficiencyPct: number; result: MatchResultType } | null {
-  try {
-    const raw = localStorage.getItem(DAILY_LOCAL_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Record<string, { efficiencyPct: number; result: MatchResultType }>;
-    return parsed[challengeDate] ?? null;
-  } catch {
-    return null;
-  }
 }
 
 function buildDailyEntriesQuery(challengeDate: string, maxRows = 25) {
@@ -307,19 +157,19 @@ export async function submitDailyChallengeScore(
   const normalizedPayload = {
     uid: user.uid,
     challengeDate,
-    seedNumber: clampInt(seedNumber, 1, 4294967295),
+    seedNumber: clampLeaderboardInt(seedNumber, 1, 4294967295),
     displayAlias: alias,
     leadCharacterId:
       snapshot.leadCharacterId.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || 'carolina',
-    efficiencyPct: clampInt(snapshot.efficiencyPct, 0, 100),
-    boardRecoveryPct: clampInt(snapshot.boardRecoveryPct, 0, 100),
-    teamSynergyPct: clampInt(snapshot.teamSynergyPct, 0, 100),
+    efficiencyPct: clampLeaderboardInt(snapshot.efficiencyPct, 0, 100),
+    boardRecoveryPct: clampLeaderboardInt(snapshot.boardRecoveryPct, 0, 100),
+    teamSynergyPct: clampLeaderboardInt(snapshot.teamSynergyPct, 0, 100),
     tierLabel: (snapshot.tierLabel.trim() || 'Transición Parcial').slice(0, 48),
     result: snapshot.result,
-    round: clampInt(snapshot.round, 1, 20),
-    commonCount: clampInt(snapshot.commonCount, 0, 40),
-    totalResourceTiles: clampInt(snapshot.totalResourceTiles, 1, 40),
-    totalCooperativeActions: clampInt(snapshot.totalCooperativeActions, 0, 9999),
+    round: clampLeaderboardInt(snapshot.round, 1, 20),
+    commonCount: clampLeaderboardInt(snapshot.commonCount, 0, 40),
+    totalResourceTiles: clampLeaderboardInt(snapshot.totalResourceTiles, 1, 40),
+    totalCooperativeActions: clampLeaderboardInt(snapshot.totalCooperativeActions, 0, 9999),
     isPublic: true as const
   };
 

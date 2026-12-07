@@ -67,9 +67,9 @@ function getGameplayTileSaturation(tile: Tile, isTragedyActive: boolean): number
   let sat = 1.0;
   if (tile.category === 'RESOURCE' || tile.category === 'AGORA_ENTRY') {
     if (tile.state === 'PRIVATE') {
-      sat = 0.14;
+      sat = 0.34;
     } else if (tile.state === 'PUBLIC') {
-      sat = 0.56;
+      sat = 0.68;
     } else {
       sat = 1.0;
     }
@@ -161,7 +161,7 @@ export function createBoardCleansingSystem(scene: THREE.Scene): BoardCleansingSy
   setExplicitBoundingSphere(waveGeo, 0, 0, 0, 20.5);
   const waveMesh = new THREE.Mesh(waveGeo, waveMat);
   waveMesh.rotation.x = -Math.PI / 2;
-  waveMesh.position.y = 0.345;
+  waveMesh.position.y = 0.515;
   waveMesh.renderOrder = 2;
   waveMesh.visible = false;
   waveMesh.frustumCulled = true;
@@ -229,7 +229,7 @@ export function createBoardCleansingSystem(scene: THREE.Scene): BoardCleansingSy
 
       const ang = Math.random() * Math.PI * 2;
       const rad = 0.15 + Math.random() * 0.65;
-      posAttr.setXYZ(idx, tile.x + Math.cos(ang) * rad, 0.36, tile.z + Math.sin(ang) * rad);
+      posAttr.setXYZ(idx, tile.x + Math.cos(ang) * rad, 0.51, tile.z + Math.sin(ang) * rad);
 
       sparkVelocities[pIdx] = Math.cos(ang) * (0.35 + Math.random() * 0.7);
       sparkVelocities[pIdx + 1] = 1.6 + Math.random() * (1.8 + efficiency * 1.4);

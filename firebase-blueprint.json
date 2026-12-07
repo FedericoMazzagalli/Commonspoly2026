@@ -238,6 +238,11 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "hostHeartbeatAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest authoritative host heartbeat or migration."
+        },
         "status": {
           "type": "string",
           "description": "Current room lifecycle state.",
@@ -268,6 +273,10 @@
         "members": {
           "type": "array",
           "description": "Participant metadata maps (uid, displayAlias, characterId, ready, isHost)."
+        },
+        "disconnectedUids": {
+          "type": "array",
+          "description": "List of temporarily disconnected member UIDs currently covered by cooperative bots (max 4)."
         },
         "stateVersion": {
           "type": "integer",
@@ -307,9 +316,36 @@
           "description": "Active Situation Card identifier or empty string.",
           "maxLength": 64
         },
+        "weatherMode": {
+          "type": "string",
+          "description": "Active 3D weather mode synchronized across room participants.",
+          "enum": ["AUTO", "RAIN", "SNOW", "SUNNY"]
+        },
+        "weatherIntensityPct": {
+          "type": "integer",
+          "description": "Weather visual intensity percentage (20-100)."
+        },
+        "activeCrisisId": {
+          "type": "string",
+          "description": "Active unexpected crisis template identifier or empty string.",
+          "maxLength": 64
+        },
+        "activeCrisisTurns": {
+          "type": "integer",
+          "description": "Remaining turns for active crisis (0-20)."
+        },
+        "activeDecisionId": {
+          "type": "string",
+          "description": "Active neighborhood referendum identifier or empty string.",
+          "maxLength": 64
+        },
+        "activeDecisionVotesCount": {
+          "type": "integer",
+          "description": "Number of votes cast in the active neighborhood decision (0-8)."
+        },
         "recentChats": {
           "type": "array",
-          "description": "Bounded list of up to 8 recent cooperative chat messages."
+          "description": "Bounded list of up to 12 recent timestamped cooperative chat messages."
         },
         "playersSummary": {
           "type": "array",
@@ -347,6 +383,7 @@
       "required": [
         "roomCode",
         "hostUid",
+        "hostHeartbeatAt",
         "status",
         "isPublic",
         "difficulty",
@@ -354,6 +391,7 @@
         "maxPlayers",
         "memberUids",
         "members",
+        "disconnectedUids",
         "stateVersion",
         "phase",
         "round",
@@ -362,6 +400,12 @@
         "activeModal",
         "currentGlobalCardId",
         "currentSituationCardId",
+        "weatherMode",
+        "weatherIntensityPct",
+        "activeCrisisId",
+        "activeCrisisTurns",
+        "activeDecisionId",
+        "activeDecisionVotesCount",
         "recentChats",
         "playersSummary",
         "speculatorsSummary",
@@ -399,7 +443,7 @@
         },
         "actionType": {
           "type": "string",
-          "description": "Turn or chat action type.",
+          "description": "Turn, chat, or seat recovery action type.",
           "enum": [
             "ROLL_DICE",
             "UNLOCK_TILE",
@@ -418,6 +462,7 @@
             "NEIGHBORHOOD_VOTE",
             "CLOSE_MODAL",
             "RESCUE_PLAYER",
+            "RECLAIM_SEAT",
             "CHAT"
           ]
         },

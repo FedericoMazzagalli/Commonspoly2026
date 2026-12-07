@@ -1,5 +1,5 @@
 /**
- * Los 8 Personajes Oficiales de Commonspoly (Edición Verde)
+ * Los 8 Personajes Oficiales de Commonspoly (Edición Original)
  * Con sus perfiles sociodemográficos, habilidades inmutables (1-6), atributos
  * y bonificadores únicos para el juego cooperativo.
  */

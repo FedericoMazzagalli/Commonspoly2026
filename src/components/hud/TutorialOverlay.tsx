@@ -36,6 +36,7 @@ interface TutorialOverlayProps {
   isOpen?: boolean;
   onClose?: () => void;
   onOpenRules?: () => void;
+  onSwitchToQuickGuide?: () => void;
   disableEscapeKey?: boolean;
   onVisibilityChange?: (visible: boolean) => void;
   onBoardFocusChange?: (focus: TutorialBoardFocus) => void;
@@ -630,6 +631,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   isOpen: controlledIsOpen,
   onClose: controlledOnClose,
   onOpenRules,
+  onSwitchToQuickGuide,
   disableEscapeKey = false,
   onVisibilityChange,
   onBoardFocusChange
@@ -1326,33 +1328,45 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
 
           {/* BOTONES DE NAVEGACIÓN */}
           <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={handleSkipCompletely}
-                className="min-h-[40px] text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition-colors px-2"
+                className="min-h-[44px] sm:min-h-[40px] text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition-colors px-2"
               >
                 {tut.skipTutorialBtn}
               </button>
+              {onSwitchToQuickGuide && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSound.uiClick();
+                    onSwitchToQuickGuide();
+                  }}
+                  className="min-h-[44px] sm:min-h-[40px] text-[11px] font-semibold text-amber-300 hover:text-amber-200 transition-colors px-2"
+                >
+                  {tut.playShortGuideBtn}
+                </button>
+              )}
               {state.round <= 2 && (
                 <button
                   type="button"
                   onClick={handleMinimizeToCoach}
-                  className="min-h-[40px] text-[11px] font-semibold text-teal-300 hover:text-teal-200 transition-colors px-2"
+                  className="min-h-[44px] sm:min-h-[40px] text-[11px] font-semibold text-teal-300 hover:text-teal-200 transition-colors px-2"
                 >
                   {tut.tryLiveBtn}
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex items-center gap-2 ms-auto">
               {currentStepIndex > 0 && (
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition-colors border border-slate-700 whitespace-nowrap"
+                  className="min-h-[44px] sm:min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition-colors border border-slate-700 whitespace-nowrap"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <ChevronLeft className="w-3.5 h-3.5 rtl:rotate-180" />
                   <span>{tut.prevBtn}</span>
                 </button>
               )}
@@ -1360,19 +1374,17 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
               <button
                 type="button"
                 onClick={handleNext}
-                className="min-h-[40px] px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="min-h-[44px] sm:min-h-[40px] px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <span>
                   {currentStepIndex === onboardingSteps.length - 1
-                    ? state.round <= 2
-                      ? tut.playShortGuideBtn
-                      : tut.gotItPlayBtn
+                    ? tut.gotItPlayBtn
                     : tut.nextStepBtn}
                 </span>
                 {currentStepIndex === onboardingSteps.length - 1 ? (
                   <Check className="w-3.5 h-3.5" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="w-3.5 h-3.5 rtl:rotate-180" />
                 )}
               </button>
             </div>

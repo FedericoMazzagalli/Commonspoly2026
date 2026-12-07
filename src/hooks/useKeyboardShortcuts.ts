@@ -345,6 +345,7 @@ export function useKeyboardShortcuts({
         }
 
         if (state.activeModal === 'SITUATION_CARD') {
+          if (state.hasGameMaster) return;
           e.preventDefault();
           (onResolveSituationCard ?? onCloseActiveModal)();
           return;
@@ -361,6 +362,7 @@ export function useKeyboardShortcuts({
         }
 
         if (state.activeModal === 'GLOBAL_CARD') {
+          if (state.hasGameMaster) return;
           e.preventDefault();
           onAcknowledgeGlobalCard();
           return;
@@ -556,7 +558,7 @@ export function useKeyboardShortcuts({
 
       const activePlayer = state.players[state.activePlayerIndex];
       const isHumanTurn = activePlayer?.controller === 'HUMAN';
-      if (!isHumanTurn || isRemoteMultiplayerTurn) return;
+      if (!isHumanTurn || isRemoteMultiplayerTurn || state.isAssemblyPaused) return;
 
       // 'R' o 'Espacio' para lanzar dado
       if (

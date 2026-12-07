@@ -43,6 +43,8 @@ export const DetentionRescueModal: React.FC<DetentionRescueModalProps> = ({
   return (
     <ModalFrame
       ariaLabel={t.modals.detentionRescueTitle}
+      onBackdropClick={onDismiss}
+      onEscape={onDismiss}
       className="w-full max-w-lg bg-slate-900 border-2 border-rose-500 rounded-2xl shadow-2xl p-6 md:p-8 text-slate-100 my-auto"
     >
         {/* Header */}
@@ -107,8 +109,9 @@ export const DetentionRescueModal: React.FC<DetentionRescueModalProps> = ({
                   return (
                     <button
                       key={rescuer.id}
+                      type="button"
                       onClick={() => setChosenRescuerId(rescuer.id)}
-                      className={`w-full p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
+                      className={`w-full min-h-[44px] p-3 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
                         chosenRescuerId === rescuer.id
                           ? 'border-teal-500 bg-teal-950/40 text-teal-200 ring-1 ring-teal-500/50'
                           : 'border-slate-800 bg-slate-800/40 text-slate-300 hover:bg-slate-800'
@@ -140,7 +143,7 @@ export const DetentionRescueModal: React.FC<DetentionRescueModalProps> = ({
           <button
             type="button"
             onClick={onDismiss}
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors"
           >
             {t.common.cancel}
           </button>
@@ -149,7 +152,7 @@ export const DetentionRescueModal: React.FC<DetentionRescueModalProps> = ({
             <button
               type="button"
               onClick={() => onRescue(chosenRescuerId, detainedPlayer.id)}
-              className="min-h-[44px] sm:min-h-[38px] px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg transition-all tabular-nums"
+              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg transition-all tabular-nums"
             >
               <HeartHandshake className="w-4 h-4" />
               <span>{t.modals.bailOut} ({totalCost})</span>

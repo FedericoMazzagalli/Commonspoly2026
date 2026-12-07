@@ -8,6 +8,136 @@ import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react';
 import { X } from 'lucide-react';
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])'
+].join(', ');
+
+function isElementFocusableVisible(el: HTMLElement): boolean {
+  if (el.hasAttribute('disabled')) return false;
+  if (el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  return true;
+}
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  return candidates.filter(isElementFocusableVisible);
+}
+
+function isTopMostModalContainer(container: HTMLElement): boolean {
+  if (typeof document === 'undefined') return true;
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'));
+  if (dialogs.length === 0) return true;
+  const topDialog = dialogs[dialogs.length - 1];
+  return topDialog === container || topDialog.contains(container);
+}
+
+interface UseModalFocusTrapOptions {
+  onEscape?: () => void;
+  disableEscapeKey?: boolean;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
+}
+
+/**
+ * Captura el elemento enfocado previo, enfoca el primer control visible del diálogo,
+ * atrapa Tab / Shift+Tab dentro del contenedor, gestiona Escape y restaura el foco al cerrar.
+ */
+export function useModalFocusTrap(
+  containerRef: React.RefObject<HTMLElement | null>,
+  isOpen: boolean,
+  options: UseModalFocusTrapOptions = {}
+): void {
+  const { onEscape, disableEscapeKey = false, initialFocusRef } = options;
+  const onEscapeRef = useRef(onEscape);
+  onEscapeRef.current = onEscape;
+  const disableEscapeRef = useRef(disableEscapeKey);
+  disableEscapeRef.current = disableEscapeKey;
+
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const container = containerRef.current;
+    if (container) {
+      const explicitTarget = initialFocusRef?.current;
+      if (explicitTarget && isElementFocusableVisible(explicitTarget)) {
+        explicitTarget.focus();
+      } else {
+        const focusables = getFocusableElements(container);
+        if (focusables.length > 0) {
+          if (!container.contains(document.activeElement)) {
+            focusables[0].focus();
+          }
+        } else {
+          container.focus();
+        }
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const activeContainer = containerRef.current;
+      if (!activeContainer) return;
+      if (!isTopMostModalContainer(activeContainer)) return;
+
+      if (e.key === 'Escape') {
+        if (!disableEscapeRef.current && onEscapeRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          onEscapeRef.current();
+        }
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusables = getFocusableElements(activeContainer);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          activeContainer.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const activeEl = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!activeEl || activeEl === first || !activeContainer.contains(activeEl)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (!activeEl || activeEl === last || !activeContainer.contains(activeEl)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      if (
+        previouslyFocused &&
+        typeof previouslyFocused.focus === 'function' &&
+        document.contains(previouslyFocused)
+      ) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [containerRef, isOpen, initialFocusRef]);
+}
+
 export const HUD_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export type SwipeDismissDirection = 'left' | 'right' | 'up' | 'down';
@@ -295,11 +425,16 @@ interface ModalFrameProps {
   role?: 'dialog' | 'alertdialog';
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  isOpen?: boolean;
   onBackdropClick?: () => void;
+  onEscape?: () => void;
+  disableEscapeKey?: boolean;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 /**
- * Envuelve un modal completo (telón + tarjeta) con transiciones fluidas sobre opacity y transform.
+ * Envuelve un modal completo (telón + tarjeta) con transiciones fluidas sobre opacity y transform,
+ * trampa de foco accesible, gestión de tecla Escape y restauración automática del foco al cerrar.
  * En móviles (< 640px) adopta ergonomía de hoja inferior (bottom-sheet) con bordes redondeados arriba
  * y cierre por deslizamiento cuando `onBackdropClick` está definido.
  */
@@ -310,9 +445,22 @@ export const ModalFrame: React.FC<ModalFrameProps> = ({
   role = 'dialog',
   ariaLabel,
   ariaLabelledBy,
-  onBackdropClick
+  isOpen = true,
+  onBackdropClick,
+  onEscape,
+  disableEscapeKey = false,
+  initialFocusRef
 }) => {
   const reduced = isReducedMotionActive();
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
+  const effectiveEscape = disableEscapeKey ? undefined : (onEscape ?? onBackdropClick);
+
+  useModalFocusTrap(dialogPanelRef, isOpen, {
+    onEscape: effectiveEscape,
+    disableEscapeKey,
+    initialFocusRef
+  });
+
   const { swipeY, touchActionClass, swipeHandlers } = useSwipeToDismiss({
     direction: 'down',
     enabled: Boolean(onBackdropClick),
@@ -349,12 +497,14 @@ export const ModalFrame: React.FC<ModalFrameProps> = ({
       }}
     >
       <motion.div
+        ref={dialogPanelRef}
+        tabIndex={-1}
         initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 20 }}
         animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
         exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 16 }}
         transition={{ duration: reduced ? 0.01 : 0.22, ease: HUD_EASE }}
         style={{ y: swipeY }}
-        className={`hud-surface relative max-h-[90dvh] overflow-y-auto overscroll-contain-y pb-safe ${touchActionClass} ${normalizedCardClass}`}
+        className={`hud-surface relative max-h-[90dvh] overflow-y-auto overscroll-contain-y pb-safe focus:outline-none ${touchActionClass} ${normalizedCardClass}`}
         onClick={(e) => e.stopPropagation()}
         {...swipeHandlers}
       >
@@ -407,23 +557,18 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   children
 }) => {
   const reduced = isReducedMotionActive();
+  const sheetRef = useRef<HTMLElement>(null);
+
+  useModalFocusTrap(sheetRef, isOpen, {
+    onEscape: onClose
+  });
+
   const { swipeY, touchActionClass, swipeHandlers } = useSwipeToDismiss({
     direction: 'down',
     enabled: isOpen,
     resetOnDismiss: true,
     onDismiss: onClose
   });
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
 
   return (
     <AnimatePresence>
@@ -444,13 +589,15 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           }}
         >
           <motion.section
+            ref={sheetRef}
+            tabIndex={-1}
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: 28 }}
             animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
             transition={{ duration: reduced ? 0.01 : 0.22, ease: HUD_EASE }}
             style={{ y: swipeY }}
             onClick={(e) => e.stopPropagation()}
-            className={`hud-surface w-full max-w-2xl bg-slate-900 border-t border-x ${accentBorderClass} rounded-t-3xl shadow-2xl flex flex-col overflow-hidden text-slate-100 ${maxHeightClass} pb-safe ${touchActionClass}`}
+            className={`hud-surface w-full max-w-2xl bg-slate-900 border-t border-x ${accentBorderClass} rounded-t-3xl shadow-2xl flex flex-col overflow-hidden text-slate-100 ${maxHeightClass} pb-safe focus:outline-none ${touchActionClass}`}
             {...swipeHandlers}
           >
             {/* Barra de agarre táctil */}

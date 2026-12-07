@@ -37,6 +37,13 @@ import { playSound } from '../../utils/audio';
 import { resolveWeather } from '../../utils/weather';
 import { formatWeatherImpactSummary } from '../../utils/weatherEvents';
 import { formatSignedScore, getReputationProfile } from '../../utils/reputation';
+import { useI18n } from '../../i18n';
+import {
+  getLocalizedActorName,
+  getLocalizedLogMessage,
+  getLocalizedTileName,
+  getLocalizedWeatherEvent
+} from '../../i18n/content';
 
 interface GameToastHUDProps {
   state: GameEngineState;
@@ -68,13 +75,6 @@ interface ToastItem {
   weatherType?: WeatherType;
 }
 
-const GOOD_CATEGORY_LABELS: Record<GoodType, string> = {
-  HEALTH: 'Bienes de la Salud',
-  URBAN: 'Bienes Urbanos',
-  KNOWLEDGE: 'Bienes del Conocimiento',
-  ENVIRONMENT: 'Bienes Medioambientales'
-};
-
 const MAX_VISIBLE_TOASTS = 3;
 const TOAST_DURATION_MS = 5000;
 
@@ -83,6 +83,12 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
   onOpenHistory,
   topOffsetClass = 'top-16'
 }) => {
+  const { t, language } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const languageRef = useRef(language);
+  languageRef.current = language;
+
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isHovering, setIsHovering] = useState(false);
 
@@ -103,7 +109,7 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
   }, []);
 
   const dismissToast = useCallback((id: string) => {
-    setToasts(prev => prev.filter(t => t.id !== id));
+    setToasts(prev => prev.filter(item => item.id !== id));
   }, []);
 
   // Auto-expiración de notificaciones (en pausa mientras el puntero está encima)
@@ -126,17 +132,39 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
     const newLogs = state.logs.filter(l => !seenLogIdsRef.current.has(l.id));
     if (newLogs.length === 0) return;
 
+    const dict = tRef.current;
+    const lang = languageRef.current;
+    const tt = dict.toastHud;
+    const goodLabels = {
+      HEALTH: dict.common.health,
+      URBAN: dict.common.urban,
+      KNOWLEDGE: dict.common.knowledge,
+      ENVIRONMENT: dict.common.environment
+    };
+
     // Procesar en orden cronológico (más antiguo de los nuevos -> más reciente)
     [...newLogs].reverse().forEach((entry: GameLogEntry) => {
       seenLogIdsRef.current.add(entry.id);
+      const actorDisplay = getLocalizedActorName(entry.actor, lang);
+      const localizedMsg = getLocalizedLogMessage(entry, state.tiles, lang, goodLabels);
+      const targetDisplay = entry.target
+        ? entry.targetTileId !== undefined
+          ? getLocalizedTileName(entry.targetTileId, entry.target, lang)
+          : getLocalizedActorName(entry.target, lang)
+        : undefined;
 
       // Carta de evento global aplicada
-      if (entry.type === 'CARD' || entry.actor === 'Carta Global') {
+      if (
+        entry.type === 'CARD' ||
+        entry.i18nKey === 'globalCardApplied' ||
+        entry.actor === 'Carta Global' ||
+        entry.actor === dict.modals.globalCardTitle
+      ) {
         pushToast({
           tone: 'GLOBAL',
-          categoryLabel: 'Evento Global',
-          title: `Carta Global · Ronda ${entry.round}`,
-          message: entry.message,
+          categoryLabel: tt.catGlobal,
+          title: tt.globalTitlePrefix.replace('{title}', `${dict.common.round} ${entry.round}`),
+          message: localizedMsg,
           round: entry.round,
           actorColor: '#f59e0b'
         });
@@ -147,11 +175,11 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       if (entry.cooperativeAction === 'COMMON_UNLOCK') {
         pushToast({
           tone: 'COMMON',
-          categoryLabel: 'Recurso Común',
-          title: `${entry.actor} completó un Bien Común`,
-          message: entry.target
-            ? `"${entry.target}" pasa a gestión comunitaria.`
-            : entry.message,
+          categoryLabel: tt.catCommon,
+          title: `${actorDisplay} · ${tt.commonTitleSuffix}`,
+          message: targetDisplay
+            ? tt.commonMsgQuoted.replace('{message}', targetDisplay)
+            : localizedMsg,
           round: entry.round,
           actorColor: entry.actorColor
         });
@@ -162,11 +190,11 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       if (entry.cooperativeAction === 'PUBLIC_UNLOCK' || entry.cooperativeAction === 'BUROCRACIA') {
         pushToast({
           tone: 'PUBLIC',
-          categoryLabel: 'Gestión Pública',
-          title: `${entry.actor} desprivatizó un recurso`,
-          message: entry.target
-            ? `"${entry.target}" convertido en Bien Público.`
-            : entry.message,
+          categoryLabel: tt.catPublic,
+          title: `${actorDisplay} · ${tt.publicTitleSuffix}`,
+          message: targetDisplay
+            ? tt.publicMsgQuoted.replace('{message}', targetDisplay)
+            : localizedMsg,
           round: entry.round,
           actorColor: entry.actorColor
         });
@@ -177,9 +205,9 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       if (entry.cooperativeAction === 'AGORA_INSURRECTION' || entry.cooperativeAction === 'COLLECTIVE_VOTE') {
         pushToast({
           tone: 'AGORA',
-          categoryLabel: 'Ágora Central',
-          title: entry.actor === 'Ágora Asamblearia' ? '¡Insurrección Colectiva!' : `${entry.actor} en el Ágora`,
-          message: entry.message,
+          categoryLabel: tt.catAgora,
+          title: entry.actor === 'Ágora Asamblearia' ? tt.agoraInsurrectionTitle : `${actorDisplay} ${tt.agoraPlayerSuffix}`,
+          message: localizedMsg,
           round: entry.round,
           actorColor: entry.actorColor || '#ec4899'
         });
@@ -194,15 +222,15 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       ) {
         const title =
           entry.cooperativeAction === 'RESCUE'
-            ? `Rescate solidario de ${entry.actor}`
+            ? `${tt.rescueTitlePrefix} (${actorDisplay})`
             : entry.cooperativeAction === 'PROTECTION'
-            ? '¡Protección mutua activada!'
-            : `Apoyo mutuo de ${entry.actor}`;
+            ? tt.protectionTitle
+            : `${tt.crowdfundTitlePrefix} (${actorDisplay})`;
         pushToast({
           tone: 'COOP',
-          categoryLabel: 'Cooperación',
+          categoryLabel: tt.catCoop,
           title,
-          message: entry.message,
+          message: localizedMsg,
           round: entry.round,
           actorColor: entry.actorColor
         });
@@ -213,27 +241,27 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       if (entry.type === 'HAZARD') {
         pushToast({
           tone: 'HAZARD',
-          categoryLabel: 'Alerta',
-          title: entry.actor,
-          message: entry.message,
+          categoryLabel: tt.catHazard,
+          title: actorDisplay,
+          message: localizedMsg,
           round: entry.round,
           actorColor: '#f43f5e'
         });
       }
     });
-  }, [state.logs, pushToast]);
+  }, [state.logs, state.tiles, pushToast]);
 
   // 2. Detectar completado del 100% de cualquier categoría de bienes comunes
   useEffect(() => {
     const resourceTiles = state.tiles.filter(
-      t => t.category === 'RESOURCE' || t.category === 'AGORA_ENTRY'
+      tile => tile.category === 'RESOURCE' || tile.category === 'AGORA_ENTRY'
     );
     const categories: GoodType[] = ['HEALTH', 'URBAN', 'KNOWLEDGE', 'ENVIRONMENT'];
     const currentCompleted = new Set<GoodType>();
 
     categories.forEach(cat => {
-      const catTiles = resourceTiles.filter(t => t.goodType === cat);
-      if (catTiles.length > 0 && catTiles.every(t => t.state === 'COMMON')) {
+      const catTiles = resourceTiles.filter(tile => tile.goodType === cat);
+      if (catTiles.length > 0 && catTiles.every(tile => tile.state === 'COMMON')) {
         currentCompleted.add(cat);
       }
     });
@@ -243,13 +271,22 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       return;
     }
 
+    const tt = tRef.current.toastHud;
+    const categoryLabels: Record<GoodType, string> = {
+      HEALTH: tt.sectorHealth,
+      URBAN: tt.sectorUrban,
+      KNOWLEDGE: tt.sectorKnowledge,
+      ENVIRONMENT: tt.sectorEnv
+    };
+
     currentCompleted.forEach(cat => {
       if (!prevCompletedCategoriesRef.current.has(cat)) {
+        const sectorName = categoryLabels[cat];
         pushToast({
           tone: 'COMMON',
-          categoryLabel: 'Sector Completo',
-          title: `¡${GOOD_CATEGORY_LABELS[cat]} al 100%!`,
-          message: 'Todos los recursos de este sector son ahora Bienes Comunes.',
+          categoryLabel: tt.catSectorDone,
+          title: tt.sectorDoneTitle.replace('{sector}', sectorName),
+          message: tt.sectorDoneMsg.replace('{sector}', sectorName),
           round: state.round,
           actorColor: '#10b981'
         });
@@ -264,13 +301,14 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
     const totalLegitimacy = state.players.reduce((sum, p) => sum + p.legitimacy, 0);
     const required = state.players.length * 10;
     const isReady = state.players.length > 0 && totalLegitimacy >= required;
+    const tt = tRef.current.toastHud;
 
     if (isReady && !prevAgoraReadyRef.current && state.phase !== 'TITLE' && state.phase !== 'SETUP') {
       pushToast({
         tone: 'AGORA',
-        categoryLabel: 'Hito Colectivo',
-        title: '¡Legitimidad suficiente para el Ágora!',
-        message: `El grupo alcanzó ${totalLegitimacy}/${required} de Legitimidad Colectiva.`,
+        categoryLabel: tt.catCollectiveMilestone,
+        title: tt.agoraReadyTitle,
+        message: `${tt.agoraReadyMsg} (${totalLegitimacy}/${required})`,
         round: state.round,
         actorColor: '#ec4899'
       });
@@ -295,28 +333,34 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       state.activeWeatherEvent
     );
 
+    const tt = tRef.current.toastHud;
     const activeEvent = state.activeWeatherEvent ?? null;
     const currentEventId = activeEvent?.id ?? null;
     let emittedWeatherEventToast = false;
 
     if (currentEventId && currentEventId !== prevWeatherEventIdRef.current && activeEvent) {
+      const localizedEvent = getLocalizedWeatherEvent(
+        activeEvent,
+        languageRef.current,
+        state.tiles
+      );
       const tone: ToastTone =
-        activeEvent.severity === 'BENEFICIAL' ? 'WEATHER_BENEFICIAL' : 'WEATHER_HAZARD';
-      const impact = formatWeatherImpactSummary(activeEvent);
-      const affectedPreview = activeEvent.affectedTileNames.slice(0, 3).join(', ');
+        localizedEvent.severity === 'BENEFICIAL' ? 'WEATHER_BENEFICIAL' : 'WEATHER_HAZARD';
+      const impact = formatWeatherImpactSummary(localizedEvent, tRef.current.weatherData);
+      const affectedPreview = localizedEvent.affectedTileNames.slice(0, 3).join(', ');
       const extraCount =
-        activeEvent.affectedTileNames.length > 3
-          ? ` (+${activeEvent.affectedTileNames.length - 3})`
+        localizedEvent.affectedTileNames.length > 3
+          ? ` (+${localizedEvent.affectedTileNames.length - 3})`
           : '';
 
       pushToast(
         {
           tone,
-          categoryLabel: 'Alerta Meteorológica',
-          title: `${activeEvent.title} · ${activeEvent.totalTurns} turnos`,
-          message: `${impact} en ${affectedPreview}${extraCount}.`,
+          categoryLabel: tt.catWeatherAlert,
+          title: `${localizedEvent.title}${tt.weatherDurationTurns.replace('{turns}', String(localizedEvent.totalTurns))}`,
+          message: `${tt.weatherImpactIn.replace('{tiles}', `${affectedPreview}${extraCount}`)} (${impact}).`,
           round: state.round,
-          weatherType: activeEvent.weatherType
+          weatherType: localizedEvent.weatherType
         },
         false
       );
@@ -331,8 +375,8 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       pushToast(
         {
           tone: 'WEATHER_SHIFT',
-          categoryLabel: 'Cambio de Clima',
-          title: `Clima actual: ${resolved.label}`,
+          categoryLabel: tt.catWeatherShift,
+          title: tt.weatherNowTitle.replace('{label}', resolved.label),
           message: resolved.description,
           round: state.round,
           weatherType: resolved.type
@@ -380,6 +424,7 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
       return;
     }
 
+    const tt = tRef.current.toastHud;
     const nextMap = new Map<string, ReputationTierId>();
     state.players.forEach(player => {
       const profile = getReputationProfile(player);
@@ -390,17 +435,21 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
         const isUpgrade = tierRank[profile.tierId] > tierRank[prevTier];
         const costText =
           profile.transactionCostDelta === 0
-            ? 'precios estándar'
+            ? tt.repStdCost
             : profile.transactionCostDelta < 0
-            ? `${profile.transactionCostDelta} coste en transacciones`
-            : `+${profile.transactionCostDelta} recargo en transacciones`;
+            ? tt.repDiscountCost.replace('{delta}', String(profile.transactionCostDelta))
+            : tt.repSurchargeCost.replace('{delta}', String(profile.transactionCostDelta));
 
         pushToast(
           {
             tone: isUpgrade ? 'REPUTATION_UP' : 'REPUTATION_DOWN',
-            categoryLabel: 'Reputación Vecinal',
+            categoryLabel: tt.catReputation,
             title: `${player.name}: ${profile.label} (${formatSignedScore(profile.score)})`,
-            message: `Ahora aplica ${costText}, peso de voto ${profile.voteWeight}x y ${profile.trustPercent}% de confianza barrial.`,
+            message: tt.repMsgTemplate
+              .replace('{name}', player.name)
+              .replace('{tier}', profile.label)
+              .replace('{score}', formatSignedScore(profile.score))
+              .replace('{cost}', costText),
             round: state.round,
             actorColor: player.color
           },
@@ -516,7 +565,7 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
   return (
     <div
       role="region"
-      aria-label="Notificaciones de eventos clave"
+      aria-label={t.toastHud.ariaLabel}
       aria-live="polite"
       onMouseEnter={() => setIsHovering(true)}
       onMouseLeave={() => setIsHovering(false)}
@@ -545,7 +594,7 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
                     {toast.categoryLabel}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>Ronda {toast.round}</span>
+                  <span>{t.common.round} {toast.round}</span>
                   {onOpenHistory && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -558,7 +607,7 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
                         }}
                         className="text-slate-300 hover:text-teal-300 underline transition-colors"
                       >
-                        Historial
+                        {t.toastHud.historyBtn}
                       </button>
                     </>
                   )}
@@ -581,9 +630,9 @@ export const GameToastHUD: React.FC<GameToastHUDProps> = ({
                   playSound.uiClick();
                   dismissToast(toast.id);
                 }}
-                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
-                aria-label="Cerrar notificación"
-                title="Cerrar"
+                className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+                aria-label={t.toastHud.closeAria}
+                title={t.common.close}
               >
                 <X className="w-3.5 h-3.5" />
               </button>

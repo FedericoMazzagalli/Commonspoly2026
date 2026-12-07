@@ -159,15 +159,20 @@ export function doesWeatherEventAffectTile(
   return weatherEvent.affectedTileIds.includes(tile.id);
 }
 
-export function formatWeatherImpactSummary(event: DynamicWeatherEvent): string {
+export function formatWeatherImpactSummary(
+  event: DynamicWeatherEvent,
+  labels?: { impactSummaryCost?: string; impactSummaryYield?: string }
+): string {
+  const costUnit = labels?.impactSummaryCost ?? 'coste';
+  const yieldUnit = labels?.impactSummaryYield ?? 'retorno';
   const costText =
     event.unlockCostDelta > 0
-      ? `+${event.unlockCostDelta} coste`
-      : `${event.unlockCostDelta} coste`;
+      ? `+${event.unlockCostDelta} ${costUnit}`
+      : `${event.unlockCostDelta} ${costUnit}`;
   const yieldText =
     event.resourceYieldDelta > 0
-      ? `+${event.resourceYieldDelta} retorno`
-      : `${event.resourceYieldDelta} retorno`;
+      ? `+${event.resourceYieldDelta} ${yieldUnit}`
+      : `${event.resourceYieldDelta} ${yieldUnit}`;
   return `${costText} · ${yieldText}`;
 }
 

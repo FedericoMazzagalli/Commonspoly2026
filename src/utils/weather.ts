@@ -16,6 +16,8 @@ import {
   WeatherMode,
   WeatherCondition
 } from '../types/game';
+import { getCurrentDict, getCurrentLanguage } from '../i18n';
+import { getLocalizedWeatherEvent } from '../i18n/content';
 
 export function resolveWeather(
   tiles: Tile[],
@@ -61,27 +63,35 @@ export function resolveWeather(
     intensity = Math.min(1, Math.max(0.25, intensity));
   }
 
-  let label = 'Día Soleado';
-  let description = 'Cielo radiante y luz solar cálida sobre el territorio comunitario.';
+  const wd = getCurrentDict().weatherData;
+  const formatDesc = (template: string) =>
+    template
+      .replace('{envCommon}', String(envCommonCount))
+      .replace('{totalEnv}', String(totalEnvTiles))
+      .replace('{envPrivate}', String(envPrivateCount));
+
+  let label = wd.sunnyLabel;
+  let description = formatDesc(wd.sunnyDesc);
 
   if (mode === 'AUTO' && activeWeatherEvent) {
-    label = activeWeatherEvent.title;
-    description = activeWeatherEvent.description;
+    const localizedEvent = getLocalizedWeatherEvent(activeWeatherEvent, getCurrentLanguage(), tiles);
+    label = localizedEvent.title;
+    description = localizedEvent.description;
   } else if (resolvedType === 'RAIN') {
-    label = 'Lluvia Regenerativa';
-    description = `Precipitaciones vivificantes fertilizan los bienes comunes (${envCommonCount}/${totalEnvTiles} comunes).`;
+    label = wd.rainLabel;
+    description = formatDesc(wd.rainDesc);
   } else if (resolvedType === 'SNOW') {
-    label = 'Nevada Invernal';
-    description = `Copos de nieve cristalinos cubren suavemente el tablero de juego (${envPrivateCount}/${totalEnvTiles} privatizados).`;
+    label = wd.snowLabel;
+    description = formatDesc(wd.snowDesc);
   } else if (resolvedType === 'SUNNY') {
-    label = 'Día Soleado';
-    description = `Luz solar dorada y atmósfera despejada impulsan la prosperidad colectiva (${envCommonCount}/${totalEnvTiles} comunes).`;
+    label = wd.sunnyLabel;
+    description = formatDesc(wd.sunnyDesc);
   } else if (resolvedType === 'DROUGHT') {
-    label = 'Sequía Extrema';
-    description = `Alerta ecológica: aridez, calima ardiente y polvo sobre el suelo (${envPrivateCount}/${totalEnvTiles} privatizados).`;
+    label = wd.droughtLabel;
+    description = formatDesc(wd.droughtDesc);
   } else if (resolvedType === 'TEMPERATE') {
-    label = 'Brisa Templada';
-    description = 'Equilibrio ecológico en transición comunitaria.';
+    label = wd.breezeLabel;
+    description = formatDesc(wd.breezeDesc);
   }
 
   return {

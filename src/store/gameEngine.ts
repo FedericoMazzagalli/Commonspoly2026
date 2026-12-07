@@ -1,6 +1,6 @@
 /**
  * Commonspoly Game Engine & State Management
- * Implementación fidedigna de las reglas de la Edición Verde (ZEMOS98)
+ * Implementación fidedigna de las reglas de la Edición Original (ZEMOS98)
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -104,6 +104,16 @@ import {
   samplePlayerDiceFromSandbox,
   sampleSpeculatorStepFromSandbox
 } from '../utils/probabilitySandbox';
+import {
+  appendTurnSnapshot,
+  buildRoundSnapshot,
+  buildTurnCommonsSnapshot,
+  createInitialPlayerStats,
+  createNeighborhoodReferendumDecision,
+  mergeCooperativeChatMessages,
+  resolveCrisisFromRemoteRoom,
+  upsertRoundSnapshot
+} from './gameEngineHelpers';
 
 export interface SetupMatchOptions {
   seedNumber?: number | null;
@@ -111,6 +121,44 @@ export interface SetupMatchOptions {
   multiplayerRoomId?: string | null;
   multiplayerRoomCode?: string | null;
   rulesetMode?: RulesetMode;
+  hasGameMaster?: boolean;
+  gameMasterName?: string;
+  turnTimerEnabled?: boolean;
+  turnTimerSeconds?: number;
+}
+
+export interface RemoteMultiplayerStatePayload {
+  phase: GameEngineState['phase'];
+  round: number;
+  activePlayerIndex: number;
+  currentDiceRoll: number | null;
+  players: Character[];
+  speculators: Speculator[];
+  tileStates: Record<string, GoodState>;
+  gameResult?: GameEngineState['gameResult'];
+  gameResultDetails?: string;
+  multiplayerRoomId: string;
+  multiplayerRoomCode: string;
+  difficulty?: DifficultyLevel;
+  rulesetMode?: RulesetMode;
+  hasGameMaster?: boolean;
+  gameMasterName?: string;
+  isAssemblyPaused?: boolean;
+  turnTimerEnabled?: boolean;
+  turnTimerSeconds?: number;
+  turnTimerPaused?: boolean;
+  activeModal?: GameEngineState['activeModal'];
+  currentGlobalCardId?: string | null;
+  currentSituationCardId?: string | null;
+  weatherMode?: WeatherMode;
+  weatherIntensity?: number;
+  activeCrisisId?: string;
+  activeCrisisTurns?: number;
+  activeDecisionId?: string;
+  activeDecisionVotesCount?: number;
+  neighborhoodDecision?: NeighborhoodDecision | null;
+  recentLogs?: GameLogEntry[];
+  recentChats?: CooperativeChatMessage[];
 }
 
 export type SandboxMutation =
@@ -128,122 +176,15 @@ export type SandboxMutation =
   | { type: 'MOVE_SPECULATOR'; speculatorId: number; deltaSteps: number }
   | { type: 'LOAD_REPLAY_FRAME'; frameIndex: number };
 
-function createInitialPlayerStats(players: Character[]): Record<string, PlayerContributionStats> {
-  const stats: Record<string, PlayerContributionStats> = {};
-  players.forEach(p => {
-    stats[p.id] = {
-      playerId: p.id,
-      playerName: p.name,
-      color: p.color,
-      commonsUnlocked: 0,
-      publicsUnlocked: 0,
-      cooperativeActions: 0,
-      wellnessInvested: 0,
-      totalResourcesEarned: p.wellness + p.legitimacy
-    };
-  });
-  return stats;
-}
+export type GameMasterTimerCommand =
+  | { type: 'TOGGLE_ENABLED' }
+  | { type: 'TOGGLE_PAUSE' }
+  | { type: 'RESET' }
+  | { type: 'ADD_SECONDS'; seconds?: number }
+  | { type: 'SET_DURATION'; seconds: number }
+  | { type: 'FORCE_TIMEOUT' };
 
-function buildRoundSnapshot(
-  round: number,
-  players: Character[],
-  tiles: Tile[],
-  playerStats: Record<string, PlayerContributionStats>
-): RoundPerformanceSnapshot {
-  const commonCount = tiles.filter(t => t.state === 'COMMON' || t.category === 'INALIENABLE_COMMON').length;
-  const publicCount = tiles.filter(t => t.state === 'PUBLIC').length;
-  const privateCount = tiles.filter(t => t.state === 'PRIVATE').length;
-
-  return {
-    round,
-    commonCount,
-    publicCount,
-    privateCount,
-    players: players.map(p => {
-      const st = playerStats[p.id];
-      return {
-        playerId: p.id,
-        playerName: p.name,
-        color: p.color,
-        wellness: p.wellness,
-        legitimacy: p.legitimacy,
-        totalResources: p.wellness + p.legitimacy,
-        commonsContributed: st?.commonsUnlocked ?? 0,
-        publicsContributed: st?.publicsUnlocked ?? 0,
-        cooperativeActions: st?.cooperativeActions ?? 0
-      };
-    })
-  };
-}
-
-function upsertRoundSnapshot(
-  history: RoundPerformanceSnapshot[] | undefined,
-  snapshot: RoundPerformanceSnapshot
-): RoundPerformanceSnapshot[] {
-  const base = history ? [...history] : [];
-  const idx = base.findIndex(s => s.round === snapshot.round);
-  if (idx >= 0) {
-    base[idx] = snapshot;
-    return base;
-  }
-  return [...base, snapshot].sort((a, b) => a.round - b.round);
-}
-
-function buildTurnCommonsSnapshot(
-  turn: number,
-  round: number,
-  actorName: string,
-  actorColor: string | undefined,
-  tiles: Tile[],
-  baselineCommonCount?: number,
-  eventSummary?: string
-): TurnCommonsSnapshot {
-  const resourceTiles = tiles.filter(
-    t => t.category === 'RESOURCE' || t.category === 'AGORA_ENTRY'
-  );
-  const commonCount = resourceTiles.filter(t => t.state === 'COMMON').length;
-  const publicCount = resourceTiles.filter(t => t.state === 'PUBLIC').length;
-  const privateCount = resourceTiles.filter(t => t.state === 'PRIVATE').length;
-  const baseCommon = baselineCommonCount ?? commonCount;
-
-  return {
-    turn,
-    round,
-    label: turn === 0 ? 'Inicio' : `T${turn}`,
-    actorName,
-    actorColor,
-    eventSummary,
-    commonCount,
-    recoveredDelta: commonCount - baseCommon,
-    publicCount,
-    privateCount,
-    totalResourceTiles: resourceTiles.length || 1
-  };
-}
-
-function appendTurnSnapshot(
-  history: TurnCommonsSnapshot[] | undefined,
-  round: number,
-  actorName: string,
-  actorColor: string | undefined,
-  tiles: Tile[],
-  eventSummary?: string
-): TurnCommonsSnapshot[] {
-  const base = history ? [...history] : [];
-  const nextTurn = base.length;
-  const baselineCommon = base[0]?.commonCount;
-  const snap = buildTurnCommonsSnapshot(
-    nextTurn,
-    round,
-    actorName,
-    actorColor,
-    tiles,
-    baselineCommon,
-    eventSummary
-  );
-  return [...base, snap];
-}
+// Pure snapshot & stats helpers live in ./gameEngineHelpers
 
 function buildDefaultTitleState(): GameEngineState {
   const initialPlayers = [
@@ -260,7 +201,12 @@ function buildDefaultTitleState(): GameEngineState {
     environment: 4,
     totalSum: 14,
     difficulty: 'EN_TRANSICION',
-    speculatorsCount: 2
+    speculatorsCount: 2,
+    rulesetMode: 'OFFICIAL',
+    hasGameMaster: false,
+    gameMasterName: 'Facilitador/a',
+    turnTimerEnabled: false,
+    turnTimerSeconds: 60
   };
 
   const initialTiles = applyInitialDifficultyToTiles(INITIAL_TILES, defaultRolls);
@@ -310,7 +256,15 @@ function buildDefaultTitleState(): GameEngineState {
     turnsSinceLastCrisis: 0,
     activeWeatherEvent: null,
     turnsSinceLastWeatherEvent: 0,
-    rulesetMode: 'EXPANDED',
+    rulesetMode: 'OFFICIAL',
+    hasGameMaster: false,
+    gameMasterName: 'Facilitador/a',
+    isAssemblyPaused: false,
+    turnTimerEnabled: false,
+    turnTimerSeconds: 60,
+    turnTimerPaused: false,
+    turnTimerResetNonce: 0,
+    turnTimerBonusSeconds: 0,
     globalDeckIds: createShuffledCardIds(GLOBAL_CARDS, Math.random),
     globalDeckCursor: 0,
     situationDeckIds: createShuffledCardIds(SITUATION_CARDS, Math.random),
@@ -547,6 +501,12 @@ export function useCommonspolyGame() {
           actor: ach.unlockedByPlayerName || 'Comunidad',
           actorColor: ach.unlockedByPlayerColor || '#facc15',
           message: `🏆 ¡Logro desbloqueado! "${ach.title}": ${ach.description}`,
+          i18nKey: 'achievementUnlocked',
+          i18nParams: {
+            achievementId: ach.id,
+            title: ach.title,
+            description: ach.description
+          },
           type: 'SUCCESS' as const,
           category: 'COOPERATIVE' as const,
           highlight: true
@@ -588,6 +548,9 @@ export function useCommonspolyGame() {
       cooperativeAction?: 'RESCUE' | 'COLLECTIVE_VOTE' | 'COMMON_UNLOCK' | 'PUBLIC_UNLOCK' | 'AGORA_INSURRECTION' | 'CROWDFUND' | 'SOLIDARITY' | 'PROTECTION' | 'BUROCRACIA';
       actorColor?: string;
       target?: string;
+      targetTileId?: number;
+      i18nKey?: string;
+      i18nParams?: Record<string, string | number>;
       highlight?: boolean;
     }
   ) => {
@@ -601,7 +564,10 @@ export function useCommonspolyGame() {
           actor,
           actorColor: extra?.actorColor,
           target: extra?.target,
+          targetTileId: extra?.targetTileId,
           message,
+          i18nKey: extra?.i18nKey,
+          i18nParams: extra?.i18nParams,
           type,
           category: extra?.category || (type === 'HAZARD' ? 'HAZARD' : type === 'CARD' ? 'CARD' : 'SYSTEM'),
           cooperativeAction: extra?.cooperativeAction,
@@ -655,8 +621,24 @@ export function useCommonspolyGame() {
     const matchRng = activeSeed !== null ? createMulberry32(activeSeed) : null;
     seededRngRef.current = matchRng;
     const deckRand = matchRng ?? Math.random;
-    const resolvedRuleset: RulesetMode = options?.rulesetMode ?? rolls.rulesetMode ?? 'EXPANDED';
-    const resolvedRolls: SetupInitialRolls = { ...rolls, rulesetMode: resolvedRuleset };
+    const resolvedRuleset: RulesetMode = options?.rulesetMode ?? rolls.rulesetMode ?? 'OFFICIAL';
+    const resolvedHasGameMaster = Boolean(options?.hasGameMaster ?? rolls.hasGameMaster);
+    const resolvedGameMasterName =
+      (options?.gameMasterName ?? rolls.gameMasterName ?? '').trim() || 'Facilitador/a';
+    const resolvedTurnTimerSeconds = Math.max(
+      15,
+      Math.min(300, Math.round(options?.turnTimerSeconds ?? rolls.turnTimerSeconds ?? 60))
+    );
+    const resolvedTurnTimerEnabled =
+      options?.turnTimerEnabled ?? rolls.turnTimerEnabled ?? resolvedHasGameMaster;
+    const resolvedRolls: SetupInitialRolls = {
+      ...rolls,
+      rulesetMode: resolvedRuleset,
+      hasGameMaster: resolvedHasGameMaster,
+      gameMasterName: resolvedGameMasterName,
+      turnTimerEnabled: resolvedTurnTimerEnabled,
+      turnTimerSeconds: resolvedTurnTimerSeconds
+    };
     preSandboxSnapshotRef.current = null;
     setCanRestoreSandbox(false);
 
@@ -665,13 +647,16 @@ export function useCommonspolyGame() {
       : options?.multiplayerRoomCode
       ? ` · Sala Online ${options.multiplayerRoomCode}`
       : '';
+    const gmSuffix = resolvedHasGameMaster
+      ? ` · Modo Game Master (${resolvedGameMasterName})`
+      : '';
 
     const initLog: GameLogEntry = {
       id: `log_init_${Date.now()}`,
       round: 1,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       actor: 'Máster de Juego',
-      message: `Partida iniciada en dificultad ${rolls.difficulty} (${rolls.speculatorsCount} Especuladores en juego · ${resolvedRuleset === 'OFFICIAL' ? 'Edición Verde Oficial' : 'Edición Digital Expandida'}${modeSuffix}). ¡Ronda 1!`,
+      message: `Partida iniciada en dificultad ${rolls.difficulty} (${rolls.speculatorsCount} Especuladores en juego · ${resolvedRuleset === 'OFFICIAL' ? 'Edición Original Oficial' : 'Edición Digital Expandida'}${gmSuffix}${modeSuffix}). ¡Ronda 1!`,
       type: 'INFO'
     };
 
@@ -703,6 +688,14 @@ export function useCommonspolyGame() {
       tiles,
       setupConfig: resolvedRolls,
       rulesetMode: resolvedRuleset,
+      hasGameMaster: resolvedHasGameMaster,
+      gameMasterName: resolvedGameMasterName,
+      isAssemblyPaused: false,
+      turnTimerEnabled: resolvedTurnTimerEnabled,
+      turnTimerSeconds: resolvedTurnTimerSeconds,
+      turnTimerPaused: false,
+      turnTimerResetNonce: 0,
+      turnTimerBonusSeconds: 0,
       globalDeckIds: createShuffledCardIds(GLOBAL_CARDS, deckRand),
       globalDeckCursor: 0,
       situationDeckIds: createShuffledCardIds(SITUATION_CARDS, deckRand),
@@ -965,7 +958,7 @@ export function useCommonspolyGame() {
   // Permanecer una ronda en el Ágora Central (-1 Bienestar) esperando al grupo
   const stayInAgora = useCallback(() => {
     const currentState = stateRef.current;
-    if (currentState.phase !== 'PLAYER_TURN_READY') return;
+    if (currentState.phase !== 'PLAYER_TURN_READY' || currentState.isAssemblyPaused) return;
     const player = currentState.players[currentState.activePlayerIndex];
     if (!player || !player.inAgora) return;
 
@@ -997,7 +990,7 @@ export function useCommonspolyGame() {
   // Tirar dado para el jugador activo (audio espacial ubicado en el dado 3D)
   const rollDiceForCurrentPlayer = useCallback((forcedRollOverride?: unknown) => {
     const currentState = stateRef.current;
-    if (currentState.phase !== 'PLAYER_TURN_READY') return;
+    if (currentState.phase !== 'PLAYER_TURN_READY' || currentState.isAssemblyPaused) return;
 
     const currentPlayer = currentState.players[currentState.activePlayerIndex];
     if (!currentPlayer) return;
@@ -1014,7 +1007,8 @@ export function useCommonspolyGame() {
         addLog(
           detainedPlayer.name,
           `Continúa en el Centro de Detención (quedan ${nextRoundsLeft} ${nextRoundsLeft === 1 ? 'ronda' : 'rondas'}).`,
-          'HAZARD'
+          'HAZARD',
+          { i18nKey: 'detentionSkipped', i18nParams: { rounds: nextRoundsLeft } }
         );
         setState(prev => ({
           ...prev,
@@ -1033,7 +1027,8 @@ export function useCommonspolyGame() {
         addLog(
           activePlayer.name,
           '¡Cumplió su condena y sale del Centro de Detención!',
-          'ACTION'
+          'ACTION',
+          { i18nKey: 'detentionServed', i18nParams: { actor: activePlayer.name } }
         );
         setState(prev => ({
           ...prev,
@@ -1088,7 +1083,7 @@ export function useCommonspolyGame() {
       }
     }
 
-    playSound.diceRoll({ x: 4.5, y: 0.9, z: 4.5 });
+    playSound.diceRoll({ x: 11.8, y: 0.9, z: 4.5 });
     if (activePlayer.controller === 'HUMAN') {
       triggerHaptic.diceRoll();
     }
@@ -1124,7 +1119,10 @@ export function useCommonspolyGame() {
     if (activePlayer.isDetained) {
       if (activePlayer.detentionRoundsLeft > 1) {
         activePlayer.detentionRoundsLeft -= 1;
-        addLog(activePlayer.name, `Continúa en el Centro de Detención (quedan ${activePlayer.detentionRoundsLeft} rondas).`, 'HAZARD');
+        addLog(activePlayer.name, `Continúa en el Centro de Detención (quedan ${activePlayer.detentionRoundsLeft} rondas).`, 'HAZARD', {
+          i18nKey: 'detentionSkipped',
+          i18nParams: { rounds: activePlayer.detentionRoundsLeft }
+        });
         setState(prev => ({
           ...prev,
           players: prev.players.map((p, idx) => idx === prev.activePlayerIndex ? { ...activePlayer } : p)
@@ -1134,7 +1132,10 @@ export function useCommonspolyGame() {
       } else {
         activePlayer.isDetained = false;
         activePlayer.detentionRoundsLeft = 0;
-        addLog(activePlayer.name, `¡Cumplió su condena y sale del Centro de Detención!`, 'ACTION');
+        addLog(activePlayer.name, `¡Cumplió su condena y sale del Centro de Detención!`, 'ACTION', {
+          i18nKey: 'detentionServed',
+          i18nParams: { actor: activePlayer.name }
+        });
       }
     }
 
@@ -1157,7 +1158,11 @@ export function useCommonspolyGame() {
       targetPos = exitColumns[roll % 4];
       activePlayer.inAgora = false;
       activePlayer.roundsInAgora = 0;
-      addLog(activePlayer.name, `Sale del Ágora Central hacia la casilla ${targetPos}.`, 'ACTION');
+      addLog(activePlayer.name, `Sale del Ágora Central hacia la casilla ${targetPos}.`, 'ACTION', {
+        targetTileId: targetPos,
+        i18nKey: 'playerExitedAgora',
+        i18nParams: { tileId: targetPos }
+      });
     } else {
       const agoraMove = computeAgoraColumnMove(currentPos, roll, collectiveLegitimacyMet);
       if (agoraMove) {
@@ -1175,7 +1180,8 @@ export function useCommonspolyGame() {
             addLog(
               activePlayer.name,
               `¡Casilla de columna ocupada por 2 fichas! Retrocede a la casilla ${targetPos}.`,
-              'INFO'
+              'INFO',
+              { targetTileId: targetPos, i18nKey: 'playerBlockedRebound', i18nParams: { tileId: targetPos } }
             );
           } else {
             targetPos = agoraMove.targetPos;
@@ -1184,7 +1190,8 @@ export function useCommonspolyGame() {
               addLog(
                 activePlayer.name,
                 `Tirada excesiva para entrar al Ágora Central: rebota en la columna hasta "${currentState.tiles.find(t => t.id === targetPos)?.name ?? targetPos}".`,
-                'INFO'
+                'INFO',
+                { targetTileId: targetPos, i18nKey: 'playerReboundAgora', i18nParams: { tileId: targetPos } }
               );
             }
           }
@@ -1204,7 +1211,11 @@ export function useCommonspolyGame() {
         if (occupantsOnTarget >= 2) {
           isRebound = true;
           targetPos = (currentPos + roll - 2 + 40) % 40;
-          addLog(activePlayer.name, `¡Casilla bloqueada por 2 fichas! Rebota hacia la casilla ${targetPos}.`, 'INFO');
+          addLog(activePlayer.name, `¡Casilla bloqueada por 2 fichas! Rebota hacia la casilla ${targetPos}.`, 'INFO', {
+            targetTileId: targetPos,
+            i18nKey: 'playerBlockedRebound',
+            i18nParams: { tileId: targetPos }
+          });
         } else {
           targetPos = rawTarget;
         }
@@ -1255,7 +1266,15 @@ export function useCommonspolyGame() {
 
     // Actualizar estado del jugador
     const targetTile = currentState.tiles.find(t => t.id === targetPos);
-    addLog(activePlayer.name, `Avanzó ${roll} casillas hasta "${targetTile?.name || targetPos}".`, 'ACTION');
+    addLog(activePlayer.name, `Avanzó ${roll} casillas hasta "${targetTile?.name || targetPos}".`, 'ACTION', {
+      targetTileId: targetPos,
+      i18nKey: columnPathIds ? 'playerMovedAgoraColumn' : 'playerMoved',
+      i18nParams: {
+        roll,
+        tileId: targetPos,
+        tile: targetTile?.name || String(targetPos)
+      }
+    });
 
     setState(prev => ({
       ...prev,
@@ -1286,7 +1305,7 @@ export function useCommonspolyGame() {
       const randomCard = drawn.card;
       playSound.cardFlip();
 
-      if (player.controller === 'BOT') {
+      if (player.controller === 'BOT' && !currentState.hasGameMaster) {
         const result = randomCard.apply(player, currentState);
         const updatedPlayer: Character = { ...player, ...result.charUpdates };
         const wellDelta = Math.max(0, (updatedPlayer.wellness - player.wellness)) + Math.max(0, (updatedPlayer.legitimacy - player.legitimacy));
@@ -1301,7 +1320,15 @@ export function useCommonspolyGame() {
           recordPlayerMetric(player.id, { totalResourcesEarned: wellDelta });
         }
         addLog('Carta de Situación', `[${randomCard.title}] ${result.message}`, 'CARD', {
-          actorColor: player.color
+          actorColor: player.color,
+          i18nKey: 'situationCardApplied',
+          i18nParams: {
+            cardId: randomCard.id,
+            outcomeKey: result.outcomeKey ?? 'default',
+            ...(result.outcomeParams ?? {}),
+            title: randomCard.title,
+            outcome: result.message
+          }
         });
         setTimeout(() => {
           advanceToNextTurn();
@@ -1330,7 +1357,12 @@ export function useCommonspolyGame() {
         addLog(
           player.name,
           `Descansa en SALIDA (+${startWellness} Bienestar, +1 Legitimidad${stateRef.current.rulesetMode !== 'OFFICIAL' && player.id === 'moha' ? ' · Derecho a la Ciudad' : ''}).`,
-          'SUCCESS'
+          'SUCCESS',
+          {
+            targetTileId: tile.id,
+            i18nKey: 'passTurnReward',
+            i18nParams: { tileId: tile.id, wellness: startWellness, legitimacy: 1 }
+          }
         );
         setState(prev => ({
           ...prev,
@@ -1348,7 +1380,10 @@ export function useCommonspolyGame() {
           if (player.wellness > burCost + 1 && privateTiles.length > 0) {
             executeBureaucracy(privateTiles[0].id);
           } else {
-            addLog(player.name, 'Pasa por Burocracia sin realizar trámites.', 'INFO');
+            addLog(player.name, 'Pasa por Burocracia sin realizar trámites.', 'INFO', {
+              i18nKey: 'bureaucracyPass',
+              i18nParams: { actor: player.name }
+            });
             advanceToNextTurn();
           }
           return;
@@ -1364,7 +1399,10 @@ export function useCommonspolyGame() {
             const neediest = [...recipients].sort((a, b) => a.wellness - b.wellness)[0];
             executeCrowdfunding(neediest.id, 1);
           } else {
-            addLog(player.name, 'Pasa por Crowdfunding conservando su Bienestar.', 'INFO');
+            addLog(player.name, 'Pasa por Crowdfunding conservando su Bienestar.', 'INFO', {
+              i18nKey: 'crowdfundPass',
+              i18nParams: { actor: player.name }
+            });
             advanceToNextTurn();
           }
           return;
@@ -1399,6 +1437,8 @@ export function useCommonspolyGame() {
             cooperativeAction: 'COLLECTIVE_VOTE',
             actorColor: nextPlayer.color,
             target: 'Asamblea Barrial',
+            i18nKey: 'assemblyLanded',
+            i18nParams: { repScore: formatSignedScore(repRes.nextScore) },
             highlight: false
           }
         );
@@ -1424,7 +1464,8 @@ export function useCommonspolyGame() {
         addLog(
           nextPlayer.name,
           `¡Cayó en el Banco privado! Pierde 6 Bienestar y -2 Reputación Vecinal (${formatSignedScore(repRes.nextScore)}).`,
-          'HAZARD'
+          'HAZARD',
+          { i18nKey: 'bankPenalty', i18nParams: { repScore: formatSignedScore(repRes.nextScore) } }
         );
         advanceToNextTurn();
         return;
@@ -1448,7 +1489,8 @@ export function useCommonspolyGame() {
         addLog(
           nextPlayer.name,
           `¡Cayó en el Casino! Pierde 6 Legitimidad y -2 Reputación Vecinal (${formatSignedScore(repRes.nextScore)}).`,
-          'HAZARD'
+          'HAZARD',
+          { i18nKey: 'casinoPenalty', i18nParams: { repScore: formatSignedScore(repRes.nextScore) } }
         );
         advanceToNextTurn();
         return;
@@ -1462,7 +1504,10 @@ export function useCommonspolyGame() {
         }));
         playSound.detentionClang(getTileCoords3D(tile.id));
         triggerHaptic.detention();
-        addLog(player.name, 'Retenido en el Centro de Detención durante 1 ronda.', 'HAZARD');
+        addLog(player.name, 'Retenido en el Centro de Detención durante 1 ronda.', 'HAZARD', {
+          i18nKey: 'detainedAdmin',
+          i18nParams: { rounds: 1 }
+        });
         advanceToNextTurn();
         return;
       }
@@ -1487,7 +1532,12 @@ export function useCommonspolyGame() {
           player.name,
           '¡Ha caído en la Tragedia de los Comunes! Comienza la asamblea de emergencia para consensuar privatizaciones forzadas.',
           'HAZARD',
-          { category: 'HAZARD', highlight: true }
+          {
+            category: 'HAZARD',
+            highlight: true,
+            i18nKey: 'tragedyTriggered',
+            i18nParams: { actor: player.name }
+          }
         );
 
         if (player.controller === 'BOT') {
@@ -1517,7 +1567,11 @@ export function useCommonspolyGame() {
       playSound.unlockCommon(getTileCoords3D(tile.id));
       if (player.controller === 'HUMAN') triggerHaptic.commonUnlocked();
       recordPlayerMetric(player.id, { totalResourcesEarned: 4 });
-      addLog(player.name, `Visita el espacio común "${tile.name}" (+2 Bienestar, +2 Legitimidad).`, 'SUCCESS');
+      addLog(player.name, `Visita el espacio común "${tile.name}" (+2 Bienestar, +2 Legitimidad).`, 'SUCCESS', {
+        targetTileId: tile.id,
+        i18nKey: 'visitedInalienable',
+        i18nParams: { tileId: tile.id }
+      });
       advanceToNextTurn();
       return;
     }
@@ -1590,7 +1644,14 @@ export function useCommonspolyGame() {
           {
             category: 'COOPERATIVE',
             cooperativeAction: 'COLLECTIVE_VOTE',
-            actorColor: player.color
+            actorColor: player.color,
+            i18nKey: 'neighborhoodVoteCast',
+            i18nParams: {
+              actor: player.name,
+              legitimacy: legitimacyEarned,
+              accumulated: nextTrustAccumulated.toFixed(2),
+              required: requiredTrust.toFixed(1)
+            }
           }
         );
 
@@ -1598,7 +1659,14 @@ export function useCommonspolyGame() {
           addLog(
             'Decisión Barrial',
             `¡Quórum de confianza alcanzado (${nextTrustAccumulated.toFixed(2)}/${requiredTrust.toFixed(1)})! El referéndum barrial triunfó y consolidó un nuevo Bien Común en el territorio.`,
-            'SUCCESS'
+            'SUCCESS',
+            {
+              i18nKey: 'neighborhoodQuorumReached',
+              i18nParams: {
+                accumulated: nextTrustAccumulated.toFixed(2),
+                required: requiredTrust.toFixed(1)
+              }
+            }
           );
           if (checkEndGameConditions(updatedTiles, stateRef.current.round)) {
             return;
@@ -1635,7 +1703,16 @@ export function useCommonspolyGame() {
         addLog(
           player.name,
           `Disfruta del bien común "${tile.name}" (+${reward.wellness} Bienestar, +${reward.legitimacy} Legitimidad)${crisisNote}${weatherNote}.`,
-          'SUCCESS'
+          'SUCCESS',
+          {
+            targetTileId: tile.id,
+            i18nKey: 'visitedCommon',
+            i18nParams: {
+              tileId: tile.id,
+              wellness: reward.wellness,
+              legitimacy: reward.legitimacy
+            }
+          }
         );
         advanceToNextTurn();
         return;
@@ -1743,6 +1820,15 @@ export function useCommonspolyGame() {
           cooperativeAction: nextState === 'COMMON' ? 'COMMON_UNLOCK' : 'PUBLIC_UNLOCK',
           actorColor: updatedBot.color,
           target: tile.name,
+          targetTileId: tile.id,
+          i18nKey: nextState === 'COMMON' ? 'unlockCommon' : 'unlockPublic',
+          i18nParams: {
+            actor: updatedBot.name,
+            tileId: tile.id,
+            cost: neededWellness,
+            skill: costInfo.skillPoints,
+            repDelta
+          },
           highlight: nextState === 'COMMON'
         }
       );
@@ -1772,10 +1858,23 @@ export function useCommonspolyGame() {
         addLog(
           bot.name,
           `[BOT] No desbloqueó "${tile.name}" y obtiene +${reward.wellness} Bienestar y +${reward.legitimacy} Legitimidad${weatherNote}.`,
-          'INFO'
+          'INFO',
+          {
+            targetTileId: tile.id,
+            i18nKey: 'passTurnReward',
+            i18nParams: {
+              tileId: tile.id,
+              wellness: reward.wellness,
+              legitimacy: reward.legitimacy
+            }
+          }
         );
       } else {
-        addLog(bot.name, `[BOT] No tiene suficiente Bienestar para desprivatizar "${tile.name}".`, 'INFO');
+        addLog(bot.name, `[BOT] No tiene suficiente Bienestar para desprivatizar "${tile.name}".`, 'INFO', {
+          targetTileId: tile.id,
+          i18nKey: 'botInsufficientWellness',
+          i18nParams: { tileId: tile.id }
+        });
       }
     }
 
@@ -1787,6 +1886,7 @@ export function useCommonspolyGame() {
   // Acción manual de un jugador humano: Desbloquear el bien (10 pts ± modificador de crisis)
   const unlockCurrentTile = useCallback(() => {
     const currentState = stateRef.current;
+    if (currentState.isAssemblyPaused) return;
     const player = currentState.players[currentState.activePlayerIndex];
     const tile = currentState.tiles.find(t => t.id === player.position);
     if (!tile || !tile.goodType) return;
@@ -1888,6 +1988,15 @@ export function useCommonspolyGame() {
         cooperativeAction: nextState === 'COMMON' ? 'COMMON_UNLOCK' : 'PUBLIC_UNLOCK',
         actorColor: updatedPlayer.color,
         target: tile.name,
+        targetTileId: tile.id,
+        i18nKey: nextState === 'COMMON' ? 'unlockCommon' : 'unlockPublic',
+        i18nParams: {
+          actor: updatedPlayer.name,
+          tileId: tile.id,
+          cost: neededWellness,
+          skill,
+          repDelta
+        },
         highlight: nextState === 'COMMON'
       }
     );
@@ -1912,6 +2021,7 @@ export function useCommonspolyGame() {
   // Acción manual de un jugador humano: Pasar y recolectar puntos
   const passCurrentTile = useCallback(() => {
     const currentState = stateRef.current;
+    if (currentState.isAssemblyPaused) return;
     const player = currentState.players[currentState.activePlayerIndex];
     const tile = currentState.tiles.find(t => t.id === player.position);
 
@@ -1968,7 +2078,16 @@ export function useCommonspolyGame() {
       addLog(
         player.name,
         `Pasa en el bien público "${tile.name}" y recibe +${reward.wellness} Bienestar y +${reward.legitimacy} Legitimidad${weatherNote}${selfishNote}.`,
-        passedDespiteFunds ? 'HAZARD' : 'INFO'
+        passedDespiteFunds ? 'HAZARD' : 'INFO',
+        {
+          targetTileId: tile.id,
+          i18nKey: 'visitedPublic',
+          i18nParams: {
+            tileId: tile.id,
+            wellness: reward.wellness,
+            legitimacy: reward.legitimacy
+          }
+        }
       );
       if (repRes.tierChanged) {
         const nextProf = getReputationProfile(repRes.nextScore);
@@ -1992,18 +2111,24 @@ export function useCommonspolyGame() {
       addLog(
         player.name,
         `Pasa su turno sin desprivatizar "${tile.name}" disponiendo de Bienestar (-1 Reputación Vecinal → ${formatSignedScore(repRes.nextScore)}).`,
-        'INFO'
+        'INFO',
+        { targetTileId: tile.id, i18nKey: 'passTurnSimple', i18nParams: { tileId: tile.id } }
       );
     } else {
-      addLog(player.name, `Pasa su turno sin realizar transformaciones en "${tile?.name}".`, 'INFO');
+      addLog(player.name, `Pasa su turno sin realizar transformaciones en "${tile?.name}".`, 'INFO', {
+        targetTileId: tile?.id,
+        i18nKey: tile ? 'passTurnSimple' : undefined,
+        i18nParams: tile ? { tileId: tile.id } : undefined
+      });
     }
 
     advanceToNextTurn();
   }, []);
 
-  // Paso automático de turno al expirar el límite de tiempo (60s) del jugador humano activo
+  // Paso automático de turno al expirar el límite de tiempo del jugador humano activo
   const passTurnOnTimeout = useCallback(() => {
     const currentState = stateRef.current;
+    if (currentState.isAssemblyPaused || currentState.turnTimerPaused) return;
     if (
       currentState.phase !== 'PLAYER_TURN_READY' &&
       currentState.phase !== 'TILE_ACTION_DECISION'
@@ -2033,14 +2158,15 @@ export function useCommonspolyGame() {
     playSound.notification();
     triggerHaptic.uiTap();
 
+    const limitSec = currentState.turnTimerSeconds ?? 60;
     const phaseContext =
       currentState.phase === 'TILE_ACTION_DECISION'
         ? 'sin decidir sobre la casilla'
         : 'sin lanzar el dado';
 
     addLog(
-      'Tiempo Límite (60s)',
-      `¡Tiempo agotado! ${player.name} no actuó en 60s (${phaseContext}) y pasa su turno automáticamente.`,
+      `Tiempo Límite (${limitSec}s)`,
+      `¡Tiempo agotado! ${player.name} no actuó en ${limitSec}s (${phaseContext}) y pasa su turno automáticamente.`,
       'HAZARD',
       {
         actorColor: player.color,
@@ -2054,11 +2180,15 @@ export function useCommonspolyGame() {
   // Intentar entrar al Ágora Central
   const tryEnterAgora = useCallback(() => {
     const currentState = stateRef.current;
+    if (currentState.isAssemblyPaused) return;
     const totalLegitimacy = currentState.players.reduce((sum, p) => sum + p.legitimacy, 0);
     const requiredLegitimacy = currentState.players.length * 10;
 
     if (totalLegitimacy < requiredLegitimacy) {
-      addLog('Ágora Central', `Legitimidad colectiva insuficiente (${totalLegitimacy}/${requiredLegitimacy} necesaria).`, 'HAZARD');
+      addLog('Ágora Central', `Legitimidad colectiva insuficiente (${totalLegitimacy}/${requiredLegitimacy} necesaria).`, 'HAZARD', {
+        i18nKey: 'agoraInsufficientLegit',
+        i18nParams: { current: totalLegitimacy, required: requiredLegitimacy }
+      });
       return;
     }
 
@@ -2096,6 +2226,8 @@ export function useCommonspolyGame() {
         cooperativeAction: 'AGORA_INSURRECTION',
         actorColor: player.color,
         target: 'Ágora Central',
+        i18nKey: 'agoraEntered',
+        i18nParams: { actor: player.name },
         highlight: true
       }
     );
@@ -2183,6 +2315,8 @@ export function useCommonspolyGame() {
         category: 'COOPERATIVE',
         cooperativeAction: 'COLLECTIVE_VOTE',
         target: categoryNames[category],
+        i18nKey: 'agoraInsurrectionCompleted',
+        i18nParams: { goodType: category, category: categoryNames[category] },
         highlight: true
       }
     );
@@ -2281,7 +2415,12 @@ export function useCommonspolyGame() {
         addLog(
           speculator.name,
           `[Sandbox] Congelado en la casilla ${targetPos} (0 pasos).`,
-          'INFO'
+          'INFO',
+          {
+            targetTileId: targetPos,
+            i18nKey: 'speculatorFrozen',
+            i18nParams: { tileId: targetPos, speculatorId: speculator.id }
+          }
         );
         newSpecActionLogs.unshift({
           id: logIdBase,
@@ -2309,7 +2448,12 @@ export function useCommonspolyGame() {
       addLog(
         speculator.name,
         `${sandboxTestMode ? '[Sandbox] ' : ''}Se desplazó ${roll} ${roll === 1 ? 'casilla' : 'casillas'} hasta la casilla ${targetPos}.`,
-        'HAZARD'
+        'HAZARD',
+        {
+          targetTileId: targetPos,
+          i18nKey: 'speculatorMoved',
+          i18nParams: { roll, tileId: targetPos, speculatorId: speculator.id }
+        }
       );
 
       // Comprobar si aterriza en una casilla con un personaje
@@ -2328,6 +2472,9 @@ export function useCommonspolyGame() {
             cooperativeAction: 'PROTECTION',
             actorColor: victims[0].color,
             target: speculator.name,
+            targetTileId: targetPos,
+            i18nKey: 'speculatorMutualProtection',
+            i18nParams: { speculatorId: speculator.id, speculator: speculator.name },
             highlight: true
           }
         );
@@ -2376,7 +2523,11 @@ export function useCommonspolyGame() {
           addLog(
             speculator.name,
             `¡Atrapó a ${victim.name} y lo encerró en el Centro de Detención por ${cappedRounds} ${cappedRounds === 1 ? 'ronda' : 'rondas'}!`,
-            'HAZARD'
+            'HAZARD',
+            {
+              i18nKey: 'speculatorDetainedPlayer',
+              i18nParams: { target: victim.name, rounds: cappedRounds, speculatorId: speculator.id }
+            }
           );
           newSpecActionLogs.unshift({
             id: logIdBase,
@@ -2406,7 +2557,10 @@ export function useCommonspolyGame() {
           if (stealType === 'WELLNESS') {
             const stolen = Math.min(victim.wellness - 1, maxSteal);
             victim.wellness = Math.max(1, victim.wellness - stolen);
-            addLog(speculator.name, `Explotó a ${victim.name} quitándole ${stolen} Puntos de Bienestar.`, 'HAZARD');
+            addLog(speculator.name, `Explotó a ${victim.name} quitándole ${stolen} Puntos de Bienestar.`, 'HAZARD', {
+              i18nKey: 'speculatorStoleWellness',
+              i18nParams: { target: victim.name, amount: stolen, speculatorId: speculator.id }
+            });
             newSpecActionLogs.unshift({
               id: logIdBase,
               round: currentState.round,
@@ -2426,7 +2580,10 @@ export function useCommonspolyGame() {
           } else {
             const stolen = Math.min(victim.legitimacy, maxSteal);
             victim.legitimacy = Math.max(0, victim.legitimacy - stolen);
-            addLog(speculator.name, `Desprestigiaron a ${victim.name} quitándole ${stolen} Puntos de Legitimidad.`, 'HAZARD');
+            addLog(speculator.name, `Desprestigiaron a ${victim.name} quitándole ${stolen} Puntos de Legitimidad.`, 'HAZARD', {
+              i18nKey: 'speculatorStoleLegitimacy',
+              i18nParams: { target: victim.name, amount: stolen, speculatorId: speculator.id }
+            });
             newSpecActionLogs.unshift({
               id: logIdBase,
               round: currentState.round,
@@ -2475,7 +2632,12 @@ export function useCommonspolyGame() {
             addLog(
               speculator.name,
               `¡Compra especulativa! Privatizó "${landedTileName}" (Público → Privado).`,
-              'HAZARD'
+              'HAZARD',
+              {
+                targetTileId: targetPos,
+                i18nKey: 'speculatorBoughtTile',
+                i18nParams: { tileId: targetPos, speculatorId: speculator.id }
+              }
             );
             newSpecActionLogs.unshift({
               id: logIdBase,
@@ -2506,7 +2668,12 @@ export function useCommonspolyGame() {
             addLog(
               speculator.name,
               `¡Vandalismo especulador! Degradó "${landedTileName}" (Común → Público).`,
-              'HAZARD'
+              'HAZARD',
+              {
+                targetTileId: targetPos,
+                i18nKey: 'speculatorVandalizedTile',
+                i18nParams: { tileId: targetPos, speculatorId: speculator.id }
+              }
             );
             newSpecActionLogs.unshift({
               id: logIdBase,
@@ -2609,7 +2776,10 @@ export function useCommonspolyGame() {
       return;
     }
 
-    addLog('Máster de Juego', `--- COMIENZO DE LA RONDA ${nextRound} DE 20 ---`, 'INFO');
+    addLog('Máster de Juego', `--- COMIENZO DE LA RONDA ${nextRound} DE 20 ---`, 'INFO', {
+      i18nKey: 'roundStart',
+      i18nParams: { round: nextRound, maxRounds: 20 }
+    });
 
     // A partir de la ronda 2, se lee una Carta Global sin repetir mazo
     const drawnGlobal = drawCardFromQueue(
@@ -2656,22 +2826,36 @@ export function useCommonspolyGame() {
       };
       const result = currentState.currentGlobalCard.effect(workingState);
       updatedPlayers = workingState.players;
-      addLog('Carta Global', result.message, 'CARD');
+      addLog('Carta Global', result.message, 'CARD', {
+        i18nKey: 'globalCardApplied',
+        i18nParams: {
+          cardId: currentState.currentGlobalCard.id,
+          outcomeKey: result.outcomeKey ?? 'default',
+          ...(result.outcomeParams ?? {}),
+          title: currentState.currentGlobalCard.title,
+          outcome: result.message
+        }
+      });
     }
 
+    const wasRoundStartGlobalPhase = currentState.phase === 'GLOBAL_CARD';
     setState(prev => ({
       ...prev,
       players: updatedPlayers,
       activeModal: null,
-      phase: 'PLAYER_TURN_READY'
+      phase: wasRoundStartGlobalPhase ? 'PLAYER_TURN_READY' : prev.phase
     }));
 
-    // Si el primer jugador de la ronda es BOT, ejecutar turno automáticamente
-    const firstPlayer = updatedPlayers[0];
-    if (firstPlayer?.controller === 'BOT') {
-      setTimeout(() => {
-        rollDiceForCurrentPlayer();
-      }, 700);
+    // Si el primer jugador de la ronda es BOT, ejecutar turno automáticamente (respetando pausa de asamblea)
+    if (wasRoundStartGlobalPhase) {
+      const firstPlayer = updatedPlayers[0];
+      if (firstPlayer?.controller === 'BOT') {
+        setTimeout(() => {
+          if (!stateRef.current.isAssemblyPaused) {
+            rollDiceForCurrentPlayer();
+          }
+        }, 700);
+      }
     }
   }, []);
 
@@ -2711,6 +2895,13 @@ export function useCommonspolyGame() {
         triggered.severity === 'OPPORTUNITY' ? 'SUCCESS' : 'HAZARD',
         {
           category: triggered.severity === 'OPPORTUNITY' ? 'COOPERATIVE' : 'HAZARD',
+          i18nKey: 'crisisStarted',
+          i18nParams: {
+            crisisId: triggered.id,
+            title: triggered.title,
+            description: triggered.description,
+            turns: triggered.totalTurns
+          },
           highlight: true
         }
       );
@@ -2718,7 +2909,14 @@ export function useCommonspolyGame() {
       addLog(
         'Balance de Crisis',
         `Remite "${crisisEval.expiredCrisis.title}". El coste y valor de los recursos vuelven a la normalidad.`,
-        'INFO'
+        'INFO',
+        {
+          i18nKey: 'crisisExpired',
+          i18nParams: {
+            crisisId: crisisEval.expiredCrisis.id,
+            title: crisisEval.expiredCrisis.title
+          }
+        }
       );
     }
 
@@ -2753,6 +2951,12 @@ export function useCommonspolyGame() {
         wEvent.severity === 'BENEFICIAL' ? 'SUCCESS' : 'HAZARD',
         {
           category: wEvent.severity === 'BENEFICIAL' ? 'COOPERATIVE' : 'HAZARD',
+          i18nKey: 'weatherEventStarted',
+          i18nParams: {
+            weatherKind: wEvent.kind,
+            title: wEvent.title,
+            turns: wEvent.totalTurns
+          },
           highlight: true
         }
       );
@@ -2760,7 +2964,14 @@ export function useCommonspolyGame() {
       addLog(
         'Meteorología Dinámica',
         `Remite "${weatherEval.expiredWeatherEvent.title}". El clima y las casillas afectadas vuelven a su estado habitual.`,
-        'INFO'
+        'INFO',
+        {
+          i18nKey: 'weatherEventExpired',
+          i18nParams: {
+            weatherKind: weatherEval.expiredWeatherEvent.kind,
+            title: weatherEval.expiredWeatherEvent.title
+          }
+        }
       );
     }
 
@@ -2813,6 +3024,7 @@ export function useCommonspolyGame() {
         activePlayerIndex: nextIndex,
         currentDiceRoll: null,
         phase: 'PLAYER_TURN_READY',
+        turnTimerBonusSeconds: 0,
         activeCrisis: crisisEval.nextCrisis,
         turnsSinceLastCrisis: crisisEval.nextTurnsSinceLastCrisis,
         activeWeatherEvent: weatherEval.nextWeatherEvent,
@@ -2826,15 +3038,362 @@ export function useCommonspolyGame() {
       // Fin de la ronda para los jugadores -> Turno de los Especuladores
       runSpeculatorsTurn();
     } else {
-      // Si el siguiente es BOT, tirar automáticamente
+      // Si el siguiente es BOT, tirar automáticamente (respetando pausa de asamblea)
       const nextPlayer = currentState.players[nextIndex];
       if (nextPlayer?.controller === 'BOT') {
         setTimeout(() => {
-          rollDiceForCurrentPlayer();
+          if (!stateRef.current.isAssemblyPaused) {
+            rollDiceForCurrentPlayer();
+          }
         }, 700);
       }
     }
   }, []);
+
+  const toggleAssemblyPause = useCallback(() => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster) return;
+    const nextPaused = !currentState.isAssemblyPaused;
+    playSound.uiToggle(!nextPaused);
+    setState(prev => ({
+      ...prev,
+      isAssemblyPaused: nextPaused
+    }));
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    addLog(
+      gmLabel,
+      nextPaused
+        ? 'Asamblea abierta: partida pausada para debate colectivo.'
+        : 'Asamblea cerrada: se reanuda el ritmo de la partida.',
+      'INFO'
+    );
+    if (!nextPaused && !currentState.activeModal) {
+      const activePlayer = currentState.players[currentState.activePlayerIndex];
+      if (currentState.phase === 'PLAYER_TURN_READY' && activePlayer?.controller === 'BOT') {
+        setTimeout(() => {
+          if (!stateRef.current.isAssemblyPaused) {
+            rollDiceForCurrentPlayer();
+          }
+        }, 450);
+      } else if (currentState.phase === 'TILE_ACTION_DECISION' && activePlayer?.controller === 'BOT') {
+        setTimeout(() => {
+          if (!stateRef.current.isAssemblyPaused) {
+            advanceToNextTurn();
+          }
+        }, 450);
+      }
+    }
+  }, [addLog, rollDiceForCurrentPlayer, advanceToNextTurn]);
+
+  // Acciones de Game Master: activar evento global (Carta Global / Crisis / Clima)
+  const gmTriggerGlobalEvent = useCallback((cardId?: string) => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster) return;
+    if (
+      currentState.phase === 'TITLE' ||
+      currentState.phase === 'SETUP' ||
+      currentState.phase === 'GAME_OVER' ||
+      currentState.activeModal
+    ) {
+      return;
+    }
+
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    let chosenCard: GlobalCard;
+    let nextQueueIds = currentState.globalDeckIds;
+    let nextCursor = currentState.globalDeckCursor;
+
+    if (cardId) {
+      chosenCard = GLOBAL_CARDS.find(c => c.id === cardId) || GLOBAL_CARDS[0];
+    } else {
+      const drawn = drawCardFromQueue(
+        GLOBAL_CARDS,
+        currentState.globalDeckIds,
+        currentState.globalDeckCursor,
+        nextRand
+      );
+      chosenCard = drawn.card;
+      nextQueueIds = drawn.nextQueueIds;
+      nextCursor = drawn.nextCursor;
+    }
+
+    playSound.cardFlip();
+    triggerHaptic.globalCard();
+    addLog(
+      gmLabel,
+      `Evento global activado manualmente: "${chosenCard.title}".`,
+      'CARD',
+      { highlight: true }
+    );
+    setState(prev => ({
+      ...prev,
+      globalDeckIds: nextQueueIds,
+      globalDeckCursor: nextCursor,
+      currentGlobalCard: chosenCard,
+      activeModal: 'GLOBAL_CARD'
+    }));
+  }, [addLog]);
+
+  const gmTriggerCrisis = useCallback((templateId?: string) => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster) return;
+    if (currentState.phase === 'TITLE' || currentState.phase === 'SETUP' || currentState.phase === 'GAME_OVER') {
+      return;
+    }
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    const tpl =
+      UNEXPECTED_CRISIS_TEMPLATES.find(c => c.id === templateId) ||
+      UNEXPECTED_CRISIS_TEMPLATES[0];
+    lastCrisisIdRef.current = tpl.id;
+    playSound.notification();
+    triggerHaptic.uiTap();
+    addLog(gmLabel, `Crisis global activada: "${tpl.title}" (${tpl.totalTurns} turnos).`, 'HAZARD', {
+      highlight: true
+    });
+    setState(prev => ({
+      ...prev,
+      activeCrisis: {
+        ...tpl,
+        turnsRemaining: tpl.totalTurns,
+        triggeredAtRound: prev.round
+      },
+      turnsSinceLastCrisis: 0
+    }));
+  }, [addLog]);
+
+  const gmClearCrisis = useCallback(() => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster || !currentState.activeCrisis) return;
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    const prevTitle = currentState.activeCrisis.title;
+    playSound.uiClick();
+    addLog(gmLabel, `Crisis global "${prevTitle}" finalizada por el Game Master.`, 'INFO');
+    setState(prev => ({
+      ...prev,
+      activeCrisis: null
+    }));
+  }, [addLog]);
+
+  const gmTriggerWeather = useCallback((kind?: DynamicWeatherEventKind) => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster) return;
+    if (currentState.phase === 'TITLE' || currentState.phase === 'SETUP' || currentState.phase === 'GAME_OVER') {
+      return;
+    }
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    const tpl =
+      DYNAMIC_WEATHER_TEMPLATES.find(w => w.kind === kind) ||
+      DYNAMIC_WEATHER_TEMPLATES[0];
+    const candidateTiles = currentState.tiles.filter(
+      t =>
+        (t.category === 'RESOURCE' || t.category === 'AGORA_ENTRY') &&
+        (tpl.preferredGoodTypes.length === 0 ||
+          (t.goodType && tpl.preferredGoodTypes.includes(t.goodType)))
+    );
+    const picked = candidateTiles.slice(0, tpl.tileCountMax);
+    lastWeatherKindRef.current = tpl.kind;
+    playSound.notification();
+    addLog(
+      gmLabel,
+      `Evento climático global activado: "${tpl.title}" sobre ${picked.length} casillas.`,
+      tpl.severity === 'BENEFICIAL' ? 'SUCCESS' : 'HAZARD',
+      { highlight: true }
+    );
+    setState(prev => ({
+      ...prev,
+      activeWeatherEvent: {
+        id: `gm_weather_${tpl.kind}_${Date.now()}`,
+        kind: tpl.kind,
+        weatherType: tpl.weatherType,
+        title: tpl.title,
+        description: tpl.description,
+        alertMessage: `[${gmLabel}] ${tpl.title} activa en ${picked.length} casillas.`,
+        affectedTileIds: picked.map(t => t.id),
+        affectedTileNames: picked.map(t => t.name),
+        affectedGoodTypes: [...tpl.preferredGoodTypes],
+        unlockCostDelta: tpl.unlockCostDelta,
+        resourceYieldDelta: tpl.resourceYieldDelta,
+        turnsRemaining: tpl.totalTurns,
+        totalTurns: tpl.totalTurns,
+        severity: tpl.severity,
+        triggeredAtRound: prev.round
+      },
+      turnsSinceLastWeatherEvent: 0
+    }));
+  }, [addLog]);
+
+  const gmClearWeather = useCallback(() => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster || !currentState.activeWeatherEvent) return;
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    const prevTitle = currentState.activeWeatherEvent.title;
+    playSound.uiClick();
+    addLog(gmLabel, `Evento climático "${prevTitle}" finalizado por el Game Master.`, 'INFO');
+    setState(prev => ({
+      ...prev,
+      activeWeatherEvent: null
+    }));
+  }, [addLog]);
+
+  // Acción de Game Master: ajustar directamente el estado de una casilla (Privado / Público / Común)
+  const gmSetTileState = useCallback((tileId: number, nextTileState: GoodState) => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster) return;
+    if (currentState.phase === 'TITLE' || currentState.phase === 'SETUP' || currentState.phase === 'GAME_OVER') {
+      return;
+    }
+    const targetTile = currentState.tiles.find(t => t.id === tileId);
+    if (!targetTile || (targetTile.category !== 'RESOURCE' && targetTile.category !== 'AGORA_ENTRY')) {
+      return;
+    }
+    if (targetTile.state === nextTileState) return;
+
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+    const stateLabel = (s?: GoodState) =>
+      s === 'COMMON' ? 'Común' : s === 'PUBLIC' ? 'Público' : 'Privado';
+
+    if (nextTileState === 'COMMON') {
+      playSound.unlockCommon(getTileCoords3D(tileId));
+    } else if (nextTileState === 'PUBLIC') {
+      playSound.unlockPublic(getTileCoords3D(tileId));
+    } else {
+      playSound.speculatorAlert(getTileCoords3D(tileId));
+    }
+
+    addLog(
+      gmLabel,
+      `Ajustó "${targetTile.name}" (#${tileId}): ${stateLabel(targetTile.state)} → ${stateLabel(nextTileState)}.`,
+      nextTileState === 'PRIVATE' ? 'HAZARD' : 'SUCCESS',
+      { targetTileId: tileId }
+    );
+
+    setState(prev => ({
+      ...prev,
+      tiles: prev.tiles.map(t =>
+        t.id === tileId
+          ? {
+              ...t,
+              state: nextTileState,
+              transformedById: 'game_master',
+              transformedByName: gmLabel,
+              transformedAtRound: prev.round
+            }
+          : t
+      )
+    }));
+  }, [addLog]);
+
+  // Acción de Game Master: gestionar el temporizador de turno
+  const gmManageTurnTimer = useCallback((command: GameMasterTimerCommand) => {
+    const currentState = stateRef.current;
+    if (!currentState.hasGameMaster) return;
+    const gmLabel = currentState.gameMasterName || 'Game Master';
+
+    if (command.type === 'FORCE_TIMEOUT') {
+      if (
+        !currentState.isAssemblyPaused &&
+        !currentState.activeModal &&
+        (currentState.phase === 'PLAYER_TURN_READY' || currentState.phase === 'TILE_ACTION_DECISION')
+      ) {
+        const activePlayer = currentState.players[currentState.activePlayerIndex];
+        if (activePlayer?.controller === 'HUMAN') {
+          passTurnOnTimeout();
+        } else {
+          addLog(gmLabel, 'Avanzó el turno desde el control del temporizador.', 'INFO');
+          advanceToNextTurn();
+        }
+      }
+      return;
+    }
+
+    setState(prev => {
+      switch (command.type) {
+        case 'TOGGLE_ENABLED': {
+          const nextEnabled = !prev.turnTimerEnabled;
+          playSound.uiToggle(nextEnabled);
+          return {
+            ...prev,
+            turnTimerEnabled: nextEnabled,
+            turnTimerPaused: false,
+            turnTimerBonusSeconds: 0,
+            turnTimerResetNonce: (prev.turnTimerResetNonce ?? 0) + 1
+          };
+        }
+        case 'TOGGLE_PAUSE': {
+          const nextPaused = !prev.turnTimerPaused;
+          playSound.uiToggle(!nextPaused);
+          return {
+            ...prev,
+            turnTimerPaused: nextPaused
+          };
+        }
+        case 'RESET': {
+          playSound.uiClick();
+          return {
+            ...prev,
+            turnTimerPaused: false,
+            turnTimerBonusSeconds: 0,
+            turnTimerResetNonce: (prev.turnTimerResetNonce ?? 0) + 1
+          };
+        }
+        case 'ADD_SECONDS': {
+          const delta = Math.max(5, Math.min(120, Math.round(command.seconds ?? 15)));
+          playSound.uiClick();
+          return {
+            ...prev,
+            turnTimerEnabled: true,
+            turnTimerBonusSeconds: (prev.turnTimerBonusSeconds ?? 0) + delta
+          };
+        }
+        case 'SET_DURATION': {
+          const clamped = Math.max(15, Math.min(300, Math.round(command.seconds)));
+          playSound.uiClick();
+          return {
+            ...prev,
+            turnTimerEnabled: true,
+            turnTimerSeconds: clamped,
+            turnTimerPaused: false,
+            turnTimerBonusSeconds: 0,
+            turnTimerResetNonce: (prev.turnTimerResetNonce ?? 0) + 1,
+            setupConfig: prev.setupConfig
+              ? { ...prev.setupConfig, turnTimerEnabled: true, turnTimerSeconds: clamped }
+              : prev.setupConfig
+          };
+        }
+        default:
+          return prev;
+      }
+    });
+
+    if (command.type === 'TOGGLE_ENABLED') {
+      addLog(
+        gmLabel,
+        currentState.turnTimerEnabled
+          ? 'Temporizador de turno desactivado.'
+          : `Temporizador de turno activado (${currentState.turnTimerSeconds ?? 60}s).`,
+        'INFO'
+      );
+    } else if (command.type === 'TOGGLE_PAUSE') {
+      addLog(
+        gmLabel,
+        currentState.turnTimerPaused
+          ? 'Temporizador de turno reanudado.'
+          : 'Temporizador de turno pausado.',
+        'INFO'
+      );
+    } else if (command.type === 'RESET') {
+      addLog(gmLabel, 'Temporizador de turno reiniciado.', 'INFO');
+    } else if (command.type === 'ADD_SECONDS') {
+      addLog(
+        gmLabel,
+        `Concedió +${Math.max(5, Math.min(120, Math.round(command.seconds ?? 15)))}s adicionales al turno actual.`,
+        'INFO'
+      );
+    } else if (command.type === 'SET_DURATION') {
+      const clamped = Math.max(15, Math.min(300, Math.round(command.seconds)));
+      addLog(gmLabel, `Duración del temporizador ajustada a ${clamped}s por turno.`, 'INFO');
+    }
+  }, [addLog, passTurnOnTimeout, advanceToNextTurn]);
 
   // Rescate solidario de un compañero en el Centro de Detención
   const rescueDetainedPlayer = useCallback((rescuerId: string, victimId: string) => {
@@ -2881,6 +3440,13 @@ export function useCommonspolyGame() {
           cooperativeAction: 'RESCUE',
           actorColor: rescuer.color,
           target: victim.name,
+          i18nKey: 'rescuePaid',
+          i18nParams: {
+            actor: rescuer.name,
+            cost: totalCost,
+            target: victim.name,
+            repScore: formatSignedScore(repRes.nextScore)
+          },
           highlight: true
         }
       );
@@ -2933,6 +3499,11 @@ export function useCommonspolyGame() {
         category: 'COOPERATIVE',
         cooperativeAction: 'COLLECTIVE_VOTE',
         target: `${affectedNames.length} bienes`,
+        i18nKey: affectedNames.length > 0 ? 'tragedyConfirmed' : undefined,
+        i18nParams:
+          affectedNames.length > 0
+            ? { tileIds: tileIdsToPrivatize.join(','), tiles: affectedNames.join(', ') }
+            : undefined,
         highlight: false
       }
     );
@@ -3002,7 +3573,15 @@ export function useCommonspolyGame() {
         recordPlayerMetric(player.id, { totalResourcesEarned: gained });
       }
       addLog('Carta de Situación', `[${card.title}] ${result.message}`, 'CARD', {
-        actorColor: player.color
+        actorColor: player.color,
+        i18nKey: 'situationCardApplied',
+        i18nParams: {
+          cardId: card.id,
+          outcomeKey: result.outcomeKey ?? 'default',
+          ...(result.outcomeParams ?? {}),
+          title: card.title,
+          outcome: result.message
+        }
       });
     } else {
       setState(prev => ({
@@ -3024,6 +3603,7 @@ export function useCommonspolyGame() {
 
     const decision: NeighborhoodDecision = {
       id: `nd_${Date.now()}`,
+      i18nKey: 'nd_referendum',
       title: 'Referéndum de Asignación de Espacios Vecinales',
       description: 'El vecindario convoca una votación in-situ para decidir el destino de los solares y locales comunes. Desplázate a las casillas de Urna habilitadas (Cooperativa [4], Red P2P [14], Centro Social [24], Tienda Ecológica [31]) para emitir tu voto. La confianza vecinal determina el peso de cada voto.',
       targetTileIds: [4, 14, 24, 31],
@@ -3042,7 +3622,11 @@ export function useCommonspolyGame() {
     addLog(
       'Decisión Barrial',
       '¡Referéndum convocado! Desplázate a las urnas en el tablero para votar según tu Reputación Vecinal.',
-      'CARD'
+      'CARD',
+      {
+        i18nKey: 'neighborhoodReferendumCalled',
+        i18nParams: { title: decision.title }
+      }
     );
   }, []);
 
@@ -3057,7 +3641,10 @@ export function useCommonspolyGame() {
     const isAtPollingStation = playerTile && decision.targetTileIds.includes(playerTile.id);
 
     if (!isAtPollingStation) {
-      addLog('Decisión Barrial', `${player.name} intentó votar pero no se encuentra en una casilla de urna in-situ.`, 'HAZARD');
+      addLog('Decisión Barrial', `${player.name} intentó votar pero no se encuentra en una casilla de urna in-situ.`, 'HAZARD', {
+        i18nKey: 'neighborhoodVoteNeedStation',
+        i18nParams: { actor: player.name }
+      });
       return;
     }
 
@@ -3118,12 +3705,25 @@ export function useCommonspolyGame() {
       {
         category: 'COOPERATIVE',
         cooperativeAction: 'COLLECTIVE_VOTE',
-        actorColor: player.color
+        actorColor: player.color,
+        i18nKey: 'neighborhoodVoteCast',
+        i18nParams: {
+          actor: player.name,
+          legitimacy: legitimacyEarned,
+          accumulated: nextTrustAccumulated.toFixed(2),
+          required: requiredTrust.toFixed(1)
+        }
       }
     );
 
     if (isQuorumReached) {
-      addLog('Decisión Barrial', `¡Quórum de confianza alcanzado (${nextTrustAccumulated.toFixed(2)}/${requiredTrust.toFixed(1)})! El referéndum barrial triunfó y consolidó un nuevo Bien Común en el territorio.`, 'SUCCESS');
+      addLog('Decisión Barrial', `¡Quórum de confianza alcanzado (${nextTrustAccumulated.toFixed(2)}/${requiredTrust.toFixed(1)})! El referéndum barrial triunfó y consolidó un nuevo Bien Común en el territorio.`, 'SUCCESS', {
+        i18nKey: 'neighborhoodQuorumReached',
+        i18nParams: {
+          accumulated: nextTrustAccumulated.toFixed(2),
+          required: requiredTrust.toFixed(1)
+        }
+      });
       checkEndGameConditions(updatedTiles, currentState.round);
     }
   }, []);
@@ -3180,6 +3780,14 @@ export function useCommonspolyGame() {
           cooperativeAction: 'BUROCRACIA',
           actorColor: repRes.player.color,
           target: tile.name,
+          targetTileId: tile.id,
+          i18nKey: 'bureaucracyConverted',
+          i18nParams: {
+            actor: repRes.player.name,
+            tileId: tile.id,
+            cost: costInfo.effectiveCost,
+            repScore: formatSignedScore(repRes.nextScore)
+          },
           highlight: false
         }
       );
@@ -3234,6 +3842,14 @@ export function useCommonspolyGame() {
         cooperativeAction: 'CROWDFUND',
         actorColor: donor.color,
         target: receiver.name,
+        i18nKey: 'crowdfundDonated',
+        i18nParams: {
+          actor: donor.name,
+          amount,
+          target: receiver.name,
+          legitimacy: amount * 2,
+          repGain
+        },
         highlight: true
       }
     );
@@ -3585,18 +4201,30 @@ export function useCommonspolyGame() {
     }
 
     const activePlayer = currentState.players[currentState.activePlayerIndex];
-    if (currentState.phase === 'PLAYER_TURN_READY' && activePlayer?.controller === 'BOT') {
+    if (
+      currentState.phase === 'PLAYER_TURN_READY' &&
+      activePlayer?.controller === 'BOT' &&
+      !currentState.isAssemblyPaused
+    ) {
       const timer = window.setTimeout(() => {
         needsRecoveryRef.current = false;
-        rollDiceForCurrentPlayer();
+        if (!stateRef.current.isAssemblyPaused) {
+          rollDiceForCurrentPlayer();
+        }
       }, 700);
       return () => window.clearTimeout(timer);
     }
 
-    if (currentState.phase === 'TILE_ACTION_DECISION' && activePlayer?.controller === 'BOT') {
+    if (
+      currentState.phase === 'TILE_ACTION_DECISION' &&
+      activePlayer?.controller === 'BOT' &&
+      !currentState.isAssemblyPaused
+    ) {
       const timer = window.setTimeout(() => {
         needsRecoveryRef.current = false;
-        advanceToNextTurn();
+        if (!stateRef.current.isAssemblyPaused) {
+          advanceToNextTurn();
+        }
       }, 550);
       return () => window.clearTimeout(timer);
     }
@@ -3985,28 +4613,26 @@ export function useCommonspolyGame() {
     }));
   }, []);
 
+  const setPlayerControllerById = useCallback(
+    (characterId: string, controller: 'HUMAN' | 'BOT') => {
+      setState(prev => {
+        let changed = false;
+        const nextPlayers = prev.players.map(p => {
+          if (p.id === characterId && p.controller !== controller) {
+            changed = true;
+            return { ...p, controller };
+          }
+          return p;
+        });
+        if (!changed) return prev;
+        return { ...prev, players: nextPlayers };
+      });
+    },
+    []
+  );
+
   const hydrateMultiplayerState = useCallback(
-    (remote: {
-      phase: GameEngineState['phase'];
-      round: number;
-      activePlayerIndex: number;
-      currentDiceRoll: number | null;
-      players: Character[];
-      speculators: Speculator[];
-      tileStates: Record<string, GoodState>;
-      gameResult?: GameEngineState['gameResult'];
-      gameResultDetails?: string;
-      multiplayerRoomId: string;
-      multiplayerRoomCode: string;
-      difficulty?: DifficultyLevel;
-      rulesetMode?: RulesetMode;
-      activeModal?: GameEngineState['activeModal'];
-      currentGlobalCardId?: string | null;
-      currentSituationCardId?: string | null;
-      neighborhoodDecision?: NeighborhoodDecision | null;
-      recentLogs?: GameLogEntry[];
-      recentChats?: CooperativeChatMessage[];
-    }) => {
+    (remote: RemoteMultiplayerStatePayload) => {
       setState(prev => {
         const nextTiles = prev.tiles.map(tile => {
           const remoteState = remote.tileStates[String(tile.id)];
@@ -4029,6 +4655,42 @@ export function useCommonspolyGame() {
           ? null
           : prev.currentSituationCard;
 
+        const nextCrisis =
+          remote.activeCrisisId !== undefined
+            ? resolveCrisisFromRemoteRoom(
+                remote.activeCrisisId,
+                remote.activeCrisisTurns,
+                remote.round
+              )
+            : prev.activeCrisis;
+
+        let nextDecision: NeighborhoodDecision | null | undefined = prev.neighborhoodDecision;
+        if (remote.neighborhoodDecision !== undefined) {
+          nextDecision = remote.neighborhoodDecision;
+        } else if (remote.activeDecisionId !== undefined) {
+          if (!remote.activeDecisionId) {
+            nextDecision = null;
+          } else {
+            const votesCount = remote.activeDecisionVotesCount ?? 0;
+            const placeholderVotes = Array.from({ length: votesCount }, (_, i) => `vote_${i + 1}`);
+            nextDecision =
+              prev.neighborhoodDecision && prev.neighborhoodDecision.id === remote.activeDecisionId
+                ? {
+                    ...prev.neighborhoodDecision,
+                    votesCast:
+                      prev.neighborhoodDecision.votesCast.length >= votesCount
+                        ? prev.neighborhoodDecision.votesCast
+                        : placeholderVotes
+                  }
+                : createNeighborhoodReferendumDecision(remote.activeDecisionId, placeholderVotes);
+          }
+        }
+
+        const mergedChats = mergeCooperativeChatMessages(
+          prev.chatMessages ?? [],
+          remote.recentChats
+        );
+
         return {
           ...prev,
           phase: remote.phase,
@@ -4043,26 +4705,60 @@ export function useCommonspolyGame() {
           multiplayerRoomId: remote.multiplayerRoomId,
           multiplayerRoomCode: remote.multiplayerRoomCode,
           rulesetMode: remote.rulesetMode ?? prev.rulesetMode,
+          hasGameMaster:
+            remote.hasGameMaster !== undefined ? remote.hasGameMaster : prev.hasGameMaster,
+          gameMasterName:
+            remote.gameMasterName !== undefined ? remote.gameMasterName : prev.gameMasterName,
+          isAssemblyPaused:
+            remote.isAssemblyPaused !== undefined
+              ? remote.isAssemblyPaused
+              : prev.isAssemblyPaused,
+          turnTimerEnabled:
+            remote.turnTimerEnabled !== undefined
+              ? remote.turnTimerEnabled
+              : prev.turnTimerEnabled,
+          turnTimerSeconds:
+            remote.turnTimerSeconds !== undefined
+              ? remote.turnTimerSeconds
+              : prev.turnTimerSeconds,
+          turnTimerPaused:
+            remote.turnTimerPaused !== undefined
+              ? remote.turnTimerPaused
+              : prev.turnTimerPaused,
           activeModal: remote.activeModal !== undefined ? remote.activeModal : prev.activeModal,
           currentGlobalCard: matchedGlobal,
           currentSituationCard: matchedSituation,
-          neighborhoodDecision:
-            remote.neighborhoodDecision !== undefined
-              ? remote.neighborhoodDecision
-              : prev.neighborhoodDecision,
+          weatherMode: remote.weatherMode ?? prev.weatherMode,
+          weatherIntensity:
+            remote.weatherIntensity !== undefined ? remote.weatherIntensity : prev.weatherIntensity,
+          activeCrisis: nextCrisis,
+          neighborhoodDecision: nextDecision,
           setupConfig: prev.setupConfig
             ? {
                 ...prev.setupConfig,
                 difficulty: remote.difficulty ?? prev.setupConfig.difficulty,
                 speculatorsCount: remote.speculators.length,
-                rulesetMode: remote.rulesetMode ?? prev.setupConfig.rulesetMode
+                rulesetMode: remote.rulesetMode ?? prev.setupConfig.rulesetMode,
+                hasGameMaster:
+                  remote.hasGameMaster !== undefined
+                    ? remote.hasGameMaster
+                    : prev.setupConfig.hasGameMaster,
+                gameMasterName:
+                  remote.gameMasterName !== undefined
+                    ? remote.gameMasterName
+                    : prev.setupConfig.gameMasterName,
+                turnTimerEnabled:
+                  remote.turnTimerEnabled !== undefined
+                    ? remote.turnTimerEnabled
+                    : prev.setupConfig.turnTimerEnabled,
+                turnTimerSeconds:
+                  remote.turnTimerSeconds !== undefined
+                    ? remote.turnTimerSeconds
+                    : prev.setupConfig.turnTimerSeconds
               }
             : prev.setupConfig,
           logs: remote.recentLogs && remote.recentLogs.length > 0 ? remote.recentLogs : prev.logs,
-          chatMessages:
-            remote.recentChats && remote.recentChats.length > 0
-              ? remote.recentChats
-              : prev.chatMessages,
+          chatMessages: mergedChats,
           performanceHistory: upsertRoundSnapshot(prev.performanceHistory, snap)
         };
       });
@@ -4099,6 +4795,15 @@ export function useCommonspolyGame() {
       turnsSinceLastCrisis: 0,
       activeWeatherEvent: null,
       turnsSinceLastWeatherEvent: 0,
+      rulesetMode: 'OFFICIAL',
+      hasGameMaster: false,
+      gameMasterName: 'Facilitador/a',
+      isAssemblyPaused: false,
+      turnTimerEnabled: false,
+      turnTimerSeconds: 60,
+      turnTimerPaused: false,
+      turnTimerResetNonce: 0,
+      turnTimerBonusSeconds: 0,
       currentGlobalCard: null,
       currentSituationCard: null,
       gameResult: undefined,
@@ -4160,6 +4865,15 @@ export function useCommonspolyGame() {
     simulateDiceRollInSandbox,
     simulateSpeculatorsWaveInSandbox,
     restorePreSandboxState,
-    hydrateMultiplayerState
+    hydrateMultiplayerState,
+    setPlayerControllerById,
+    toggleAssemblyPause,
+    gmTriggerGlobalEvent,
+    gmTriggerCrisis,
+    gmClearCrisis,
+    gmTriggerWeather,
+    gmClearWeather,
+    gmSetTileState,
+    gmManageTurnTimer
   };
 }

@@ -1,11 +1,12 @@
 /**
  * RulesModal.tsx
- * Manual interactivo de reglas, glosario e historia de Commonspoly (Edición Verde)
+ * Manual interactivo de reglas, glosario e historia de Commonspoly (Edición Original)
  */
 
-import React, { useEffect, useState } from 'react';
-import { BookOpen, X, Award } from 'lucide-react';
+import React, { useState } from 'react';
+import { BookOpen, X, Award, Gavel } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { getLocalizedCharacter } from '../../i18n/content';
 import { OFFICIAL_CHARACTERS } from '../../data/characters';
 import { ModalFrame } from '../ui/MotionPrimitives';
 
@@ -14,23 +15,14 @@ interface RulesModalProps {
 }
 
 export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [tab, setTab] = useState<'RULES' | 'COMMONS' | 'SPECIAL' | 'SPECULATORS' | 'HISTORY'>('RULES');
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
 
   return (
     <ModalFrame
       ariaLabel={t.rules.title}
       onBackdropClick={onClose}
+      onEscape={onClose}
       className="w-full max-w-3xl bg-slate-900 border border-teal-800 rounded-2xl shadow-2xl p-6 text-slate-100 my-auto flex flex-col max-h-[90vh]"
     >
         {/* Header */}
@@ -43,7 +35,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -54,7 +46,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setTab('RULES')}
-            className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
               tab === 'RULES' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -63,7 +55,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setTab('COMMONS')}
-            className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
               tab === 'COMMONS' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -72,7 +64,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setTab('SPECIAL')}
-            className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
               tab === 'SPECIAL' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -81,7 +73,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setTab('SPECULATORS')}
-            className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
               tab === 'SPECULATORS' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -90,7 +82,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={() => setTab('HISTORY')}
-            className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors ${
               tab === 'HISTORY' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -126,6 +118,16 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
                 </h5>
                 <p className="text-slate-300">
                   {t.rules.rulesetModesBody ?? 'El modo Oficial ZEMOS98 aplica las reglas estrictas del manual físico; el modo Expandido añade bonificadores únicos, crisis, clima dinámico y reputación.'}
+                </p>
+              </div>
+
+              <div className="p-3 bg-amber-950/35 rounded-xl border border-amber-700/50 text-xs space-y-1.5">
+                <h5 className="font-bold text-amber-300 flex items-center gap-1.5">
+                  <Gavel className="w-4 h-4 shrink-0" />
+                  <span>{t.rules.gameMasterTitle}</span>
+                </h5>
+                <p className="text-slate-300 leading-relaxed">
+                  {t.rules.gameMasterBody}
                 </p>
               </div>
             </div>
@@ -185,30 +187,33 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
                   {t.rules.charactersOverviewTitle ?? 'Los 8 Personajes Oficiales'}
                 </h5>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {OFFICIAL_CHARACTERS.map(c => (
-                    <div
-                      key={c.id}
-                      className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 font-bold text-white">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: c.color }}
-                          />
-                          <span>{c.name}</span>
+                  {OFFICIAL_CHARACTERS.map(rawChar => {
+                    const c = getLocalizedCharacter(rawChar, language);
+                    return (
+                      <div
+                        key={c.id}
+                        className="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-bold text-white">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: c.color }}
+                            />
+                            <span>{c.name}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 tabular-nums">
+                            {c.skills.care}/{c.skills.occupy}/{c.skills.share}/{c.skills.regenerate}
+                          </span>
                         </div>
-                        <span className="text-[10px] text-slate-400 tabular-nums">
-                          {c.skills.care}/{c.skills.occupy}/{c.skills.share}/{c.skills.regenerate}
-                        </span>
+                        {c.uniqueBonus && (
+                          <div className="text-[11px] text-amber-300/90 leading-snug">
+                            {c.uniqueBonus.title}: {c.uniqueBonus.shortLabel}
+                          </div>
+                        )}
                       </div>
-                      {c.uniqueBonus && (
-                        <div className="text-[11px] text-amber-300/90 leading-snug">
-                          {c.uniqueBonus.title}: {c.uniqueBonus.shortLabel}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -239,7 +244,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] sm:min-h-[38px] px-6 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs transition-colors"
+            className="min-h-[44px] px-6 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs transition-colors"
           >
             {t.common.understood}
           </button>

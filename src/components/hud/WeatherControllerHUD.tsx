@@ -35,6 +35,8 @@ import { resolveCardAtmosphere, resolveGameTimeOfDay } from '../../utils/atmosph
 import { formatWeatherImpactSummary } from '../../utils/weatherEvents';
 import { playSound } from '../../utils/audio';
 import { HUD_EASE, isReducedMotionActive } from '../ui/MotionPrimitives';
+import { useI18n } from '../../i18n';
+import { getLocalizedWeatherEvent } from '../../i18n/content';
 
 interface WeatherControllerHUDProps {
   state: GameEngineState;
@@ -55,14 +57,18 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
   onToggleMeteorologicalInsight,
   onOpenAdvancedWeatherSettings
 }) => {
+  const { t, language } = useI18n();
   const [isExpanded, setIsExpanded] = useState(false);
+  const localizedWeatherEvent = state.activeWeatherEvent
+    ? getLocalizedWeatherEvent(state.activeWeatherEvent, language, state.tiles)
+    : null;
   const condition = resolveWeather(
     state.tiles,
     state.weatherMode,
     state.weatherIntensity ?? 0.85,
     state.round,
     state.activePlayerIndex,
-    state.activeWeatherEvent
+    localizedWeatherEvent
   );
   const timeInfo = resolveGameTimeOfDay(
     state.round,
@@ -125,9 +131,11 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
     onSetWeatherMode(mode);
   };
 
+  const intensityPct = Math.round(condition.intensity * 100);
+
   return (
     <div
-      aria-label="Controlador de Clima Dinámico"
+      aria-label={t.weatherCtrl.ariaLabel}
       className="hud-surface pointer-events-auto bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl text-slate-100 overflow-hidden transition-all text-xs"
     >
       {/* Barra principal compacta con accesos directos rápidos */}
@@ -138,7 +146,7 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
             playSound.uiToggle(!isExpanded);
             setIsExpanded(!isExpanded);
           }}
-          className="flex items-center gap-2 hover:opacity-90 transition-opacity text-left cursor-pointer min-w-0"
+          className="flex items-center gap-2 hover:opacity-90 transition-opacity text-start cursor-pointer min-w-0 min-h-[44px] md:min-h-0"
         >
           <div className={`p-1 rounded-lg border ${theme.badgeBg}`}>
             {theme.icon}
@@ -148,23 +156,23 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
               {condition.label}
             </span>
             <span className="text-[10px] text-slate-400 tabular-nums truncate">
-              {timeInfo.formattedHour} · {timeInfo.phaseLabel} · {Math.round(condition.intensity * 100)}% · {condition.envCommonCount}/{condition.totalEnvTiles} Comunes
+              {timeInfo.formattedHour} · {timeInfo.phaseLabel} · {intensityPct}% · {condition.envCommonCount}/{condition.totalEnvTiles} {t.weatherCtrl.commonsLabel}
             </span>
           </div>
         </button>
 
         {/* Acceso rápido a modos climáticos en barra compacta */}
-        <div className="flex items-center gap-1 pl-1 shrink-0">
+        <div className="flex items-center gap-1 ps-1 shrink-0">
           <button
             type="button"
             onClick={() => handleSelectMode('AUTO')}
-            className={`min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
+            className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
               condition.mode === 'AUTO'
                 ? 'bg-teal-700 text-white shadow-sm'
                 : 'text-slate-400 hover:text-white hover:bg-slate-800'
             }`}
-            title="Auto: Clima ecológico automático según el tablero"
-            aria-label="Clima Automático"
+            title={t.weatherCtrl.quickAutoTitle.replace('{desc}', condition.description)}
+            aria-label={t.weatherCtrl.quickAutoAria}
           >
             <Sparkles className="w-3.5 h-3.5" />
           </button>
@@ -172,13 +180,13 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
           <button
             type="button"
             onClick={() => handleSelectMode('RAIN')}
-            className={`min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
+            className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
               condition.mode === 'RAIN'
                 ? 'bg-cyan-700 text-white shadow-sm'
                 : 'text-slate-400 hover:text-cyan-300 hover:bg-slate-800'
             }`}
-            title="Lluvia: Gotas vivificantes sobre el tablero 3D"
-            aria-label="Clima Lluvia"
+            title={t.weatherCtrl.quickRainTitle}
+            aria-label={t.weatherCtrl.quickRainAria}
           >
             <CloudRain className="w-3.5 h-3.5" />
           </button>
@@ -186,13 +194,13 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
           <button
             type="button"
             onClick={() => handleSelectMode('SNOW')}
-            className={`min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
+            className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
               condition.mode === 'SNOW'
                 ? 'bg-sky-600 text-white shadow-sm'
                 : 'text-slate-400 hover:text-sky-200 hover:bg-slate-800'
             }`}
-            title="Nieve: Copos cristalinos y atmósfera invernal"
-            aria-label="Clima Nieve"
+            title={t.weatherCtrl.quickSnowTitle}
+            aria-label={t.weatherCtrl.quickSnowAria}
           >
             <Snowflake className="w-3.5 h-3.5" />
           </button>
@@ -200,13 +208,13 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
           <button
             type="button"
             onClick={() => handleSelectMode('SUNNY')}
-            className={`min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
+            className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
               condition.mode === 'SUNNY'
                 ? 'bg-amber-600 text-white shadow-sm'
                 : 'text-slate-400 hover:text-amber-300 hover:bg-slate-800'
             }`}
-            title="Día Soleado: Luz dorada y cielo despejado"
-            aria-label="Clima Día Soleado"
+            title={t.weatherCtrl.quickSunnyTitle}
+            aria-label={t.weatherCtrl.quickSunnyAria}
           >
             <Sun className="w-3.5 h-3.5" />
           </button>
@@ -218,13 +226,13 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
                 playSound.uiToggle(!isMeteorologicalInsightOpen);
                 onToggleMeteorologicalInsight();
               }}
-              className={`min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
+              className={`min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg transition-colors ${
                 isMeteorologicalInsightOpen
                   ? 'bg-cyan-600 text-white shadow-sm'
                   : 'text-cyan-300 hover:text-white hover:bg-slate-800'
               }`}
-              title="Meteorological Insight: Análisis climático y prioridades estratégicas"
-              aria-label="Abrir Meteorological Insight"
+              title={t.weatherCtrl.insightTitle}
+              aria-label={t.weatherCtrl.insightAria}
               aria-expanded={isMeteorologicalInsightOpen}
             >
               <Radar className="w-3.5 h-3.5" />
@@ -238,9 +246,9 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
               playSound.uiToggle(!isExpanded);
               setIsExpanded(!isExpanded);
             }}
-            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors ml-0.5"
-            title={isExpanded ? 'Ocultar opciones climáticas' : 'Detalles del clima'}
-            aria-label={isExpanded ? 'Ocultar opciones climáticas' : 'Detalles del clima'}
+            className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-1.5 md:p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors ms-0.5"
+            title={isExpanded ? t.weatherCtrl.expandHide : t.weatherCtrl.expandShow}
+            aria-label={isExpanded ? t.weatherCtrl.expandHide : t.weatherCtrl.expandShow}
           >
             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
@@ -262,23 +270,23 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
             <span>{condition.description}</span>
           </p>
 
-          {state.activeWeatherEvent && (
+          {localizedWeatherEvent && (
             <div
               className={`p-2 rounded-xl border text-[10px] space-y-1 ${
-                state.activeWeatherEvent.severity === 'BENEFICIAL'
+                localizedWeatherEvent.severity === 'BENEFICIAL'
                   ? 'bg-emerald-950/60 border-emerald-600/50 text-emerald-100'
                   : 'bg-orange-950/60 border-orange-600/50 text-orange-100'
               }`}
             >
               <div className="flex items-center justify-between gap-2 font-bold">
-                <span>{state.activeWeatherEvent.title}</span>
+                <span>{localizedWeatherEvent.title}</span>
                 <span className="tabular-nums">
-                  {state.activeWeatherEvent.turnsRemaining}t ·{' '}
-                  {formatWeatherImpactSummary(state.activeWeatherEvent)}
+                  {localizedWeatherEvent.turnsRemaining}{t.hud.turnShortUnit} ·{' '}
+                  {formatWeatherImpactSummary(localizedWeatherEvent, t.weatherData)}
                 </span>
               </div>
               <p className="opacity-90 leading-snug">
-                Casillas afectadas: {state.activeWeatherEvent.affectedTileNames.join(', ')}.
+                {t.hud.affectedTilesLabel}: {localizedWeatherEvent.affectedTileNames.join(', ')}.
               </p>
             </div>
           )}
@@ -287,16 +295,16 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
           <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between text-[10px] tabular-nums">
             <span className="text-emerald-300 font-semibold flex items-center gap-1">
               <Droplets className="w-3 h-3" />
-              {condition.envCommonCount} Comunes
+              {condition.envCommonCount} {t.hud.commonPlural}
             </span>
             <span className="text-slate-500">·</span>
             <span className="text-sky-300 font-semibold">
-              {condition.envPublicCount} Públicos
+              {condition.envPublicCount} {t.hud.publicPlural}
             </span>
             <span className="text-slate-500">·</span>
             <span className="text-rose-300 font-semibold flex items-center gap-1">
               <Flame className="w-3 h-3" />
-              {condition.envPrivateCount} Privados
+              {condition.envPrivateCount} {t.hud.privatePlural}
             </span>
           </div>
 
@@ -304,63 +312,63 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-1 text-[10px] font-bold text-teal-300 uppercase tracking-wider">
               <Sparkles className="w-3 h-3" />
-              <span>Controlador de Clima</span>
+              <span>{t.weatherCtrl.sectorTitle}</span>
             </div>
             <div className="grid grid-cols-4 gap-1 text-[10px]">
               <button
                 type="button"
                 onClick={() => handleSelectMode('AUTO')}
-                className={`py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
+                className={`min-h-[44px] md:min-h-0 py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
                   condition.mode === 'AUTO'
                     ? 'bg-teal-700 text-white border-teal-500'
                     : 'bg-slate-800/80 text-slate-300 hover:text-white border-slate-700'
                 }`}
-                title="Clima dinámico automático según el estado de los bienes ambientales del tablero"
+                title={t.weatherCtrl.autoTooltip}
               >
                 <Sparkles className="w-3 h-3 shrink-0" />
-                <span>Auto</span>
+                <span>{t.weatherCtrl.autoLabel}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelectMode('RAIN')}
-                className={`py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
+                className={`min-h-[44px] md:min-h-0 py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
                   condition.mode === 'RAIN'
                     ? 'bg-cyan-700 text-white border-cyan-500'
                     : 'bg-slate-800/80 text-slate-300 hover:text-cyan-200 border-slate-700'
                 }`}
-                title="Lluvia regenerativa: precipitaciones y agua vivificante"
+                title={t.weatherCtrl.rainTooltip}
               >
                 <CloudRain className="w-3 h-3 shrink-0" />
-                <span>Lluvia</span>
+                <span>{t.weatherCtrl.rainLabel}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelectMode('SNOW')}
-                className={`py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
+                className={`min-h-[44px] md:min-h-0 py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
                   condition.mode === 'SNOW'
                     ? 'bg-sky-600 text-white border-sky-400'
                     : 'bg-slate-800/80 text-slate-300 hover:text-sky-200 border-slate-700'
                 }`}
-                title="Nevada invernal: copos blancos flotantes y atmósfera cristalina"
+                title={t.weatherCtrl.snowTooltip}
               >
                 <Snowflake className="w-3 h-3 shrink-0" />
-                <span>Nieve</span>
+                <span>{t.weatherCtrl.snowLabel}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelectMode('SUNNY')}
-                className={`py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
+                className={`min-h-[44px] md:min-h-0 py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex items-center justify-center gap-1 ${
                   condition.mode === 'SUNNY'
                     ? 'bg-amber-600 text-white border-amber-400'
                     : 'bg-slate-800/80 text-slate-300 hover:text-amber-200 border-slate-700'
                 }`}
-                title="Día soleado: cielo despejado y destellos solares dorados"
+                title={t.weatherCtrl.sunnyTooltip}
               >
                 <Sun className="w-3 h-3 shrink-0" />
-                <span>Soleado</span>
+                <span>{t.weatherCtrl.sunnyLabel}</span>
               </button>
             </div>
           </div>
@@ -370,10 +378,12 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
             <div className="pt-1 space-y-1">
               <div className="flex items-center justify-between text-[10px]">
                 <span className="text-slate-400 font-semibold">
-                  Intensidad Ambiental {condition.mode === 'AUTO' ? '(Automática)' : '(Gradual)'}
+                  {t.weatherCtrl.intensityLbl}
                 </span>
                 <span className="text-teal-300 font-bold tabular-nums">
-                  {Math.round(condition.intensity * 100)}%
+                  {condition.mode === 'AUTO'
+                    ? t.weatherCtrl.intensityAuto.replace('{pct}', String(intensityPct))
+                    : t.weatherCtrl.intensityManual.replace('{pct}', String(intensityPct))}
                 </span>
               </div>
               <input
@@ -389,8 +399,8 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
                   }
                   onSetWeatherIntensity(nextVal);
                 }}
-                aria-label="Intensidad ambiental del clima 3D"
-                className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400"
+                aria-label={t.weatherCtrl.intensityAria}
+                className="w-full h-2 md:h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400"
               />
             </div>
           )}
@@ -401,7 +411,7 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
               <div className="flex items-center justify-between text-[10px] tabular-nums">
                 <span className="font-bold text-teal-300 uppercase tracking-wider flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  <span>Iluminación Global</span>
+                  <span>{t.weatherCtrl.globalLightTitle}</span>
                 </span>
                 <span className="text-slate-300 font-semibold">
                   {timeInfo.formattedHour} · {timeInfo.phaseLabel}
@@ -410,11 +420,11 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
 
               <div className="grid grid-cols-5 gap-1 text-[10px]">
                 {([
-                  { id: 'AUTO', label: 'Auto', icon: <Sparkles className="w-3 h-3 shrink-0" /> },
-                  { id: 'DAWN', label: 'Alba', icon: <Sunrise className="w-3 h-3 shrink-0" /> },
-                  { id: 'NOON', label: 'Día', icon: <Sun className="w-3 h-3 shrink-0" /> },
-                  { id: 'SUNSET', label: 'Ocaso', icon: <Sunset className="w-3 h-3 shrink-0" /> },
-                  { id: 'NIGHT', label: 'Noche', icon: <Moon className="w-3 h-3 shrink-0" /> }
+                  { id: 'AUTO', label: t.weatherCtrl.todAuto, icon: <Sparkles className="w-3 h-3 shrink-0" /> },
+                  { id: 'DAWN', label: t.weatherCtrl.todDawn, icon: <Sunrise className="w-3 h-3 shrink-0" /> },
+                  { id: 'NOON', label: t.weatherCtrl.todNoon, icon: <Sun className="w-3 h-3 shrink-0" /> },
+                  { id: 'SUNSET', label: t.weatherCtrl.todSunset, icon: <Sunset className="w-3 h-3 shrink-0" /> },
+                  { id: 'NIGHT', label: t.weatherCtrl.todNight, icon: <Moon className="w-3 h-3 shrink-0" /> }
                 ] as const).map(opt => {
                   const active = (state.timeOfDayMode ?? 'AUTO') === opt.id;
                   return (
@@ -422,7 +432,7 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => onSetTimeOfDayMode(opt.id)}
-                      className={`py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex flex-col items-center justify-center gap-0.5 ${
+                      className={`min-h-[44px] md:min-h-0 py-1.5 px-1 rounded-lg border font-semibold truncate transition-colors flex flex-col items-center justify-center gap-0.5 ${
                         active
                           ? 'bg-teal-700 text-white border-teal-500'
                           : 'bg-slate-800/80 text-slate-300 hover:text-white border-slate-700'
@@ -437,7 +447,7 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
 
               {cardInfo.kind !== 'NONE' && (
                 <div className="text-[10px] text-amber-200/90 leading-snug pt-0.5">
-                  <span className="font-semibold">Evento activo:</span> {cardInfo.label} · {cardInfo.description}
+                  <span className="font-semibold">{t.weatherCtrl.activeEventPrefix}</span> {cardInfo.label} · {cardInfo.description}
                 </div>
               )}
             </div>
@@ -454,7 +464,7 @@ export const WeatherControllerHUD: React.FC<WeatherControllerHUDProps> = ({
                 className="w-full min-h-[44px] md:min-h-[34px] py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                <span>Configuración Avanzada de Clima</span>
+                <span>{t.weatherCtrl.advSettingsBtn}</span>
               </button>
             </div>
           )}

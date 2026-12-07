@@ -5,17 +5,14 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
-import { useTranslation } from 'react-i18next';
 import { useCommonspolyGame } from './store/gameEngine';
-import { CommonspolyBoard3D } from './components/board3d/CommonspolyBoard3D';
 import { TitleScreen } from './components/TitleScreen';
+import { BoardViewport } from './components/board2d/BoardViewport';
 import type { CinemaCameraMode } from './components/hud/CinemaReplayHUD';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useOnlineAuthAndRooms } from './hooks/useOnlineAuthAndRooms';
 import {
-  CooperativeChatMessage,
-  GameEngineState,
   GoodType,
-  RulesetMode,
   SetupInitialRolls,
   Tile,
   TutorialBoardFocus
@@ -40,25 +37,6 @@ import {
   createInitialBoardTelemetry
 } from './utils/performanceTelemetry';
 import {
-  auth,
-  googleProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User
-} from './firebase';
-import {
-  buildLeaderboardSnapshotFromMatch,
-  fetchGlobalLeaderboardOnce,
-  LeaderboardEntry,
-  LeaderboardSubmissionStatus,
-  loadLocalBestRecord,
-  LocalBestRecord,
-  saveLocalBestRecordIfBetter,
-  submitPersonalBestToLeaderboard,
-  subscribeGlobalLeaderboard
-} from './utils/leaderboard';
-import {
   AccessibilitySettings,
   applyAccessibilityDocumentAttributes,
   getAccessibilityPalette,
@@ -66,39 +44,12 @@ import {
   saveAccessibilitySettings
 } from './utils/accessibility';
 import {
-  DailyChallengeEntry,
-  fetchDailyLeaderboardOnce,
-  getDailyChallengeConfig,
-  loadLocalDailyResult,
-  saveLocalDailyResult,
-  submitDailyChallengeScore,
-  subscribeDailyLeaderboard
-} from './utils/dailyChallenge';
-import {
-  buildSetupRollsForDifficulty,
-  createMultiplayerRoom,
-  fetchMultiplayerRoomById,
-  joinMultiplayerRoomByCode,
-  joinMultiplayerRoomById,
-  launchRoomMatchByHost,
-  leaveMultiplayerRoom,
-  loadSavedActiveRoomId,
-  markRoomActionProcessed,
-  MultiplayerRoom,
-  rehydrateCharactersFromRoom,
-  saveActiveRoomId,
-  serializePlayersSummary,
-  serializeSpeculatorsSummary,
-  serializeTilesToArray,
-  submitRoomActionIntent,
-  subscribeToPendingRoomActions,
-  subscribeToRoom,
-  syncHostGameStateToRoom,
-  tileArrayToStateMap,
-  updateRoomMemberSelection
-} from './utils/multiplayerRooms';
-import { OFFICIAL_CHARACTERS } from './data/characters';
+  BoardOverlaySettings,
+  BOARD_OVERLAY_EVENT_KEY,
+  getStoredBoardOverlaySettings
+} from './utils/boardOverlay';
 import { useOnlineStatus } from './hooks/usePWAInstall';
+import { PWAUpdateBanner } from './components/hud/PWAUpdateBanner';
 
 const SetupWizard = lazy(() =>
   import('./components/SetupWizard').then(m => ({ default: m.SetupWizard }))
@@ -176,31 +127,18 @@ const MultiplayerLobbyModal = lazy(() =>
 const CinemaReplayHUD = lazy(() =>
   import('./components/hud/CinemaReplayHUD').then(m => ({ default: m.CinemaReplayHUD }))
 );
+const BoardOverlayModal = lazy(() =>
+  import('./components/modals/BoardOverlayModal').then(m => ({ default: m.BoardOverlayModal }))
+);
+const GameMasterConsoleModal = lazy(() =>
+  import('./components/modals/GameMasterConsoleModal').then(m => ({
+    default: m.GameMasterConsoleModal
+  }))
+);
 
-function roomChatsToMessages(
-  recentChats: string[],
-  players: GameEngineState['players'],
-  round: number
-): CooperativeChatMessage[] {
-  return recentChats.map((line, idx) => {
-    const colonIdx = line.indexOf(':');
-    const senderName = colonIdx > 0 ? line.slice(0, colonIdx).trim() : 'Comunidad';
-    const text = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line;
-    const matched = players.find(p => p.name === senderName);
-    return {
-      id: `remote_chat_${round}_${idx}_${senderName}`,
-      senderName,
-      senderColor: matched?.color ?? '#14b8a6',
-      controller: matched?.controller ?? 'HUMAN',
-      text,
-      round,
-      timestamp: ''
-    };
-  });
-}
+// Multiplayer chat serialization/parsing lives in ./utils/multiplayerRooms
 
 export default function App() {
-  const { t } = useTranslation();
   const {
     state,
     savedGameMeta,
@@ -245,6 +183,15 @@ export default function App() {
     simulateSpeculatorsWaveInSandbox,
     restorePreSandboxState,
     hydrateMultiplayerState,
+    setPlayerControllerById,
+    toggleAssemblyPause,
+    gmTriggerGlobalEvent,
+    gmTriggerCrisis,
+    gmClearCrisis,
+    gmTriggerWeather,
+    gmClearWeather,
+    gmSetTileState,
+    gmManageTurnTimer,
     canRestoreSandbox
   } = useCommonspolyGame();
 
@@ -254,6 +201,21 @@ export default function App() {
   );
   const [showAccessibility, setShowAccessibility] = useState(false);
   const [showMultiplayerLobby, setShowMultiplayerLobby] = useState(false);
+  const [boardOverlaySettings, setBoardOverlaySettings] = useState<BoardOverlaySettings>(() =>
+    getStoredBoardOverlaySettings()
+  );
+  const [showBoardOverlayModal, setShowBoardOverlayModal] = useState(false);
+
+  useEffect(() => {
+    const handleOverlayChange = (e: Event) => {
+      const customEv = e as CustomEvent<BoardOverlaySettings>;
+      if (customEv.detail) {
+        setBoardOverlaySettings(customEv.detail);
+      }
+    };
+    window.addEventListener(BOARD_OVERLAY_EVENT_KEY, handleOverlayChange);
+    return () => window.removeEventListener(BOARD_OVERLAY_EVENT_KEY, handleOverlayChange);
+  }, []);
 
   const [showRules, setShowRules] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -261,6 +223,7 @@ export default function App() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showWeatherSettings, setShowWeatherSettings] = useState(false);
   const [showCareerStats, setShowCareerStats] = useState(false);
+  const [showGameMasterConsole, setShowGameMasterConsole] = useState(false);
   const [careerStats, setCareerStats] = useState<CareerMatchStats>(() => loadCareerStats());
   const [isGameHistoryOpen, setIsGameHistoryOpen] = useState(false);
   const [isEvolutionOpen, setIsEvolutionOpen] = useState(false);
@@ -280,33 +243,85 @@ export default function App() {
   const [isCinemaPlaying, setIsCinemaPlaying] = useState(false);
   const [cinemaSpeed, setCinemaSpeed] = useState(1);
   const [cinemaCameraMode, setCinemaCameraMode] = useState<CinemaCameraMode>('FOLLOW');
+  const hasRecordedCareerStatsRef = useRef(false);
 
-  const [authUser, setAuthUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [isAuthBusy, setIsAuthBusy] = useState(false);
-  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>([]);
-  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
-  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
-  const [localBest, setLocalBest] = useState<LocalBestRecord | null>(() => loadLocalBestRecord());
-  const [submissionStatus, setSubmissionStatus] = useState<LeaderboardSubmissionStatus>({
-    state: 'IDLE'
-  });
-  const hasRecordedGameOverRef = useRef(false);
-
-  const dailyConfig = useMemo(() => getDailyChallengeConfig(), []);
-  const [dailyEntries, setDailyEntries] = useState<DailyChallengeEntry[]>([]);
-  const [isDailyLoading, setIsDailyLoading] = useState(false);
-  const [localDailyBest, setLocalDailyBest] = useState<{ efficiencyPct: number; result: string } | null>(
-    () => loadLocalDailyResult(dailyConfig.challengeDate)
+  const cooperativeEfficiency = useMemo(
+    () =>
+      computeCooperativeEfficiency(
+        state.tiles,
+        state.playerStats,
+        state.round,
+        state.gameResult
+      ),
+    [state.tiles, state.playerStats, state.round, state.gameResult]
   );
 
-  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
-  const [activeRoom, setActiveRoom] = useState<MultiplayerRoom | null>(null);
-  const hostStateVersionRef = useRef<number>(1);
-  const lastSyncedFingerprintRef = useRef<string>('');
-  const lastHydratedVersionRef = useRef<number>(0);
-  const processedActionIdsRef = useRef<Set<string>>(new Set());
-  const hasAttemptedRoomRestoreRef = useRef(false);
+  const handleRoomHydratedCloseLobby = useCallback(() => {
+    setShowMultiplayerLobby(false);
+  }, []);
+
+  const {
+    authUser,
+    isAuthBusy,
+    leaderboardEntries,
+    leaderboardLoading,
+    leaderboardError,
+    localBest,
+    submissionStatus,
+    globalTopEntry,
+    globalUserRank,
+    dailyConfig,
+    dailyEntries,
+    isDailyLoading,
+    localDailyBest,
+    activeRoom,
+    hostMigrationNotice,
+    isRoomHost,
+    isInMultiplayerMatch,
+    isRemoteMultiplayerTurn,
+    remoteTurnOwnerName,
+    needsSeatReclaim,
+    isReclaimingSeat,
+    reclaimMySeat,
+    emitGuestAction,
+    refreshLeaderboard,
+    refreshDailyLeaderboard,
+    syncPendingLocalRecord,
+    handleSignInGoogle,
+    handleSignOutGoogle,
+    handleCreateMultiplayerRoom,
+    handleJoinRoomByCode,
+    handleJoinRoomById,
+    handleUpdateRoomMember,
+    handleLeaveMultiplayerRoom,
+    handleLaunchMultiplayerMatch,
+    clearActiveRoom
+  } = useOnlineAuthAndRooms({
+    state,
+    isOnline,
+    cooperativeEfficiency,
+    finalizeSetup,
+    hydrateMultiplayerState,
+    setPlayerControllerById,
+    sendCooperativeChat,
+    rollDiceForCurrentPlayer,
+    unlockCurrentTile,
+    passCurrentTile,
+    tryEnterAgora,
+    stayInAgora,
+    resolveSituationCard,
+    acknowledgeGlobalCard,
+    executeInsurrectionForCategory,
+    openDetentionRescue,
+    rescueDetainedPlayer,
+    resolveTragedyOfCommons,
+    executeBureaucracy,
+    executeCrowdfunding,
+    triggerNeighborhoodDecision,
+    castNeighborhoodVote,
+    closeModal,
+    onRoomHydratedCloseLobby: handleRoomHydratedCloseLobby
+  });
 
   useEffect(() => {
     applyAccessibilityDocumentAttributes(accessibilitySettings);
@@ -438,44 +453,6 @@ export default function App() {
       openCinemaMode();
     }
   }, [isCinemaMode, closeCinemaMode, openCinemaMode]);
-
-  const isRoomHost = Boolean(activeRoom && authUser && activeRoom.hostUid === authUser.uid);
-  const isInMultiplayerMatch = Boolean(
-    activeRoom && state.multiplayerRoomId && state.multiplayerRoomId === activeRoom.roomId
-  );
-  const activePlayerForTurn = state.players[state.activePlayerIndex];
-  const activePlayerOwnerMember =
-    isInMultiplayerMatch && activeRoom
-      ? activeRoom.members.find(m => m.characterId === activePlayerForTurn?.id)
-      : undefined;
-  const isRemoteMultiplayerTurn = Boolean(
-    isInMultiplayerMatch &&
-      activeRoom &&
-      (activePlayerOwnerMember ? activePlayerOwnerMember.uid !== authUser?.uid : !isRoomHost)
-  );
-  const remoteTurnOwnerName = activePlayerOwnerMember
-    ? activePlayerOwnerMember.displayAlias
-    : isInMultiplayerMatch && !isRoomHost
-    ? t('errors.botHostSuffix', 'Bot (Anfitrión)')
-    : null;
-
-  const emitGuestAction = useCallback(
-    (actionType: Parameters<typeof submitRoomActionIntent>[4], payloadText = '') => {
-      if (!activeRoom || !authUser) return;
-      const myMember = activeRoom.members.find(m => m.uid === authUser.uid);
-      const alias = myMember?.displayAlias || authUser.displayName || t('errors.activistDefault', 'Activista');
-      void submitRoomActionIntent(
-        activeRoom.roomId,
-        activeRoom.hostUid,
-        authUser,
-        alias,
-        actionType,
-        state.round,
-        payloadText
-      );
-    },
-    [activeRoom, authUser, state.round]
-  );
 
   const handleActionRollDice = useCallback(() => {
     if (isRemoteMultiplayerTurn) return;
@@ -702,144 +679,6 @@ export default function App() {
     onCloseCinemaMode: closeCinemaMode
   });
 
-  const refreshLeaderboard = useCallback(async () => {
-    setLeaderboardLoading(true);
-    setLeaderboardError(null);
-    try {
-      const rows = await fetchGlobalLeaderboardOnce(25);
-      setLeaderboardEntries(rows);
-    } catch (err) {
-      setLeaderboardError(err instanceof Error ? err.message : t('errors.appLoadLeaderboard', 'Error al consultar la clasificación.'));
-    } finally {
-      setLeaderboardLoading(false);
-    }
-  }, []);
-
-  const refreshDailyLeaderboard = useCallback(async () => {
-    setIsDailyLoading(true);
-    try {
-      const rows = await fetchDailyLeaderboardOnce(dailyConfig.challengeDate, 25);
-      setDailyEntries(rows);
-    } catch {
-      // Silenciar si el usuario está offline
-    } finally {
-      setIsDailyLoading(false);
-    }
-  }, [dailyConfig.challengeDate]);
-
-  // Autenticación Firebase + carga inicial del Leaderboard Global y Reto Diario
-  useEffect(() => {
-    void refreshLeaderboard();
-    void refreshDailyLeaderboard();
-    const unsubAuth = onAuthStateChanged(auth, user => {
-      setAuthUser(user);
-      setAuthReady(true);
-    });
-    return () => unsubAuth();
-  }, [refreshLeaderboard, refreshDailyLeaderboard]);
-
-  // Suscripción en tiempo real (onSnapshot) solo cuando Auth está listo y el usuario autenticado
-  useEffect(() => {
-    if (!authReady || !authUser) return;
-    setLeaderboardLoading(true);
-    setLeaderboardError(null);
-    const unsubSnapshot = subscribeGlobalLeaderboard(
-      entries => {
-        setLeaderboardEntries(entries);
-        setLeaderboardLoading(false);
-        setLeaderboardError(null);
-      },
-      err => {
-        setLeaderboardLoading(false);
-        setLeaderboardError(err.message);
-      },
-      25
-    );
-    const unsubDaily = subscribeDailyLeaderboard(
-      dailyConfig.challengeDate,
-      entries => setDailyEntries(entries),
-      () => {},
-      25
-    );
-    return () => {
-      unsubSnapshot();
-      unsubDaily();
-    };
-  }, [authReady, authUser, dailyConfig.challengeDate]);
-
-  const syncPendingLocalRecord = useCallback(
-    async (user: User, record: LocalBestRecord | null) => {
-      if (!record || !record.pendingSync) return;
-      setSubmissionStatus({ state: 'SUBMITTING' });
-      try {
-        const res = await submitPersonalBestToLeaderboard(user, record);
-        const refreshed = loadLocalBestRecord();
-        setLocalBest(refreshed);
-        if (res.status === 'CREATED' && res.entry) {
-          setSubmissionStatus({ state: 'CREATED', entry: res.entry });
-        } else if (res.status === 'UPDATED_RECORD' && res.entry) {
-          setSubmissionStatus({
-            state: 'UPDATED_RECORD',
-            entry: res.entry,
-            prevEfficiencyPct: res.prevEfficiencyPct ?? 0
-          });
-        } else if (res.status === 'NOT_HIGHER') {
-          setSubmissionStatus({
-            state: 'NOT_HIGHER',
-            existingBestPct: res.prevEfficiencyPct ?? 0,
-            matchPct: record.efficiencyPct
-          });
-        }
-        await refreshLeaderboard();
-      } catch (err) {
-        setSubmissionStatus({
-          state: 'ERROR',
-          message: err instanceof Error ? err.message : t('errors.publishRecord', 'No se pudo publicar el récord.')
-        });
-      }
-    },
-    [refreshLeaderboard, t]
-  );
-
-  // Al iniciar sesión con Google, sincronizar cualquier récord local pendiente
-  useEffect(() => {
-    if (authReady && authUser && authUser.emailVerified && localBest?.pendingSync) {
-      void syncPendingLocalRecord(authUser, localBest);
-    }
-  }, [authReady, authUser, localBest, syncPendingLocalRecord]);
-
-  const handleSignInGoogle = useCallback(async () => {
-    setIsAuthBusy(true);
-    setLeaderboardError(null);
-    try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      if (cred.user.emailVerified) {
-        const currentPending = loadLocalBestRecord();
-        if (currentPending?.pendingSync) {
-          await syncPendingLocalRecord(cred.user, currentPending);
-        }
-      }
-    } catch (err) {
-      setLeaderboardError(
-        err instanceof Error ? err.message : t('errors.googleSignIn', 'No se pudo iniciar sesión con Google.')
-      );
-    } finally {
-      setIsAuthBusy(false);
-    }
-  }, [syncPendingLocalRecord, t]);
-
-  const handleSignOutGoogle = useCallback(async () => {
-    setIsAuthBusy(true);
-    try {
-      await signOut(auth);
-      await refreshLeaderboard();
-    } catch (err) {
-      setLeaderboardError(err instanceof Error ? err.message : t('errors.googleSignOut', 'Error al cerrar sesión.'));
-    } finally {
-      setIsAuthBusy(false);
-    }
-  }, [refreshLeaderboard]);
-
   // Limpiar inspector, tutorial y Modo Cine al volver al título o configuración
   useEffect(() => {
     if (state.phase === 'TITLE' || state.phase === 'SETUP') {
@@ -851,6 +690,7 @@ export default function App() {
       setIsTutorialOverlayVisible(false);
       setTutorialBoardFocus('NONE');
       setShowEconomyDebug(false);
+      setShowGameMasterConsole(false);
     }
   }, [state.phase]);
 
@@ -868,330 +708,6 @@ export default function App() {
     }
   }, [state.phase]);
 
-  // Restauración automática de sala multijugador activa tras recargar página
-  useEffect(() => {
-    if (!authReady || !authUser || activeRoomId || hasAttemptedRoomRestoreRef.current) return;
-    hasAttemptedRoomRestoreRef.current = true;
-    const savedRoomId = loadSavedActiveRoomId();
-    if (!savedRoomId) return;
-    void fetchMultiplayerRoomById(savedRoomId).then(room => {
-      if (room && room.status !== 'FINISHED' && room.memberUids.includes(authUser.uid)) {
-        lastHydratedVersionRef.current = 0;
-        hostStateVersionRef.current = room.stateVersion;
-        setActiveRoomId(room.roomId);
-        setActiveRoom(room);
-      } else {
-        saveActiveRoomId(null);
-      }
-    });
-  }, [authReady, authUser, activeRoomId]);
-
-  // Suscripción a Sala Multijugador activa en tiempo real
-  useEffect(() => {
-    if (!authUser || !activeRoomId) return;
-    const unsub = subscribeToRoom(
-      activeRoomId,
-      room => {
-        setActiveRoom(room);
-        if (room.status === 'FINISHED') {
-          saveActiveRoomId(null);
-        }
-      },
-      () => {}
-    );
-    return () => unsub();
-  }, [authUser, activeRoomId]);
-
-  // Auto-lanzamiento y rehidratación para invitados (y anfitrión tras recarga)
-  useEffect(() => {
-    if (!activeRoom || !authUser) return;
-    const amHost = activeRoom.hostUid === authUser.uid;
-    if (activeRoom.status === 'WAITING') return;
-
-    const hydratedPlayers = rehydrateCharactersFromRoom(activeRoom.playersSummary);
-    const hydratedModal =
-      activeRoom.activeModal && activeRoom.activeModal !== 'NONE'
-        ? (activeRoom.activeModal as GameEngineState['activeModal'])
-        : null;
-    const hydratedChats =
-      activeRoom.recentChats.length > 0
-        ? roomChatsToMessages(activeRoom.recentChats, hydratedPlayers, activeRoom.round)
-        : undefined;
-
-    if (state.phase === 'TITLE' || state.phase === 'SETUP') {
-      const roster = activeRoom.playersSummary.map(ps => ({
-        baseCharId: ps.id,
-        controller: ps.controller
-      }));
-      const rolls = buildSetupRollsForDifficulty(activeRoom.difficulty, activeRoom.rulesetMode);
-      lastHydratedVersionRef.current = activeRoom.stateVersion;
-      if (amHost) {
-        hostStateVersionRef.current = activeRoom.stateVersion;
-      }
-      finalizeSetup(roster, rolls, {
-        multiplayerRoomId: activeRoom.roomId,
-        multiplayerRoomCode: activeRoom.roomCode
-      });
-      hydrateMultiplayerState({
-        phase: activeRoom.phase,
-        round: activeRoom.round,
-        activePlayerIndex: activeRoom.activePlayerIndex,
-        currentDiceRoll: activeRoom.currentDiceRoll || null,
-        players: hydratedPlayers,
-        speculators: activeRoom.speculatorsSummary,
-        tileStates: tileArrayToStateMap(activeRoom.tileStates),
-        gameResult: activeRoom.gameResult === 'NONE' ? undefined : activeRoom.gameResult,
-        gameResultDetails: activeRoom.gameResultDetails,
-        multiplayerRoomId: activeRoom.roomId,
-        multiplayerRoomCode: activeRoom.roomCode,
-        difficulty: activeRoom.difficulty,
-        rulesetMode: activeRoom.rulesetMode,
-        activeModal: hydratedModal,
-        currentGlobalCardId: activeRoom.currentGlobalCardId || null,
-        currentSituationCardId: activeRoom.currentSituationCardId || null,
-        recentChats: hydratedChats
-      });
-      setShowMultiplayerLobby(false);
-      return;
-    }
-
-    if (amHost) return;
-
-    if (
-      state.multiplayerRoomId === activeRoom.roomId &&
-      activeRoom.stateVersion > lastHydratedVersionRef.current
-    ) {
-      lastHydratedVersionRef.current = activeRoom.stateVersion;
-      hydrateMultiplayerState({
-        phase: activeRoom.phase,
-        round: activeRoom.round,
-        activePlayerIndex: activeRoom.activePlayerIndex,
-        currentDiceRoll: activeRoom.currentDiceRoll || null,
-        players: hydratedPlayers,
-        speculators: activeRoom.speculatorsSummary,
-        tileStates: tileArrayToStateMap(activeRoom.tileStates),
-        gameResult: activeRoom.gameResult === 'NONE' ? undefined : activeRoom.gameResult,
-        gameResultDetails: activeRoom.gameResultDetails,
-        multiplayerRoomId: activeRoom.roomId,
-        multiplayerRoomCode: activeRoom.roomCode,
-        difficulty: activeRoom.difficulty,
-        rulesetMode: activeRoom.rulesetMode,
-        activeModal: hydratedModal,
-        currentGlobalCardId: activeRoom.currentGlobalCardId || null,
-        currentSituationCardId: activeRoom.currentSituationCardId || null,
-        recentChats: hydratedChats
-      });
-    }
-  }, [activeRoom, authUser, state.phase, state.multiplayerRoomId, finalizeSetup, hydrateMultiplayerState]);
-
-  // Sincronización host-autoritativa hacia Firestore cuando cambia el estado relevante de partida
-  useEffect(() => {
-    if (
-      !isRoomHost ||
-      !activeRoom ||
-      !state.multiplayerRoomId ||
-      state.multiplayerRoomId !== activeRoom.roomId ||
-      state.phase === 'TITLE' ||
-      state.phase === 'SETUP'
-    ) {
-      return;
-    }
-
-    const fingerprint = JSON.stringify({
-      p: state.phase,
-      r: state.round,
-      a: state.activePlayerIndex,
-      d: state.currentDiceRoll ?? 0,
-      m: state.activeModal ?? 'NONE',
-      gc: state.currentGlobalCard?.id ?? '',
-      sc: state.currentSituationCard?.id ?? '',
-      ch: (state.chatMessages ?? []).slice(-8).map(c => `${c.senderName}:${c.text}`),
-      pl: serializePlayersSummary(state.players),
-      sp: serializeSpeculatorsSummary(state.speculators),
-      t: serializeTilesToArray(state.tiles),
-      g: state.gameResult ?? 'NONE'
-    });
-
-    if (fingerprint === lastSyncedFingerprintRef.current) return;
-    lastSyncedFingerprintRef.current = fingerprint;
-
-    const timer = window.setTimeout(() => {
-      hostStateVersionRef.current += 1;
-      void syncHostGameStateToRoom(activeRoom.roomId, state, hostStateVersionRef.current);
-    }, 180);
-
-    return () => window.clearTimeout(timer);
-  }, [isRoomHost, activeRoom, state]);
-
-  // Cola de intenciones de jugada/chat que recibe el Anfitrión en tiempo real
-  useEffect(() => {
-    if (
-      !isRoomHost ||
-      !activeRoom ||
-      activeRoom.status !== 'PLAYING' ||
-      !state.multiplayerRoomId ||
-      state.multiplayerRoomId !== activeRoom.roomId
-    ) {
-      return;
-    }
-
-    const unsub = subscribeToPendingRoomActions(
-      activeRoom.roomId,
-      activeRoom.hostUid,
-      actions => {
-        actions.forEach(action => {
-          if (processedActionIdsRef.current.has(action.actionId)) return;
-          processedActionIdsRef.current.add(action.actionId);
-          void markRoomActionProcessed(activeRoom.roomId, action.actionId);
-
-          if (action.actionType === 'CHAT') {
-            if (action.uid !== authUser?.uid && action.payloadText) {
-              sendCooperativeChat(`${action.displayAlias}: ${action.payloadText}`);
-            }
-            return;
-          }
-
-          const currentOwner = activeRoom.members.find(
-            m => m.characterId === state.players[state.activePlayerIndex]?.id
-          );
-          if (currentOwner && currentOwner.uid !== action.uid) {
-            return;
-          }
-
-          switch (action.actionType) {
-            case 'ROLL_DICE':
-              rollDiceForCurrentPlayer();
-              break;
-            case 'UNLOCK_TILE':
-              unlockCurrentTile();
-              break;
-            case 'PASS_TILE':
-              passCurrentTile();
-              break;
-            case 'TRY_AGORA':
-              tryEnterAgora();
-              break;
-            case 'STAY_AGORA':
-              stayInAgora();
-              break;
-            case 'RESOLVE_CARD':
-              resolveSituationCard();
-              break;
-            case 'ACK_GLOBAL_CARD':
-              acknowledgeGlobalCard();
-              break;
-            case 'AGORA_INSURRECTION': {
-              if (
-                action.payloadText === 'HEALTH' ||
-                action.payloadText === 'URBAN' ||
-                action.payloadText === 'KNOWLEDGE' ||
-                action.payloadText === 'ENVIRONMENT'
-              ) {
-                executeInsurrectionForCategory(action.payloadText);
-              }
-              break;
-            }
-            case 'OPEN_DETENTION_RESCUE':
-              openDetentionRescue();
-              break;
-            case 'DETENTION_RESCUE':
-            case 'RESCUE_PLAYER': {
-              try {
-                const parsed = JSON.parse(action.payloadText) as {
-                  rescuerId?: string;
-                  victimId?: string;
-                };
-                if (typeof parsed.rescuerId === 'string' && typeof parsed.victimId === 'string') {
-                  rescueDetainedPlayer(parsed.rescuerId, parsed.victimId);
-                }
-              } catch {
-                // Ignorar payload inválido
-              }
-              break;
-            }
-            case 'TRAGEDY_SELECT': {
-              try {
-                const parsed = JSON.parse(action.payloadText) as unknown;
-                if (Array.isArray(parsed)) {
-                  const tileIds = parsed.filter(
-                    (id): id is number => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < 40
-                  );
-                  resolveTragedyOfCommons(tileIds);
-                }
-              } catch {
-                // Ignorar payload inválido
-              }
-              break;
-            }
-            case 'BUREAUCRACY_TRANSFORM': {
-              const tileId = Number(action.payloadText);
-              if (Number.isInteger(tileId) && tileId >= 0 && tileId < 40) {
-                executeBureaucracy(tileId);
-              }
-              break;
-            }
-            case 'CROWDFUND_DONATE': {
-              try {
-                const parsed = JSON.parse(action.payloadText) as {
-                  targetPlayerId?: string;
-                  amount?: number;
-                };
-                if (
-                  typeof parsed.targetPlayerId === 'string' &&
-                  typeof parsed.amount === 'number' &&
-                  Number.isInteger(parsed.amount) &&
-                  parsed.amount >= 1 &&
-                  parsed.amount <= 3
-                ) {
-                  executeCrowdfunding(parsed.targetPlayerId, parsed.amount);
-                }
-              } catch {
-                // Ignorar payload inválido
-              }
-              break;
-            }
-            case 'OPEN_NEIGHBORHOOD_DECISION':
-              triggerNeighborhoodDecision();
-              break;
-            case 'NEIGHBORHOOD_VOTE':
-              castNeighborhoodVote();
-              break;
-            case 'CLOSE_MODAL':
-              closeModal();
-              break;
-          }
-        });
-      },
-      () => {}
-    );
-
-    return () => unsub();
-  }, [
-    isRoomHost,
-    activeRoom,
-    authUser?.uid,
-    state.multiplayerRoomId,
-    state.players,
-    state.activePlayerIndex,
-    sendCooperativeChat,
-    rollDiceForCurrentPlayer,
-    unlockCurrentTile,
-    passCurrentTile,
-    tryEnterAgora,
-    stayInAgora,
-    resolveSituationCard,
-    acknowledgeGlobalCard,
-    executeInsurrectionForCategory,
-    openDetentionRescue,
-    rescueDetainedPlayer,
-    resolveTragedyOfCommons,
-    executeBureaucracy,
-    executeCrowdfunding,
-    triggerNeighborhoodDecision,
-    castNeighborhoodVote,
-    closeModal
-  ]);
-
   // Acción de partida rápida
   const handleQuickStart = () => {
     try {
@@ -1208,7 +724,9 @@ export default function App() {
       environment: 4,
       totalSum: 14,
       difficulty: 'EN_TRANSICION',
-      speculatorsCount: 2
+      speculatorsCount: 2,
+      rulesetMode: 'OFFICIAL',
+      hasGameMaster: false
     };
 
     finalizeSetup(
@@ -1238,140 +756,23 @@ export default function App() {
     setWeatherMode(dailyConfig.weatherMode);
   }, [dailyConfig, finalizeSetup, setWeatherMode]);
 
-  const handleCreateMultiplayerRoom = useCallback(
-    async (
-      alias: string,
-      characterId: string,
-      difficulty: 'COMUNLANDIA' | 'EN_TRANSICION' | 'MAD_MAX',
-      maxPlayers: number,
-      isPublic: boolean,
-      rulesetMode: RulesetMode = 'EXPANDED'
-    ) => {
-      if (!authUser) throw new Error(t('errors.signInFirst', 'Inicia sesión con Google primero.'));
-      const room = await createMultiplayerRoom(
-        authUser,
-        alias,
-        characterId,
-        difficulty,
-        maxPlayers,
-        isPublic,
-        rulesetMode
-      );
-      processedActionIdsRef.current.clear();
-      hostStateVersionRef.current = 1;
-      lastSyncedFingerprintRef.current = '';
-      lastHydratedVersionRef.current = 1;
-      saveActiveRoomId(room.roomId);
-      setActiveRoomId(room.roomId);
-      setActiveRoom(room);
-    },
-    [authUser, t]
-  );
-
-  const handleJoinRoomByCode = useCallback(
-    async (code: string, alias: string, characterId: string) => {
-      if (!authUser) throw new Error(t('errors.signInFirst', 'Inicia sesión con Google primero.'));
-      const room = await joinMultiplayerRoomByCode(authUser, code, alias, characterId);
-      processedActionIdsRef.current.clear();
-      lastHydratedVersionRef.current = 0;
-      saveActiveRoomId(room.roomId);
-      setActiveRoomId(room.roomId);
-      setActiveRoom(room);
-    },
-    [authUser, t]
-  );
-
-  const handleJoinRoomById = useCallback(
-    async (roomId: string, alias: string, characterId: string) => {
-      if (!authUser) throw new Error(t('errors.signInFirst', 'Inicia sesión con Google primero.'));
-      const room = await joinMultiplayerRoomById(authUser, roomId, alias, characterId);
-      processedActionIdsRef.current.clear();
-      lastHydratedVersionRef.current = 0;
-      saveActiveRoomId(room.roomId);
-      setActiveRoomId(room.roomId);
-      setActiveRoom(room);
-    },
-    [authUser, t]
-  );
-
-  const handleUpdateRoomMember = useCallback(
-    async (characterId: string, ready: boolean) => {
-      if (!activeRoom || !authUser) return;
-      await updateRoomMemberSelection(activeRoom, authUser.uid, characterId, ready);
-    },
-    [activeRoom, authUser]
-  );
-
-  const handleLeaveMultiplayerRoom = useCallback(async () => {
-    if (activeRoom && authUser) {
-      await leaveMultiplayerRoom(activeRoom, authUser.uid);
-    }
-    saveActiveRoomId(null);
-    setActiveRoomId(null);
-    setActiveRoom(null);
-  }, [activeRoom, authUser]);
-
-  const handleLaunchMultiplayerMatch = useCallback(async () => {
-    if (!activeRoom) return;
-    const usedIds = new Set(activeRoom.members.map(m => m.characterId));
-    const humanRoster = activeRoom.members.map(m => ({
-      baseCharId: m.characterId,
-      controller: 'HUMAN' as const
-    }));
-    const botChars = OFFICIAL_CHARACTERS.filter(c => !usedIds.has(c.id)).slice(
-      0,
-      Math.max(0, 4 - humanRoster.length)
-    );
-    const fullRoster = [
-      ...humanRoster,
-      ...botChars.map(c => ({ baseCharId: c.id, controller: 'BOT' as const }))
-    ];
-    const rolls = buildSetupRollsForDifficulty(activeRoom.difficulty, activeRoom.rulesetMode);
-    hostStateVersionRef.current = activeRoom.stateVersion + 1;
-    await launchRoomMatchByHost(activeRoom, fullRoster, rolls);
-    finalizeSetup(fullRoster, rolls, {
-      multiplayerRoomId: activeRoom.roomId,
-      multiplayerRoomCode: activeRoom.roomCode
-    });
-    setShowMultiplayerLobby(false);
-  }, [activeRoom, finalizeSetup]);
-
   const handleExitToTitle = useCallback(() => {
-    saveActiveRoomId(null);
-    setActiveRoomId(null);
-    setActiveRoom(null);
+    clearActiveRoom();
     resetToTitle();
-  }, [resetToTitle]);
+  }, [clearActiveRoom, resetToTitle]);
 
   const activePlayer = state.players[state.activePlayerIndex];
   const detainedPlayer = state.players.find(p => p.isDetained);
-  const cooperativeEfficiency = useMemo(
-    () =>
-      computeCooperativeEfficiency(
-        state.tiles,
-        state.playerStats,
-        state.round,
-        state.gameResult
-      ),
-    [state.tiles, state.playerStats, state.round, state.gameResult]
-  );
 
-  // Registrar puntuación más alta de Eficiencia Cooperativa al finalizar partida (aislando Sandbox)
+  // Actualizar estadísticas acumuladas locales de carrera al finalizar partida (aislando Sandbox)
   useEffect(() => {
     if (state.phase !== 'GAME_OVER' || !state.gameResult) {
-      hasRecordedGameOverRef.current = false;
-      setSubmissionStatus({ state: 'IDLE' });
+      hasRecordedCareerStatsRef.current = false;
       return;
     }
-
-    if (hasRecordedGameOverRef.current) return;
-    hasRecordedGameOverRef.current = true;
-
-    // Aislamiento estricto: las sesiones alteradas con el Simulador Sandbox nunca se publican
-    if (state.isSandboxSession) {
-      setSubmissionStatus({ state: 'IDLE' });
-      return;
-    }
+    if (hasRecordedCareerStatsRef.current) return;
+    hasRecordedCareerStatsRef.current = true;
+    if (state.isSandboxSession) return;
 
     const updatedCareer = recordCompletedMatchStats({
       result: state.gameResult,
@@ -1382,94 +783,23 @@ export default function App() {
       setupConfig: state.setupConfig
     });
     setCareerStats(updatedCareer);
-
-    const snapshot = buildLeaderboardSnapshotFromMatch(
-      cooperativeEfficiency,
-      state.gameResult,
-      state.round,
-      state.players,
-      authUser?.displayName || undefined
-    );
-
-    if (state.dailyChallengeDate) {
-      saveLocalDailyResult(state.dailyChallengeDate, snapshot.efficiencyPct, state.gameResult);
-      setLocalDailyBest(loadLocalDailyResult(state.dailyChallengeDate));
-    }
-
-    const canSyncNow = Boolean(authUser && authUser.emailVerified);
-    const { record } = saveLocalBestRecordIfBetter(snapshot, !canSyncNow);
-    setLocalBest(record);
-
-    if (authUser && authUser.emailVerified) {
-      setSubmissionStatus({ state: 'SUBMITTING' });
-      const dailyPromise =
-        state.dailyChallengeDate && state.seedNumber
-          ? submitDailyChallengeScore(
-              authUser,
-              snapshot,
-              state.dailyChallengeDate,
-              state.seedNumber
-            ).then(() => refreshDailyLeaderboard())
-          : Promise.resolve();
-
-      void Promise.all([submitPersonalBestToLeaderboard(authUser, snapshot), dailyPromise])
-        .then(([res]) => {
-          setLocalBest(loadLocalBestRecord());
-          if (res.status === 'CREATED' && res.entry) {
-            setSubmissionStatus({ state: 'CREATED', entry: res.entry });
-          } else if (res.status === 'UPDATED_RECORD' && res.entry) {
-            setSubmissionStatus({
-              state: 'UPDATED_RECORD',
-              entry: res.entry,
-              prevEfficiencyPct: res.prevEfficiencyPct ?? 0
-            });
-          } else if (res.status === 'NOT_HIGHER') {
-            setSubmissionStatus({
-              state: 'NOT_HIGHER',
-              existingBestPct: res.prevEfficiencyPct ?? 0,
-              matchPct: snapshot.efficiencyPct
-            });
-          }
-          return refreshLeaderboard();
-        })
-        .catch(err => {
-          setSubmissionStatus({
-            state: 'ERROR',
-            message: err instanceof Error ? err.message : t('errors.syncError', 'Error al sincronizar.')
-          });
-        });
-    } else {
-      setSubmissionStatus({ state: 'SAVED_LOCAL_PENDING', record });
-    }
   }, [
     state.phase,
     state.gameResult,
     state.isSandboxSession,
-    state.dailyChallengeDate,
-    state.seedNumber,
     state.round,
     state.players,
     state.playerStats,
     state.setupConfig,
-    cooperativeEfficiency,
-    authUser,
-    refreshLeaderboard,
-    refreshDailyLeaderboard
+    cooperativeEfficiency
   ]);
-
-  const globalTopEntry = leaderboardEntries[0] ?? null;
-  const globalUserRank = useMemo(() => {
-    if (!authUser) return null;
-    const idx = leaderboardEntries.findIndex(e => e.uid === authUser.uid);
-    return idx >= 0 ? idx + 1 : null;
-  }, [leaderboardEntries, authUser]);
 
   return (
     <MotionConfig reducedMotion={accessibilitySettings.reducedMotionOverride ? 'always' : 'user'}>
     <div className="relative w-full h-[100dvh] overflow-hidden bg-slate-950 font-sans">
       
-      {/* 1. THREE.JS 3D BOARD VIEWPORT (100% full-bleed) */}
-      <CommonspolyBoard3D
+      {/* 1. BOARD VIEWPORT (3D Three.js con respaldo automático 2D accesible sin WebGL) */}
+      <BoardViewport
         tiles={cinemaBoardData ? cinemaBoardData.tiles : state.tiles}
         players={cinemaBoardData ? cinemaBoardData.players : state.players}
         speculators={cinemaBoardData ? cinemaBoardData.speculators : state.speculators}
@@ -1499,6 +829,7 @@ export default function App() {
         speculatorHeatmap={speculatorHeatmap}
         speculatorTrajectories={speculatorTrajectories}
         accessibilitySettings={accessibilitySettings}
+        boardOverlaySettings={boardOverlaySettings}
         telemetryRef={boardTelemetryRef}
         onTileClick={(tile) => {
           if (isCinemaMode) return;
@@ -1506,6 +837,18 @@ export default function App() {
           setInspectedTileId(prev => (prev === tile.id ? null : tile.id));
         }}
       />
+
+      {hostMigrationNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed top-16 inset-x-0 z-[75] flex justify-center px-3"
+        >
+          <div className="px-4 py-2 rounded-xl bg-teal-950/95 border border-teal-500/60 text-teal-100 text-xs font-bold shadow-xl backdrop-blur-md">
+            {hostMigrationNotice}
+          </div>
+        </div>
+      )}
 
       {/* 2. TITLE SCREEN VIEW */}
       {state.phase === 'TITLE' && (
@@ -1540,6 +883,7 @@ export default function App() {
             showWeatherSettings ||
             showCareerStats ||
             showAccessibility ||
+            showBoardOverlayModal ||
             showMultiplayerLobby
           }
           soundEnabled={state.soundEnabled}
@@ -1553,6 +897,7 @@ export default function App() {
           onOpenMultiplayer={() => setShowMultiplayerLobby(true)}
           isOnline={isOnline}
           onOpenAccessibility={() => setShowAccessibility(true)}
+          onOpenBoardOverlay={() => setShowBoardOverlayModal(true)}
           accessibilityModeLabel={getAccessibilityPalette(accessibilitySettings.colorVisionMode).label}
         />
       )}
@@ -1563,7 +908,6 @@ export default function App() {
           <SetupWizard
             onComplete={finalizeSetup}
             onCancel={pauseToTitle}
-            onOpenWeatherSettings={() => setShowWeatherSettings(true)}
           />
         )}
 
@@ -1642,6 +986,8 @@ export default function App() {
             }}
             accessibilitySettings={accessibilitySettings}
             onOpenAccessibility={() => setShowAccessibility(true)}
+            onOpenBoardOverlay={() => setShowBoardOverlayModal(true)}
+            boardOverlayEnabled={boardOverlaySettings.enabled}
             onApplySandboxMutation={applySandboxMutation}
             onSimulateDiceRoll={simulateDiceRollInSandbox}
             onSimulateSpeculatorsTurn={simulateSpeculatorsWaveInSandbox}
@@ -1649,6 +995,15 @@ export default function App() {
             canRestoreSandbox={canRestoreSandbox}
             isRemoteMultiplayerTurn={isRemoteMultiplayerTurn}
             remoteTurnOwnerName={remoteTurnOwnerName}
+            needsSeatReclaim={needsSeatReclaim}
+            isReclaimingSeat={isReclaimingSeat}
+            onReclaimSeat={() => void reclaimMySeat()}
+            onToggleAssemblyPause={toggleAssemblyPause}
+            isGameMasterConsoleOpen={showGameMasterConsole}
+            onOpenGameMasterConsole={() => {
+              playSound.modalOpen();
+              setShowGameMasterConsole(true);
+            }}
           />
           <TileInspectorHUD
             tile={state.activeModal ? null : inspectedTile}
@@ -1670,6 +1025,7 @@ export default function App() {
             key="modal-global-card"
             card={state.currentGlobalCard}
             round={state.round}
+            hasGameMaster={state.hasGameMaster}
             onConfirm={handleActionAcknowledgeGlobalCard}
           />
         )}
@@ -1680,6 +1036,7 @@ export default function App() {
             key="modal-situation-card"
             card={state.currentSituationCard}
             player={activePlayer}
+            hasGameMaster={state.hasGameMaster}
             weather={resolveWeather(
               state.tiles,
               state.weatherMode,
@@ -1927,6 +1284,14 @@ export default function App() {
         onClose={() => setShowAccessibility(false)}
       />
 
+      {/* Modal de Superposición de Lámina del Tablero Original (PDF) */}
+      <BoardOverlayModal
+        isOpen={showBoardOverlayModal}
+        settings={boardOverlaySettings}
+        onUpdateSettings={setBoardOverlaySettings}
+        onClose={() => setShowBoardOverlayModal(false)}
+      />
+
       {/* Lobby de Salas Multijugador Cooperativas Online */}
       <MultiplayerLobbyModal
         isOpen={showMultiplayerLobby}
@@ -1942,8 +1307,33 @@ export default function App() {
         onUpdateMember={handleUpdateRoomMember}
         onLeaveRoom={handleLeaveMultiplayerRoom}
         onLaunchMatch={handleLaunchMultiplayerMatch}
+        needsSeatReclaim={needsSeatReclaim}
+        isReclaimingSeat={isReclaimingSeat}
+        onReclaimSeat={() => void reclaimMySeat()}
       />
+
+      {/* Consola de Game Master / Facilitación */}
+      {state.hasGameMaster && (
+        <GameMasterConsoleModal
+          isOpen={showGameMasterConsole}
+          state={state}
+          onClose={() => {
+            playSound.modalClose();
+            setShowGameMasterConsole(false);
+          }}
+          onToggleAssemblyPause={toggleAssemblyPause}
+          onTriggerGlobalEvent={gmTriggerGlobalEvent}
+          onTriggerCrisis={gmTriggerCrisis}
+          onClearCrisis={gmClearCrisis}
+          onTriggerWeather={gmTriggerWeather}
+          onClearWeather={gmClearWeather}
+          onSetTileState={gmSetTileState}
+          onManageTurnTimer={gmManageTurnTimer}
+        />
+      )}
       </Suspense>
+
+      <PWAUpdateBanner />
 
     </div>
     </MotionConfig>

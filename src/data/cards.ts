@@ -14,9 +14,9 @@ export const GLOBAL_CARDS: GlobalCard[] = [
       const greenCommons = state.tiles.filter(t => t.goodType === 'ENVIRONMENT' && t.state === 'COMMON').length;
       if (greenCommons >= 3) {
         state.players.forEach(p => p.wellness += 1);
-        return { message: '¡Gracias a los refugios verdes comunes, cada personaje gana +1 Punto de Bienestar!' };
+        return { message: '¡Gracias a los refugios verdes comunes, cada personaje gana +1 Punto de Bienestar!', outcomeKey: 'success' };
       }
-      return { message: 'El calor arrecia pero no hay suficientes espacios verdes comunes consolidados aún.' };
+      return { message: 'El calor arrecia pero no hay suficientes espacios verdes comunes consolidados aún.', outcomeKey: 'fail' };
     }
   },
   {
@@ -26,7 +26,7 @@ export const GLOBAL_CARDS: GlobalCard[] = [
     description: 'Las trabajadoras del hogar y colectivos feministas ocupan las plazas. Toda la comunidad reflexiona sobre el valor reproductivo de la vida. Todos los personajes ganan +2 Puntos de Legitimidad.',
     effect: (state) => {
       state.players.forEach(p => p.legitimacy += 2);
-      return { message: '¡La huelga de cuidados une los lazos colectivos! Cada personaje recibe +2 Puntos de Legitimidad.' };
+      return { message: '¡La huelga de cuidados une los lazos colectivos! Cada personaje recibe +2 Puntos de Legitimidad.', outcomeKey: 'default' };
     }
   },
   {
@@ -42,7 +42,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           affected++;
         }
       });
-      return { message: `La escalada del coste de vida golpea a los más vulnerables (${affected} personajes pierden 1 Bienestar).` };
+      return {
+        message: `La escalada del coste de vida golpea a los más vulnerables (${affected} personajes pierden 1 Bienestar).`,
+        outcomeKey: 'default',
+        outcomeParams: { count: affected }
+      };
     }
   },
   {
@@ -54,9 +58,9 @@ export const GLOBAL_CARDS: GlobalCard[] = [
       const knowCommons = state.tiles.filter(t => t.goodType === 'KNOWLEDGE' && t.state === 'COMMON').length;
       if (knowCommons >= 2) {
         state.players.forEach(p => p.wellness += 1);
-        return { message: '¡La liberación de patentes médicas alivia a toda la población! Todos ganan +1 Bienestar.' };
+        return { message: '¡La liberación de patentes médicas alivia a toda la población! Todos ganan +1 Bienestar.', outcomeKey: 'success' };
       }
-      return { message: 'El conocimiento sigue en manos privadas y corporativas; no se activó la mejora.' };
+      return { message: 'El conocimiento sigue en manos privadas y corporativas; no se activó la mejora.', outcomeKey: 'fail' };
     }
   },
   {
@@ -69,7 +73,7 @@ export const GLOBAL_CARDS: GlobalCard[] = [
         p.legitimacy += 1;
         p.wellness += 1;
       });
-      return { message: '¡La asamblea barrial fortalece el tejido comunitario! Todos ganan +1 Bienestar y +1 Legitimidad.' };
+      return { message: '¡La asamblea barrial fortalece el tejido comunitario! Todos ganan +1 Bienestar y +1 Legitimidad.', outcomeKey: 'default' };
     }
   },
   {
@@ -86,7 +90,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           count++;
         }
       });
-      return { message: `Facturas desorbitadas: ${count} personajes desprotegidos fuera de bienes comunes pierden 1 Bienestar.` };
+      return {
+        message: `Facturas desorbitadas: ${count} personajes desprotegidos fuera de bienes comunes pierden 1 Bienestar.`,
+        outcomeKey: 'default',
+        outcomeParams: { count }
+      };
     }
   },
   {
@@ -96,7 +104,7 @@ export const GLOBAL_CARDS: GlobalCard[] = [
     description: 'Campesinos agroecológicos distribuyen canastas frescas a precios justos en centros sociales. Todos los personajes en el juego suman +1 Punto de Bienestar.',
     effect: (state) => {
       state.players.forEach(p => p.wellness += 1);
-      return { message: '¡Canastas agroecológicas frescas para todo el mundo! Cada personaje suma +1 Bienestar.' };
+      return { message: '¡Canastas agroecológicas frescas para todo el mundo! Cada personaje suma +1 Bienestar.', outcomeKey: 'default' };
     }
   },
   {
@@ -110,9 +118,13 @@ export const GLOBAL_CARDS: GlobalCard[] = [
       ).length;
       if (protectedGoods >= 6) {
         state.players.forEach(p => p.legitimacy += 2);
-        return { message: `¡Auditoría exitosa (${protectedGoods} bienes protegidos)! Toda la mesa gana +2 Legitimidad.` };
+        return {
+          message: `¡Auditoría exitosa (${protectedGoods} bienes protegidos)! Toda la mesa gana +2 Legitimidad.`,
+          outcomeKey: 'success',
+          outcomeParams: { count: protectedGoods }
+        };
       }
-      return { message: 'La opacidad financiera frena la auditoría: aún faltan bienes públicos o comunes.' };
+      return { message: 'La opacidad financiera frena la auditoría: aún faltan bienes públicos o comunes.', outcomeKey: 'fail' };
     }
   },
   {
@@ -131,7 +143,9 @@ export const GLOBAL_CARDS: GlobalCard[] = [
       return {
         message: boosted > 0
           ? `¡Agua común para todas! ${boosted} personajes vulnerables recuperan +2 Bienestar.`
-          : 'Todas las jugadoras ya cuentan con hidratación y bienestar estable.'
+          : 'Todas las jugadoras ya cuentan con hidratación y bienestar estable.',
+        outcomeKey: boosted > 0 ? 'boosted' : 'stable',
+        outcomeParams: { count: boosted }
       };
     }
   },
@@ -148,7 +162,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           count++;
         }
       });
-      return { message: `Redes federadas activas: ${count} referentes del conocimiento ganan +2 Legitimidad.` };
+      return {
+        message: `Redes federadas activas: ${count} referentes del conocimiento ganan +2 Legitimidad.`,
+        outcomeKey: 'default',
+        outcomeParams: { count }
+      };
     }
   },
   {
@@ -163,9 +181,9 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           p.wellness += 1;
           p.legitimacy += 1;
         });
-        return { message: '¡Victoria vecinal contra la gentrificación! Todos ganan +1 Bienestar y +1 Legitimidad.' };
+        return { message: '¡Victoria vecinal contra la gentrificación! Todos ganan +1 Bienestar y +1 Legitimidad.', outcomeKey: 'success' };
       }
-      return { message: 'El mercado inmobiliario sigue tenso; consolidar bienes urbanos comunes desbloqueará fuerza.' };
+      return { message: 'El mercado inmobiliario sigue tenso; consolidar bienes urbanos comunes desbloqueará fuerza.', outcomeKey: 'fail' };
     }
   },
   {
@@ -181,7 +199,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           count++;
         }
       });
-      return { message: `Cosecha comunitaria compartida: ${count} personajes ganan +2 Bienestar.` };
+      return {
+        message: `Cosecha comunitaria compartida: ${count} personajes ganan +2 Bienestar.`,
+        outcomeKey: 'default',
+        outcomeParams: { count }
+      };
     }
   },
   {
@@ -196,9 +218,9 @@ export const GLOBAL_CARDS: GlobalCard[] = [
         state.players.forEach(p => {
           p.legitimacy = Math.max(0, p.legitimacy - 1);
         });
-        return { message: 'La turistificación vacía los barrios: cada personaje pierde 1 Punto de Legitimidad.' };
+        return { message: 'La turistificación vacía los barrios: cada personaje pierde 1 Punto de Legitimidad.', outcomeKey: 'hit' };
       }
-      return { message: 'El vecindario organizado frena los pisos turísticos ilegales sin pérdidas.' };
+      return { message: 'El vecindario organizado frena los pisos turísticos ilegales sin pérdidas.', outcomeKey: 'safe' };
     }
   },
   {
@@ -208,7 +230,7 @@ export const GLOBAL_CARDS: GlobalCard[] = [
     description: 'Tejados cooperativos vierten energía limpia al barrio. Todos los personajes ganan +1 Punto de Bienestar.',
     effect: (state) => {
       state.players.forEach(p => p.wellness += 1);
-      return { message: 'Autoconsumo compartido en marcha: cada personaje recibe +1 Punto de Bienestar.' };
+      return { message: 'Autoconsumo compartido en marcha: cada personaje recibe +1 Punto de Bienestar.', outcomeKey: 'default' };
     }
   },
   {
@@ -224,7 +246,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           beneficiaries++;
         }
       });
-      return { message: `Piso digno garantizado: ${beneficiaries} personajes reciben +2 Bienestar.` };
+      return {
+        message: `Piso digno garantizado: ${beneficiaries} personajes reciben +2 Bienestar.`,
+        outcomeKey: 'default',
+        outcomeParams: { count: beneficiaries }
+      };
     }
   },
   {
@@ -237,7 +263,7 @@ export const GLOBAL_CARDS: GlobalCard[] = [
         p.wellness += 1;
         p.legitimacy += 1;
       });
-      return { message: '¡Intercambio recíproco en los barrios! Cada personaje gana +1 Bienestar y +1 Legitimidad.' };
+      return { message: '¡Intercambio recíproco en los barrios! Cada personaje gana +1 Bienestar y +1 Legitimidad.', outcomeKey: 'default' };
     }
   },
   {
@@ -255,7 +281,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           hit++;
         }
       });
-      return { message: `Copago sanitario regresivo: ${hit} personajes pierden 1 Punto de Bienestar.` };
+      return {
+        message: `Copago sanitario regresivo: ${hit} personajes pierden 1 Punto de Bienestar.`,
+        outcomeKey: 'default',
+        outcomeParams: { count: hit }
+      };
     }
   },
   {
@@ -265,7 +295,7 @@ export const GLOBAL_CARDS: GlobalCard[] = [
     description: 'Talleres abiertos de pensamiento crítico y ecología política. Todos los personajes suman +2 Puntos de Legitimidad.',
     effect: (state) => {
       state.players.forEach(p => p.legitimacy += 2);
-      return { message: '¡Debate colectivo vibrante! Todos los personajes obtienen +2 Puntos de Legitimidad.' };
+      return { message: '¡Debate colectivo vibrante! Todos los personajes obtienen +2 Puntos de Legitimidad.', outcomeKey: 'default' };
     }
   },
   {
@@ -281,7 +311,11 @@ export const GLOBAL_CARDS: GlobalCard[] = [
           moved++;
         }
       });
-      return { message: `Ciudad respirable: ${moved} personajes activos ganan +1 Punto de Bienestar.` };
+      return {
+        message: `Ciudad respirable: ${moved} personajes activos ganan +1 Punto de Bienestar.`,
+        outcomeKey: 'default',
+        outcomeParams: { count: moved }
+      };
     }
   },
   {
@@ -295,10 +329,14 @@ export const GLOBAL_CARDS: GlobalCard[] = [
         vulnerable.forEach(p => {
           p.wellness += 2;
         });
-        return { message: `Apoyo mutuo de emergencia activado para ${vulnerable.length} compañeras vulnerables (+2 Bienestar).` };
+        return {
+          message: `Apoyo mutuo de emergencia activado para ${vulnerable.length} compañeras vulnerables (+2 Bienestar).`,
+          outcomeKey: 'rescue',
+          outcomeParams: { count: vulnerable.length }
+        };
       }
       state.players.forEach(p => p.legitimacy += 1);
-      return { message: 'La caja común refuerza la cohesión preventiva (+1 Legitimidad para todas).' };
+      return { message: 'La caja común refuerza la cohesión preventiva (+1 Legitimidad para todas).', outcomeKey: 'preventive' };
     }
   }
 ];
@@ -315,7 +353,9 @@ export const SITUATION_CARDS: SituationCard[] = [
           wellness: char.wellness + 2,
           legitimacy: char.legitimacy + 1
         },
-        message: `${char.name} aprendió a reparar sus herramientas de forma autónoma (+2 Bienestar, +1 Legitimidad).`
+        message: `${char.name} aprendió a reparar sus herramientas de forma autónoma (+2 Bienestar, +1 Legitimidad).`,
+        outcomeKey: 'default',
+        outcomeParams: { name: char.name }
       };
     }
   },
@@ -328,12 +368,16 @@ export const SITUATION_CARDS: SituationCard[] = [
       if (!char.hasCitizenship) {
         return {
           charUpdates: { wellness: Math.max(1, char.wellness - 2) },
-          message: `${char.name} sufrió el hostigamiento del control migratorio (-2 Bienestar).`
+          message: `${char.name} sufrió el hostigamiento del control migratorio (-2 Bienestar).`,
+          outcomeKey: 'noCitizen',
+          outcomeParams: { name: char.name }
         };
       } else {
         return {
           charUpdates: { legitimacy: char.legitimacy + 1 },
-          message: `${char.name} apoyó como testigo solidario frenando la violencia institucional (+1 Legitimidad).`
+          message: `${char.name} apoyó como testigo solidario frenando la violencia institucional (+1 Legitimidad).`,
+          outcomeKey: 'citizen',
+          outcomeParams: { name: char.name }
         };
       }
     }
@@ -350,7 +394,9 @@ export const SITUATION_CARDS: SituationCard[] = [
           wellness: char.wellness - wellCost,
           legitimacy: char.legitimacy + 2
         },
-        message: `${char.name} donó a la caja de resistencia comunitaria (-1 Bienestar, +2 Legitimidad).`
+        message: `${char.name} donó a la caja de resistencia comunitaria (-1 Bienestar, +2 Legitimidad).`,
+        outcomeKey: 'default',
+        outcomeParams: { name: char.name }
       };
     }
   },
@@ -362,7 +408,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     apply: (char) => {
       return {
         charUpdates: { legitimacy: char.legitimacy + 3 },
-        message: `¡Desahucio paralizado en el portal! ${char.name} refuerza la moral de lucha (+3 Legitimidad).`
+        message: `¡Desahucio paralizado en el portal! ${char.name} refuerza la moral de lucha (+3 Legitimidad).`,
+        outcomeKey: 'default',
+        outcomeParams: { name: char.name }
       };
     }
   },
@@ -374,7 +422,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     apply: (char) => {
       return {
         charUpdates: { wellness: Math.max(1, char.wellness - 2) },
-        message: `${char.name} necesita frenar y recibir cuidados (-2 Bienestar).`
+        message: `${char.name} necesita frenar y recibir cuidados (-2 Bienestar).`,
+        outcomeKey: 'default',
+        outcomeParams: { name: char.name }
       };
     }
   },
@@ -386,7 +436,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     apply: (char) => {
       return {
         charUpdates: { legitimacy: char.legitimacy + 2 },
-        message: `${char.name} desplegó infraestructura digital soberana (+2 Legitimidad).`
+        message: `${char.name} desplegó infraestructura digital soberana (+2 Legitimidad).`,
+        outcomeKey: 'default',
+        outcomeParams: { name: char.name }
       };
     }
   },
@@ -400,7 +452,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         legitimacy: char.legitimacy + 2,
         wellness: char.wellness + 1
       },
-      message: `${char.name} articula la asamblea de bloque (+1 Bienestar, +2 Legitimidad).`
+      message: `${char.name} articula la asamblea de bloque (+1 Bienestar, +2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -410,7 +464,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Ganas +2 Puntos de Bienestar.',
     apply: (char) => ({
       charUpdates: { wellness: char.wellness + 2 },
-      message: `${char.name} cosecha verduras frescas en la huerta escolar (+2 Bienestar).`
+      message: `${char.name} cosecha verduras frescas en la huerta escolar (+2 Bienestar).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -423,7 +479,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: Math.max(1, char.wellness - 1),
         legitimacy: char.legitimacy + 2
       },
-      message: `${char.name} afronta una multa solidaria (-1 Bienestar, +2 Legitimidad).`
+      message: `${char.name} afronta una multa solidaria (-1 Bienestar, +2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -436,7 +494,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         legitimacy: char.legitimacy + 2,
         wellness: char.wellness + 1
       },
-      message: `${char.name} amplifica la voz del barrio en radio libre (+1 Bienestar, +2 Legitimidad).`
+      message: `${char.name} amplifica la voz del barrio en radio libre (+1 Bienestar, +2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -446,7 +506,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Recuperas +3 Puntos de Bienestar.',
     apply: (char) => ({
       charUpdates: { wellness: char.wellness + 3 },
-      message: `${char.name} disfruta de tiempo liberado gracias a los cuidados compartidos (+3 Bienestar).`
+      message: `${char.name} disfruta de tiempo liberado gracias a los cuidados compartidos (+3 Bienestar).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -458,7 +520,9 @@ export const SITUATION_CARDS: SituationCard[] = [
       const loss = char.socialClass === 'BAJA' ? 2 : 1;
       return {
         charUpdates: { wellness: Math.max(1, char.wellness - loss) },
-        message: `${char.name} soporta el encarecimiento especulativo (-${loss} Bienestar).`
+        message: `${char.name} soporta el encarecimiento especulativo (-${loss} Bienestar).`,
+        outcomeKey: 'default',
+        outcomeParams: { name: char.name, loss }
       };
     }
   },
@@ -472,7 +536,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: char.wellness + 2,
         legitimacy: char.legitimacy + 1
       },
-      message: `${char.name} comparte mesa en el comedor popular (+2 Bienestar, +1 Legitimidad).`
+      message: `${char.name} comparte mesa en el comedor popular (+2 Bienestar, +1 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -485,7 +551,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: char.wellness + 1,
         legitimacy: char.legitimacy + 2
       },
-      message: `${char.name} toma la calle en bici (+1 Bienestar, +2 Legitimidad).`
+      message: `${char.name} toma la calle en bici (+1 Bienestar, +2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -497,12 +565,16 @@ export const SITUATION_CARDS: SituationCard[] = [
       if (char.skills.share >= 4) {
         return {
           charUpdates: { legitimacy: char.legitimacy + 1 },
-          message: `${char.name} sortea el muro de pago con recursos abiertos (+1 Legitimidad).`
+          message: `${char.name} sortea el muro de pago con recursos abiertos (+1 Legitimidad).`,
+          outcomeKey: 'highShare',
+          outcomeParams: { name: char.name }
         };
       }
       return {
         charUpdates: { legitimacy: Math.max(0, char.legitimacy - 1) },
-        message: `${char.name} queda excluida por licencias cerradas (-1 Legitimidad).`
+        message: `${char.name} queda excluida por licencias cerradas (-1 Legitimidad).`,
+        outcomeKey: 'lowShare',
+        outcomeParams: { name: char.name }
       };
     }
   },
@@ -513,7 +585,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Ganas +2 Legitimidad por el vínculo construido.',
     apply: (char) => ({
       charUpdates: { legitimacy: char.legitimacy + 2 },
-      message: `${char.name} refuerza la despensa solidaria (+2 Legitimidad).`
+      message: `${char.name} refuerza la despensa solidaria (+2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -526,7 +600,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: char.wellness + 2,
         legitimacy: char.legitimacy + 1
       },
-      message: `${char.name} conecta energía limpia vecinal (+2 Bienestar, +1 Legitimidad).`
+      message: `${char.name} conecta energía limpia vecinal (+2 Bienestar, +1 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -539,7 +615,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: char.wellness + 2,
         legitimacy: char.legitimacy + 2
       },
-      message: `${char.name} impulsa la escuelita comunitaria (+2 Bienestar, +2 Legitimidad).`
+      message: `${char.name} impulsa la escuelita comunitaria (+2 Bienestar, +2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -549,7 +627,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Pierdes 2 Puntos de Bienestar afrontando la emergencia.',
     apply: (char) => ({
       charUpdates: { wellness: Math.max(1, char.wellness - 2) },
-      message: `${char.name} resiste un corte de suministro injusto (-2 Bienestar).`
+      message: `${char.name} resiste un corte de suministro injusto (-2 Bienestar).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -559,7 +639,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Ganas +2 Legitimidad preservando la memoria común.',
     apply: (char) => ({
       charUpdates: { legitimacy: char.legitimacy + 2 },
-      message: `${char.name} documenta la memoria vecinal en dominio público (+2 Legitimidad).`
+      message: `${char.name} documenta la memoria vecinal en dominio público (+2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -572,7 +654,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: char.wellness + 2,
         legitimacy: char.legitimacy + 1
       },
-      message: `${char.name} estrena la biblioteca de herramientas (+2 Bienestar, +1 Legitimidad).`
+      message: `${char.name} estrena la biblioteca de herramientas (+2 Bienestar, +1 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -585,7 +669,9 @@ export const SITUATION_CARDS: SituationCard[] = [
         wellness: char.wellness + 1,
         legitimacy: char.legitimacy + 2
       },
-      message: `${char.name} defiende el litoral común (+1 Bienestar, +2 Legitimidad).`
+      message: `${char.name} defiende el litoral común (+1 Bienestar, +2 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -595,7 +681,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Recuperas +3 Puntos de Bienestar.',
     apply: (char) => ({
       charUpdates: { wellness: char.wellness + 3 },
-      message: `${char.name} recibe sostén psicosocial colectivo (+3 Bienestar).`
+      message: `${char.name} recibe sostén psicosocial colectivo (+3 Bienestar).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   },
   {
@@ -605,7 +693,9 @@ export const SITUATION_CARDS: SituationCard[] = [
     impactText: 'Ganas +3 Puntos de Legitimidad.',
     apply: (char) => ({
       charUpdates: { legitimacy: char.legitimacy + 3 },
-      message: `${char.name} lidera la consulta participativa (+3 Legitimidad).`
+      message: `${char.name} lidera la consulta participativa (+3 Legitimidad).`,
+      outcomeKey: 'default',
+      outcomeParams: { name: char.name }
     })
   }
 ];

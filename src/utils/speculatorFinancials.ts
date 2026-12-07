@@ -14,6 +14,8 @@ import {
 import { getEffectiveUnlockCost } from './crisisEngine';
 import { computeEconomyDebugSnapshot, SpeculatorThreatDetail } from './economyDebugMetrics';
 import { getSpeculatorTilePressureChance } from './probabilitySandbox';
+import { getCurrentDict, getCurrentLanguage } from '../i18n';
+import { getLocalizedSpeculatorName, getLocalizedTileName } from '../i18n/content';
 
 export type SpeculatorDefenseTier = 'CRITICAL' | 'ELEVATED' | 'MODERATE' | 'CONTAINED';
 
@@ -227,31 +229,51 @@ export function computeSpeculatorFinancialDashboard(
     }
 
     // Plan de defensa contextual para jugadoras
-    let defensePlan = 'Mantener vigilancia en el perímetro y agrupar fichas en bienes comunes clave.';
+    const hudDict = getCurrentDict().hud;
+    let defensePlan = hudDict.specPlanDefault;
     if (isFrozen) {
-      defensePlan = 'Especulador congelado en Sandbox: sin capacidad operativa este turno.';
+      defensePlan = hudDict.specPlanFrozen;
     } else if (threatDetail?.intendedTarget.reason === 'IN_RANGE_ATTACK') {
-      defensePlan = `Alerta: ${threatDetail.intendedTarget.targetPlayerName} expuesta a +${threatDetail.intendedTarget.distance} (${threatDetail.intendedTarget.probabilityPct}%). Acompáñala para activar Protección Mutua.`;
+      defensePlan = hudDict.specPlanInRange
+        .replace('{player}', threatDetail.intendedTarget.targetPlayerName ?? getCurrentDict().common.playerFallback)
+        .replace('{dist}', String(threatDetail.intendedTarget.distance))
+        .replace('{pct}', String(threatDetail.intendedTarget.probabilityPct));
     } else if (threatDetail && threatDetail.predictedTileRisks.length > 0) {
       const topRisk = threatDetail.predictedTileRisks[0];
-      const actionVerb = topRisk.riskAction === 'VANDALIZE' ? 'vandalizar' : 'comprar';
-      defensePlan = `Posiciona 1–2 fichas en #${topRisk.tileId} (${topRisk.tileName}, +${topRisk.distance}) para impedir que pueda ${actionVerb}la (${topRisk.actionChancePct}%).`;
+      const actionVerb =
+        topRisk.riskAction === 'VANDALIZE'
+          ? hudDict.specRiskActionVandalize
+          : hudDict.specRiskActionBuy;
+      defensePlan = hudDict.specPlanTileRisk
+        .replace('{tileId}', String(topRisk.tileId))
+        .replace('{tileName}', topRisk.tileName)
+        .replace('{dist}', String(topRisk.distance))
+        .replace('{action}', actionVerb)
+        .replace('{pct}', String(topRisk.actionChancePct));
     } else if (maxVandalismsAffordable === 0) {
-      defensePlan = `Liquidez insuficiente (${liquidCapital}/${vandalizeUnitCost} pts): aprovecha esta ventana para desprivatizar.`;
+      defensePlan = hudDict.specPlanLowLiquidity
+        .replace('{liq}', String(liquidCapital))
+        .replace('{cost}', String(vandalizeUnitCost));
     } else if (threatDetail?.intendedTarget.reason === 'BLOCKED_MUTUAL_PROTECTION') {
-      defensePlan = `Bloqueado por Protección Mutua en #${threatDetail.intendedTarget.tileId}. Mantened la posición conjunta.`;
+      defensePlan = hudDict.specPlanBlocked.replace(
+        '{tileId}',
+        String(threatDetail.intendedTarget.tileId)
+      );
     }
 
     const currentTile = state.tiles.find(t => t.id === spec.position);
+    const lang = getCurrentLanguage();
 
     return {
       speculatorId: spec.id,
-      speculatorName: spec.name,
+      speculatorName: getLocalizedSpeculatorName(spec, lang),
       speculatorColor: spec.color,
       orderIndex: idx + 1,
       position: spec.position,
-      currentTileName: currentTile?.name ?? `Casilla ${spec.position}`,
-      boardSideLabel: threatDetail?.boardSideLabel ?? 'Perímetro',
+      currentTileName: currentTile
+        ? getLocalizedTileName(currentTile.id, currentTile.name, lang)
+        : `${hudDict.specTilePrefix} ${spec.position}`,
+      boardSideLabel: threatDetail?.boardSideLabel ?? getCurrentDict().common.tiles,
       tileAssetValue,
       directBuyoutsCount,
       directVandalismsCount,

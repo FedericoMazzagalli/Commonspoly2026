@@ -59,7 +59,7 @@ export const es: TranslationDict = {
   },
   title: {
     tagline: 'Nos Necesitamos · ¡Vamos a Cooperar!',
-    subtitle: 'Edición Verde 4.0 · Videojuego 3D de Bienes Comunes',
+    subtitle: 'Edición Original 4.0 · Videojuego 3D de Bienes Comunes',
     narrative:
       'Un juego de mesa cooperativo y subversivo nacido en 2015 para hackear el Monopoly neoliberal. Unid fuerzas para transformar recursos de salud, urbanos, conocimiento y medioambiente en Bienes Comunes antes de que los Especuladores privaticen la vida.',
     continueSaved: 'Continuar Partida Guardada',
@@ -93,7 +93,7 @@ export const es: TranslationDict = {
     accessibilityTooltip: 'Accesibilidad y Modos Daltónicos'
   },
   setup: {
-    officialPrep: 'Preparación Oficial · Commonspoly Edición Verde',
+    officialPrep: 'Preparación Oficial · Commonspoly Edición Original',
     step1Title: '1. Elige tu Equipo Ciudadano',
     step2Title: '2. Tirada Inicial de Dificultad y Recursos',
     step1Badge: 'Paso 1: Personajes',
@@ -159,10 +159,21 @@ export const es: TranslationDict = {
     removeChar: 'Quitar a {name}',
     addChar: 'Añadir a {name}',
     rulesetTitle: 'Reglamento de Partida',
-    rulesetOfficialLabel: 'Edición Verde Oficial (ZEMOS98)',
+    rulesetOfficialLabel: 'Edición Original Oficial (ZEMOS98)',
     rulesetOfficialDesc: 'Reglas estrictas del manual físico: columnas radiales exactas al Ágora, sin crisis, clima dinámico, reputación ni descuentos únicos.',
     rulesetExpandedLabel: 'Edición Digital Expandida',
-    rulesetExpandedDesc: 'Incluye bonificadores únicos de personaje, Crisis Inesperadas, Clima Dinámico 3D y Reputación Vecinal.'
+    rulesetExpandedDesc: 'Incluye bonificadores únicos de personaje, Crisis Inesperadas, Clima Dinámico 3D y Reputación Vecinal.',
+    gmModeTitle: 'Modo de Facilitación (Game Master)',
+    gmStandardLabel: 'Estándar (Motor Automatizado)',
+    gmStandardDesc: 'El sistema resuelve cartas globales y especuladores automáticamente tras cada evento.',
+    gmFacilitatorLabel: 'Con Game Master / Facilitador (Modo Taller)',
+    gmFacilitatorDesc: 'Designa un usuario facilitador con consola para eventos globales, ajuste de casillas y gestión del temporizador de turno.',
+    gmDefaultUser: 'Facilitador/a',
+    gmDesignatedLabel: 'Usuario designado como Game Master',
+    gmDesignatedPlaceholder: 'Nombre o alias del facilitador...',
+    gmTimerTitle: 'Temporizador de Turno Inicial',
+    gmTimerOff: 'Sin límite',
+    gmTimerDesc: 'Configurable antes de empezar; el Game Master podrá pausar, reiniciar o ajustar los segundos durante la partida.'
   },
   hud: {
     roundLabel: 'Ronda',
@@ -278,7 +289,89 @@ export const es: TranslationDict = {
     urbanEnvTitle: 'Ciudad y Protesta: tráfico lejano y cacerolada en crisis',
     webglLostTitle: 'Restaurando escena 3D del tablero',
     webglLostDesc: 'El contexto gráfico WebGL se suspendió temporalmente y se reanudará en cuanto esté disponible.',
-    agoraColumnHint: 'En modo Oficial ZEMOS98 debes situarte en una casilla de acceso (Tranvía, Sala de Conciertos, Skate Park, Salud Mental) o en una columna radial.'
+    agoraColumnHint: 'En modo Oficial ZEMOS98 debes situarte en una casilla de acceso (Tranvía, Sala de Conciertos, Skate Park, Salud Mental) o en una columna radial.',
+    gmBadge: 'Game Master',
+    gmPausedBadge: 'Debate Abierto',
+    gmConsoleTitle: 'Game Master · Facilitador',
+    gmGuidedCardsTag: 'Lectura guiada de cartas',
+    gmMediationSummary: 'Mediación',
+    gmPauseAssembly: 'Pausar Asamblea',
+    gmResumeAssembly: 'Reanudar Partida',
+    gmAssemblyPausedBanner: 'Asamblea en debate · Turno en pausa por el Game Master',
+    assistantBtn: 'Guía',
+    assistantTooltip: 'Asistente interactivo y tour rápido del HUD (T / Q)',
+    assistantTabInteractive: 'Guía Interactiva (Paso a paso)',
+    assistantTabQuickSpotlight: 'Tour Rápido HUD (Foco temporal)',
+    moreToolsBtn: 'Más',
+    openCoopChatVoteAria: 'Abrir chat cooperativo durante votación',
+    viewTurnsPlayersAria: 'Ver turnos y jugadoras',
+    playersAndTurnTitle: 'Jugadoras y Turno',
+    liveActionsTab: 'Chat en Vivo',
+    liveFeedAllTab: 'Todo',
+    actionsAndLogTitle: 'Acciones y Bitácora',
+    affectedTilesLabel: 'Casillas afectadas:',
+    crisisActiveAria: 'Crisis inesperada activa',
+    weatherAlertActiveAria: 'Alerta meteorológica dinámica activa',
+    ambientAutoBtn: 'Auto',
+    ambientNatureBtn: 'Natura',
+    ambientUrbanBtn: 'Urbano',
+    ambientAgoraLbl: 'Ágora',
+    turnShortUnit: 't',
+    turnsPluralUnit: 'turnos',
+    eventsCountSuffix: 'eventos',
+    quickChatCountSuffix: 'mensajes',
+    specTierCritical: 'Crítico',
+    specTierElevated: 'Elevado',
+    specTierModerate: 'Moderado',
+    specTierContained: 'Contenido',
+    specTilePrefix: 'Casilla',
+    specNavLabel: 'Valor Neto (NAV)',
+    specAssetsLabel: 'Activos',
+    specTilesShort: 'cas.',
+    specLiquidityLabel: 'Liquidez',
+    specVandalismsLabel: 'Vandalismos',
+    specBuysLabel: 'Compras',
+    specPressureLabel: 'Presión/paso',
+    specBuyShort: 'Compra',
+    specVandalShort: 'Vandal.',
+    specNoActive: 'No hay especuladores activos en esta partida.',
+    specUnitCostSuffix: 'p/u',
+    specPlanFrozen: 'Especulador congelado en Sandbox: sin capacidad operativa este turno.',
+    specPlanInRange: 'Alerta: {player} expuesta a +{dist} ({pct}%). Acompáñala para activar Protección Mutua.',
+    specPlanTileRisk: 'Posiciona 1–2 fichas en #{tileId} ({tileName}, +{dist}) para impedir que pueda {action}la ({pct}%).',
+    specPlanLowLiquidity: 'Liquidez insuficiente ({liq}/{cost} pts): aprovecha esta ventana para desprivatizar.',
+    specPlanBlocked: 'Bloqueado por Protección Mutua en #{tileId}. Mantened la posición conjunta.',
+    specPlanDefault: 'Mantener vigilancia en el perímetro y agrupar fichas en bienes comunes clave.',
+    specRiskActionBuy: 'comprar',
+    specRiskActionVandalize: 'vandalizar',
+    feedBuy: 'Compra',
+    feedVandalize: 'Vandalismo',
+    feedDetain: 'Detención',
+    feedAttack: 'Ataque',
+    feedBlocked: 'Protección',
+    feedCrowdfund: 'Crowdfunding',
+    feedRescue: 'Rescate',
+    feedCollectiveVote: 'Voto Colectivo',
+    feedBureaucracy: 'Burocracia',
+    feedCommonUnlock: 'Bien Común',
+    feedPublicUnlock: 'Bien Público',
+    feedProtection: 'Protección',
+    feedTragedy: 'Tragedia',
+    feedDetention: 'Detención',
+    feedPenalty: 'Penalización',
+    feedAlert: 'Alerta',
+    feedGlobalCard: 'Carta Global',
+    feedSituation: 'Situación',
+    feedCoop: 'Cooperación',
+    feedEventFallback: 'Evento',
+    feedBoughtSummary: '{spec} compró {tile} (Público → Privado)',
+    feedVandalSummary: '{spec} vandalizó {tile} (Común → Público)',
+    feedDetainedSummary: '{spec} detuvo a {target} en {tile}',
+    feedBlockedSummary: 'Protección Mutua bloqueó a {spec} en {tile}',
+    feedCrowdfundTargetSummary: 'Crowdfunding activado ({actor} → {target})',
+    feedCrowdfundTileSummary: 'Crowdfunding activado en {tile}',
+    feedRescueSummary: '{actor} rescató a {target} de Detención',
+    feedPlayerFallback: 'jugadora'
   },
   debug: {
     title: 'Debug Económico',
@@ -545,7 +638,7 @@ export const es: TranslationDict = {
     languageSectionDesc:
       'Cambia el idioma en tiempo real en menús, HUD, tutorial, debug y narración.',
     modeStandard: 'Estándar',
-    modeStandardDesc: 'Paleta verde/azul/carmesí original de Commonspoly Edición Verde.',
+    modeStandardDesc: 'Paleta verde/azul/carmesí original de Commonspoly Edición Original.',
     modeProtanopia: 'Protanopía',
     modeProtanopiaDesc:
       'Alto contraste azul/cian/ámbar para dificultad en espectro rojo (L-cono).',
@@ -646,7 +739,18 @@ export const es: TranslationDict = {
     errJoinCode: 'No se pudo entrar en la sala.',
     errJoinRoom: 'No se pudo unir a la sala.',
     errStartMatch: 'Error al iniciar la partida.',
-    defaultAlias: 'Activista'
+    defaultAlias: 'Activista',
+    hostMigratedBanner: 'Anfitriona desconectada. {{host}} asumió la coordinación de la sala.',
+    hostMigratedSelf: 'Ahora eres la anfitriona de la sala.',
+    reconnectingBanner: 'Reconectando sala y reclamando tu turno...',
+    botFallbackTag: 'IA temporal',
+    youAreHost: 'Anfitriona',
+    hostHeartbeatActive: 'Sincronización activa',
+    hostHeartbeatStale: 'Anfitriona inactiva · Migración automática lista',
+    reclaimSeatTitle: 'Tu puesto está en modo IA temporal',
+    reclaimSeatDesc: 'Reconéctate para retomar el control humano de tu personaje en la sala.',
+    reclaimSeatBtn: 'Recuperar mi puesto',
+    reclaimingSeatBtn: 'Recuperando puesto...'
   },
   leaderboard: {
     title: 'Clasificación Global · Leaderboard',
@@ -741,7 +845,7 @@ export const es: TranslationDict = {
     history2015:
       'En 2015, en el Hackcamp Reclaim the Commons durante el Festival ZEMOS98 (Sevilla), un grupo activista hackeó el tablero y alumbró Commonspoly.',
     history2020:
-      'En 2020 nació la Edición Verde (versión 4.0), con licencia Peer Production, replicable y de código abierto.',
+      'En 2020 nació la Edición Original (versión 4.0), con licencia Peer Production, replicable y de código abierto.',
     tabSpecialTiles: 'Casillas Especiales y Personajes',
     specialTilesIntro: 'Además de los Bienes de Salud, Urbanos, Conocimiento y Medioambiente, el tablero de 40 casillas cuenta con espacios estratégicos:',
     tileStart: 'SALIDA (#0): Punto de partida. Cada vuelta completa otorga +1 Bienestar.',
@@ -755,7 +859,9 @@ export const es: TranslationDict = {
     tileColumns: 'Columnas Radiales (#5, #15, #25, #35): Vías interiores de acceso por tirada exacta hacia el Ágora Central (#100).',
     rulesetModesTitle: 'Modo Oficial ZEMOS98 vs. Digital Expandido',
     rulesetModesBody: 'El modo Oficial ZEMOS98 reproduce el manual físico estricto (costes base 10 − habilidad, sin crisis/clima/reputación). El modo Expandido añade habilidades únicas, clima dinámico, crisis y reputación.',
-    charactersOverviewTitle: 'Los 8 Personajes Oficiales (Edición Verde)'
+    charactersOverviewTitle: 'Los 8 Personajes Oficiales (Edición Original)',
+    gameMasterTitle: 'Rol del Game Master / Facilitador (Opcional)',
+    gameMasterBody: 'En la preparación puedes designar a un usuario como Game Master / Facilitador y configurar el temporizador de turno antes de comenzar. Durante la partida dispone de una consola para activar eventos globales (Cartas Globales, crisis o clima), ajustar el estado de cualquier casilla (Privado, Público o Común), pausar para debates en asamblea y gestionar el temporizador en vivo.'
   },
   pwa: {
     installApp: 'Instalar App',
@@ -764,7 +870,12 @@ export const es: TranslationDict = {
     iosStep1: 'Pulsa el botón Compartir en la barra inferior de Safari.',
     iosStep2: 'Desliza hacia abajo y selecciona Añadir a pantalla de inicio.',
     iosStep3: 'Podrás jugar partidas locales y usar el simulador incluso sin conexión.',
-    offlineStatus: 'Modo Offline · Caché local activa'
+    offlineStatus: 'Modo Offline · Caché local activa',
+    updateAvailableTitle: 'Nueva versión disponible',
+    updateAvailableDesc: 'Hay mejoras y correcciones listas para Commonspoly.',
+    updateNowBtn: 'Actualizar ahora',
+    offlineReadyMsg: 'Aplicación lista para jugar sin conexión',
+    dismissUpdateAria: 'Cerrar aviso de actualización'
   },
   modals: {
     achievementsTitle: 'Logros Cooperativos Locales',
@@ -811,7 +922,8 @@ export const es: TranslationDict = {
     achievementsEmpty: 'No hay logros en esta vista todavía.',
     tierGold: 'Oro',
     tierSilver: 'Plata',
-    tierBronze: 'Bronce'
+    tierBronze: 'Bronce',
+    gmGuidedReadingNote: 'Lectura guiada por el Game Master: lee la carta en voz alta, abre el debate colectivo y confirma para continuar.'
   },
   errors: {
     appLoadLeaderboard: 'No se pudo cargar el leaderboard',
@@ -948,24 +1060,24 @@ export const es: TranslationDict = {
     ctxCouncil: 'Votación Barrial',
     ctxCoord: 'Coordinación',
     presetsAgora: [
-      { label: 'Al Ágora!', text: '¡Entremos al Ágora ya!' },
+      { label: '¡Al Ágora!', text: '¡Entremos al Ágora ya!' },
       { label: 'Pasen por columnas', text: 'Quien tenga Legitimidad, ¡al centro!' },
       { label: 'Un paso más', text: 'Falta poco para la insurrección.' },
       { label: 'Fuerza común', text: '¡Vamos a transformar una categoría entera!' }
     ],
     presetsTragedy: [
-      { label: 'Protejamos!', text: '¡Aportemos Bienestar para proteger!' },
+      { label: '¡Protejamos!', text: '¡Aportemos Bienestar para proteger!' },
       { label: 'A salvar Salud', text: 'Votemos por proteger los bienes de Salud.' },
       { label: 'A salvar Cultura', text: 'Protejamos las casillas de Conocimiento.' },
-      { label: 'No cedamos!', text: 'No dejemos que nos privaticen los comunes.' }
+      { label: '¡No cedamos!', text: 'No dejemos que nos privaticen los comunes.' }
     ],
     presetsRescue: [
-      { label: 'Yo rescato!', text: 'Pago la fianza en mi próximo turno.' },
+      { label: '¡Yo rescato!', text: 'Pago la fianza en mi próximo turno.' },
       { label: 'Cooperemos', text: '¿Quién puede liberar al detenido?' },
-      { label: 'Ánimo!', text: '¡Aguanta, ya te sacamos de detención!' }
+      { label: '¡Ánimo!', text: '¡Aguanta, ya te sacamos de detención!' }
     ],
     presetsGeneral: [
-      { label: 'Comunizar!', text: 'Voy a transformar mi casilla en Común.' },
+      { label: '¡Comunizar!', text: 'Voy a transformar mi casilla en Común.' },
       { label: 'Falta Bienestar', text: 'Necesito descansar en un bien Público.' },
       { label: 'Cuidado especulador', text: '¡Cuidado con el especulador cerca!' },
       { label: 'Buen trabajo', text: '¡Excelente jugada cooperativa!' }
@@ -1221,7 +1333,10 @@ export const es: TranslationDict = {
     neighborhoodDecisions: 'Coordinación y Apoyo Mutuo',
     recommendedAction: 'Recomendación:',
     agoraPos: 'Ágora',
-    boardPos: 'Casilla {pos}'
+    boardPos: 'Casilla {pos}',
+    riskFavorable: 'Favorable',
+    riskCaution: 'Precaución',
+    riskCritical: 'Riesgo Alto'
   },
   impactHud: {
     ariaLabel: 'Métricas detalladas de impacto colectivo',
@@ -1627,5 +1742,141 @@ export const es: TranslationDict = {
     prafullaDesc: 'Rítmica y resolutiva, enfocada en mantener el equilibrio entre recursos y resistencia colectiva.',
     prafullaSample: 'Organiza el presupuesto de Bienestar en equipo: las casillas públicas regeneran fuerzas para seguir.',
     prafullaBadge: 'Recursos & Logística'
+  },
+  quickTour: {
+    guideHeader: 'Guía de Inicio Rápido · HUD',
+    temporalFocusBadge: 'Foco Temporal',
+    touchTapPrompt: 'Toca este botón',
+    pauseAria: 'Pausar foco automático',
+    playAria: 'Reanudar foco automático',
+    prevBtn: 'Anterior',
+    nextBtn: 'Siguiente',
+    finishBtn: '¡Entendido, a jugar!',
+    skipBtn: 'Saltar guía',
+    stepOf: 'Paso {current} de {total}',
+    autoSecondsLeft: '{sec}s',
+    proTipLabel: 'Consejo novata/o:',
+    shortcutLabel: 'Atajo de teclado:',
+    missingTargetHint: 'Este elemento aparece durante la acción o desde el menú inferior.',
+    switchToInteractiveBtn: 'Abrir Tutorial Completo',
+    steps: [
+      {
+        badgeLabel: 'Dado & Turno',
+        title: 'Tirar Dado y Avanzar',
+        desc: 'En tu turno, pulsa este botón (o la tecla R) para lanzar el dado 3D. Tu peón se moverá automáticamente por las casillas del tablero.',
+        tip: 'En móvil, este botón está centrado en el dock inferior para pulsarlo cómodamente con el pulgar.'
+      },
+      {
+        badgeLabel: 'Comunizar o Pasar',
+        title: 'Comunizar o Pasar el Turno',
+        desc: 'Al caer en una casilla puedes Comunizarla (D) invirtiendo Bienestar para protegerla de la especulación, o Pasar (P) para ahorrar energía y ganar recursos.',
+        tip: 'Comunizar casillas es la clave cooperativa para ganar juntas antes de que el tablero sea privatizado.'
+      },
+      {
+        badgeLabel: 'Tu Jugadora',
+        title: 'Tu Estado: Bienestar y Legitimidad',
+        desc: 'Muestra a la jugadora activa. El Bienestar (♥) es tu energía vital para moverte y decidir; la Legitimidad (★) es tu reputación asamblearia.',
+        tip: '¡Atención! Si tu Bienestar llega a cero, tu peón quedará exhausto o detenido por la policía.'
+      },
+      {
+        badgeLabel: 'Misión Común',
+        title: 'Misión Común y Rondas',
+        desc: 'Commonspoly es 100% cooperativo. Aquí ves la ronda actual y los puntos de legitimidad necesarios en total entre todas para ganar la partida.',
+        tip: 'Todas ganan juntas si alcanzan la meta colectiva de legitimidad y entran al Ágora Central.'
+      },
+      {
+        badgeLabel: 'Bienes Comunes',
+        title: 'Rastreador de Bienes Comunes',
+        desc: 'Monitorea en tiempo real el porcentaje de casillas protegidas como Bien Común frente a Privatizadas. Pulsa para ver gráficos y clima.',
+        tip: 'Mantener un alto porcentaje de comunes desbloquea bonificaciones frente a crisis climáticas.'
+      },
+      {
+        badgeLabel: 'Solidaridad',
+        title: 'Chat Cooperativo y Acuerdos',
+        desc: 'Coordina estrategias con las demás jugadoras y bots. Úsalo para solicitar donaciones de bienestar, pagar rescates o votar referéndums.',
+        tip: 'En móvil tienes acceso directo tocando la pestaña "Chat" en la barra inferior.'
+      },
+      {
+        badgeLabel: 'Bitácora',
+        title: 'Historial y Registro de Mesa',
+        desc: 'Pulsa este botón (o la tecla G) para consultar la bitácora completa con cada tirada, evento climático y cambio de propiedad.',
+        tip: 'Revisa el historial para ver quién rescató a una compañera o qué casilla fue privatizada recientemente.'
+      },
+      {
+        badgeLabel: 'Victoria Comunal',
+        title: 'El Ágora Central (Gran Victoria)',
+        desc: 'Cuando el equipo haya acumulado suficiente legitimidad, las jugadoras pueden ingresar al centro del tablero para proclamar la victoria comunal.',
+        tip: 'Pulsa este botón cuando cumplas los requisitos para iniciar la asamblea insurreccional en el Ágora.'
+      }
+    ]
+  },
+  chatHistoryPanel: {
+    title: 'Historial de Chat Cooperativo',
+    liveTab: 'Chat en Vivo',
+    historyTab: 'Historial',
+    messagesUnit: 'mensajes',
+    searchPlaceholder: 'Buscar mensaje o jugadora...',
+    clearSearchAria: 'Limpiar búsqueda',
+    all: 'Todos',
+    humans: 'Humanas',
+    bots: 'Bots',
+    voting: 'Votaciones',
+    newestFirst: 'Más recientes',
+    oldestFirst: 'Cronológico',
+    emptyAll: 'Aún no hay comunicaciones cooperativas registradas en esta partida.',
+    emptyFiltered: 'Ningún mensaje coincide con los filtros o búsqueda actual.',
+    replyPlaceholder: 'Responder al historial...',
+    sendAria: 'Enviar mensaje cooperativo',
+    roundShort: 'R',
+    showingCount: 'Mostrando {shown} de {total}',
+    expandAria: 'Desplegar historial de chat',
+    collapseAria: 'Contraer historial de chat'
+  },
+  boardFallback: {
+    bannerNoWebgl: 'Modo tablero 2D accesible activo (WebGL no disponible).',
+    bannerContextLost: 'Se perdió el contexto 3D WebGL. Cambiado automáticamente a tablero 2D.',
+    bannerManual: 'Vista 2D de bajo consumo activa.',
+    title2D: 'Tablero 2D Accesible',
+    retry3D: 'Reintentar vista 3D',
+    switchTo2D: 'Tablero 2D',
+    switchTo3D: 'Volver a 3D',
+    agoraCenterLabel: 'Ágora Central',
+    activeTurnHint: 'Turno activo',
+    playersHereLabel: 'Jugadoras aquí',
+    speculatorsHereLabel: 'Especuladores aquí'
+  },
+  gmConsole: {
+    openBtn: 'Consola GM',
+    title: 'Consola del Game Master',
+    designatedUserPrefix: 'Usuario designado',
+    tabEvents: 'Eventos Globales',
+    tabTiles: 'Casillas',
+    tabTimer: 'Temporizador',
+    globalCardsTitle: 'Cartas Globales del Mazo',
+    triggerSelectedCard: 'Activar carta seleccionada',
+    drawNextCard: 'Robar siguiente carta',
+    crisisSectionTitle: 'Crisis Inesperadas',
+    weatherSectionTitle: 'Eventos Climáticos Globales',
+    turnsRemaining: 'turnos restantes',
+    noActiveCrisis: 'No hay ninguna crisis activa en este momento.',
+    noActiveWeather: 'No hay ningún evento climático global activo.',
+    activateCrisis: 'Activar crisis',
+    activateWeather: 'Activar evento climático',
+    clearEvent: 'Finalizar',
+    filterAll: 'Todas',
+    filterAgora: 'Acceso Ágora',
+    searchTilePlaceholder: 'Buscar casilla o #id...',
+    timerStatusTitle: 'Control del Temporizador de Turno',
+    timerPausedStatus: 'Pausado por Game Master / Asamblea',
+    timerRunningStatus: 'Activo en partida',
+    timerDisabledStatus: 'Temporizador desactivado actualmente',
+    enableTimerBtn: 'Activar temporizador',
+    disableTimerBtn: 'Desactivar temporizador',
+    timerLiveControlsTitle: 'Acciones en vivo sobre el turno',
+    pauseTimerBtn: 'Pausar',
+    resumeTimerBtn: 'Reanudar',
+    resetTimerBtn: 'Reiniciar',
+    forceSkipTurnBtn: 'Pasar turno',
+    timerDurationTitle: 'Duración por turno'
   }
 };

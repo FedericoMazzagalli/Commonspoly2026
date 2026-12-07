@@ -1,6 +1,6 @@
 /**
  * Commonspoly Types & Interfaces
- * Basado en la Edición Verde oficial de Commonspoly (ZEMOS98)
+ * Basado en la Edición Original oficial de Commonspoly (ZEMOS98)
  */
 
 export type GoodType = 'HEALTH' | 'URBAN' | 'KNOWLEDGE' | 'ENVIRONMENT';
@@ -41,9 +41,11 @@ export interface Tile {
   specialType?: SpecialTileType;
   columnId?: 'BOTTOM' | 'RIGHT' | 'TOP' | 'LEFT' | 'CENTER';
   columnIndex?: number;
-  // Coordenadas en el espacio 3D (x, z)
+  // Coordenadas en el espacio 3D (x, z) y dimensiones proporcionales
   x: number;
   z: number;
+  width?: number;
+  depth?: number;
   rotation?: number;     // Orientación visual
   description: string;
 }
@@ -117,7 +119,12 @@ export interface GlobalCard {
   title: string;
   quote?: string;
   description: string;
-  effect: (state: GameEngineState) => { message: string; stateUpdates?: Partial<GameEngineState> };
+  effect: (state: GameEngineState) => {
+    message: string;
+    outcomeKey?: string;
+    outcomeParams?: Record<string, string | number>;
+    stateUpdates?: Partial<GameEngineState>;
+  };
 }
 
 export interface SituationCard {
@@ -125,11 +132,17 @@ export interface SituationCard {
   title: string;
   description: string;
   impactText: string;
-  apply: (char: Character, state: GameEngineState) => { charUpdates: Partial<Character>; message: string };
+  apply: (char: Character, state: GameEngineState) => {
+    charUpdates: Partial<Character>;
+    message: string;
+    outcomeKey?: string;
+    outcomeParams?: Record<string, string | number>;
+  };
 }
 
 export interface NeighborhoodDecision {
   id: string;
+  i18nKey?: string;
   title: string;
   description: string;
   targetTileIds: number[];
@@ -167,6 +180,10 @@ export interface SetupInitialRolls {
   difficulty: DifficultyLevel;
   speculatorsCount: number;
   rulesetMode?: RulesetMode;
+  hasGameMaster?: boolean;
+  gameMasterName?: string;
+  turnTimerEnabled?: boolean;
+  turnTimerSeconds?: number;
 }
 
 export type GamePhase = 
@@ -185,7 +202,7 @@ export type GamePhase =
 export type LogCategory = 'COOPERATIVE' | 'HAZARD' | 'SYSTEM' | 'CARD';
 export type CooperativeActionType = 
   | 'RESCUE' 
-  | 'COLLECTIVE_VOTE'
+  | 'COLLECTIVE_VOTE' 
   | 'COMMON_UNLOCK' 
   | 'PUBLIC_UNLOCK' 
   | 'AGORA_INSURRECTION' 
@@ -201,7 +218,10 @@ export interface GameLogEntry {
   actor: string;
   actorColor?: string;
   target?: string;
+  targetTileId?: number;
   message: string;
+  i18nKey?: string;
+  i18nParams?: Record<string, string | number>;
   type: 'INFO' | 'ACTION' | 'CARD' | 'HAZARD' | 'SUCCESS';
   category?: LogCategory;
   cooperativeAction?: CooperativeActionType;
@@ -425,8 +445,16 @@ export interface GameEngineState {
   activeWeatherEvent?: DynamicWeatherEvent | null;
   turnsSinceLastWeatherEvent?: number;
 
-  // Metadatos de sesión (Sandbox, Reto Diario determinista, Multijugador Online, Modo de Reglas)
+  // Metadatos de sesión (Sandbox, Reto Diario determinista, Multijugador Online, Modo de Reglas y Game Master)
   rulesetMode?: RulesetMode;
+  hasGameMaster?: boolean;
+  gameMasterName?: string;
+  isAssemblyPaused?: boolean;
+  turnTimerEnabled?: boolean;
+  turnTimerSeconds?: number;
+  turnTimerPaused?: boolean;
+  turnTimerResetNonce?: number;
+  turnTimerBonusSeconds?: number;
   globalDeckIds?: string[];
   globalDeckCursor?: number;
   situationDeckIds?: string[];

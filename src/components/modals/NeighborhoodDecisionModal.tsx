@@ -14,6 +14,7 @@ import {
   getReputationProfile
 } from '../../utils/reputation';
 import { useI18n } from '../../i18n';
+import { getLocalizedNeighborhoodDecision, getLocalizedTileName } from '../../i18n/content';
 import { ModalFrame } from '../ui/MotionPrimitives';
 
 interface NeighborhoodDecisionModalProps {
@@ -33,25 +34,44 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
   onCastVote,
   onClose
 }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   if (!decision) return null;
 
+  const localizedDecision = getLocalizedNeighborhoodDecision(decision, language);
   const playerTile = tiles.find(t => t.id === activePlayer.position);
-  const isAtPollingStation = playerTile && decision.targetTileIds.includes(playerTile.id);
-  const hasAlreadyVoted = decision.votesCast.includes(activePlayer.id);
+  const playerTileName = playerTile
+    ? getLocalizedTileName(playerTile.id, playerTile.name, language)
+    : '—';
+  const isAtPollingStation = playerTile && localizedDecision.targetTileIds.includes(playerTile.id);
+  const hasAlreadyVoted = localizedDecision.votesCast.includes(activePlayer.id);
   const activeRep = getReputationProfile(activePlayer);
   const trustSummary = computeReferendumTrustSummary(
-    decision,
+    localizedDecision,
     players.length > 0 ? players : [activePlayer]
   );
 
-  const targetTileNames = decision.targetTileIds
-    .map(id => tiles.find(t => t.id === id)?.name || `Casilla #${id}`)
+  const targetTileNames = localizedDecision.targetTileIds
+    .map(id =>
+      getLocalizedTileName(
+        id,
+        tiles.find(t => t.id === id)?.name || `${t.common.tileSingle} #${id}`,
+        language
+      )
+    )
     .join(', ');
+
+  const handleClose = () => {
+    if (!onClose) return;
+    playSound.modalClose();
+    onClose();
+  };
 
   return (
     <ModalFrame
       ariaLabel={t.modals.neighborhoodDecisionTitle}
+      onBackdropClick={onClose ? handleClose : undefined}
+      onEscape={onClose ? handleClose : undefined}
+      disableEscapeKey={!onClose}
       className="w-full max-w-lg bg-slate-900 border-2 border-teal-500 rounded-2xl shadow-2xl p-6 text-slate-100 my-auto"
     >
         {/* Header */}
@@ -65,7 +85,7 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
                 {t.modals.neighborhoodDecisionTitle}
               </div>
               <h2 className="hud-heading text-xl font-black text-white">
-                {decision.title}
+                {localizedDecision.title}
               </h2>
             </div>
           </div>
@@ -73,11 +93,8 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
           {onClose && (
             <button
               type="button"
-              onClick={() => {
-                playSound.modalClose();
-                onClose();
-              }}
-              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              onClick={handleClose}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
               aria-label={t.common.close}
             >
               <X className="w-4 h-4" />
@@ -88,7 +105,7 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
         {/* Content */}
         <div className="py-4 space-y-3.5">
           <p className="text-sm text-slate-300 leading-relaxed">
-            {decision.description}
+            {localizedDecision.description}
           </p>
 
           {/* Confianza Vecinal y Quórum Ponderado */}
@@ -160,7 +177,7 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
                   isAtPollingStation ? 'text-emerald-300' : 'text-amber-300'
                 }`}
               >
-                {playerTile?.name || '—'} · {isAtPollingStation ? '✓' : '—'}
+                {playerTileName} · {isAtPollingStation ? '✓' : '—'}
               </span>
             </div>
 
@@ -190,7 +207,7 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
 
           <div className="p-3 rounded-xl bg-slate-950/40 border border-slate-800/80 text-[11px] text-slate-300 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-teal-400 shrink-0" />
-            <span>{decision.rewardSummary}</span>
+            <span>{localizedDecision.rewardSummary}</span>
           </div>
         </div>
 
@@ -206,7 +223,7 @@ export const NeighborhoodDecisionModal: React.FC<NeighborhoodDecisionModalProps>
               playSound.uiClick();
               onCastVote();
             }}
-            className="min-h-[44px] sm:min-h-[40px] px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm flex items-center gap-2 transition-all shadow-lg active:scale-95 tabular-nums whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm flex items-center gap-2 transition-all shadow-lg active:scale-95 tabular-nums whitespace-nowrap shrink-0"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{t.modals.castVote} ({activeRep.voteWeight}x)</span>

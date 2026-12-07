@@ -10,6 +10,7 @@ import { Character, GoodType, Tile } from '../../types/game';
 import { playSound } from '../../utils/audio';
 import { formatSignedScore, getEffectiveBureaucracyCost, getReputationProfile } from '../../utils/reputation';
 import { useI18n } from '../../i18n';
+import { getLocalizedTileName } from '../../i18n/content';
 import { ModalFrame } from '../ui/MotionPrimitives';
 
 interface BureaucracyModalProps {
@@ -25,7 +26,7 @@ export const BureaucracyModal: React.FC<BureaucracyModalProps> = ({
   onConfirm,
   onPass
 }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const sectorLabel: Record<GoodType, string> = {
     HEALTH: t.common.health,
     URBAN: t.common.urban,
@@ -40,9 +41,16 @@ export const BureaucracyModal: React.FC<BureaucracyModalProps> = ({
   const repProfile = getReputationProfile(player);
   const canAfford = player.wellness > costInfo.effectiveCost && privateTiles.length > 0;
 
+  const handleDismiss = () => {
+    playSound.modalClose();
+    onPass();
+  };
+
   return (
     <ModalFrame
       ariaLabel={t.modals.bureaucracyTitle}
+      onBackdropClick={handleDismiss}
+      onEscape={handleDismiss}
       className="w-full max-w-lg bg-slate-900 border border-sky-500/60 rounded-2xl shadow-2xl p-6 text-slate-100 my-auto"
     >
         {/* Header */}
@@ -67,7 +75,7 @@ export const BureaucracyModal: React.FC<BureaucracyModalProps> = ({
               playSound.modalClose();
               onPass();
             }}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
@@ -122,14 +130,16 @@ export const BureaucracyModal: React.FC<BureaucracyModalProps> = ({
                       playSound.uiClick();
                       setSelectedTileId(tile.id);
                     }}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 text-xs transition-colors ${
+                    className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 text-xs transition-colors ${
                       isSelected
                         ? 'border-sky-400 bg-sky-950/50 text-white'
                         : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-800/70'
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="font-bold truncate">{tile.name}</div>
+                      <div className="font-bold truncate">
+                        {getLocalizedTileName(tile.id, tile.name, language)}
+                      </div>
                       <div className="text-[11px] text-slate-400">
                         {tile.goodType ? sectorLabel[tile.goodType] : t.common.private} · {t.common.private} → {t.common.public}
                       </div>
@@ -156,7 +166,7 @@ export const BureaucracyModal: React.FC<BureaucracyModalProps> = ({
               playSound.uiClick();
               onPass();
             }}
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             {t.hud.passTurn}
           </button>
@@ -165,7 +175,7 @@ export const BureaucracyModal: React.FC<BureaucracyModalProps> = ({
             <button
               type="button"
               onClick={() => onConfirm(selectedTileId)}
-              className="min-h-[44px] sm:min-h-[38px] px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums"
             >
               <span>{t.common.public} (-{costInfo.effectiveCost} {t.common.wellness})</span>
               <ArrowRight className="w-3.5 h-3.5" />

@@ -96,6 +96,10 @@ export const WeatherSettingsModal: React.FC<WeatherSettingsModalProps> = ({
             playSound.modalClose();
             onClose();
           }}
+          onEscape={() => {
+            playSound.modalClose();
+            onClose();
+          }}
         >
         {/* Cabecera */}
         <div className="flex items-start justify-between gap-4 border-b border-slate-800 pb-4">
@@ -120,7 +124,7 @@ export const WeatherSettingsModal: React.FC<WeatherSettingsModalProps> = ({
               playSound.modalClose();
               onClose();
             }}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors shrink-0"
             aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
@@ -451,7 +455,7 @@ export const WeatherSettingsModal: React.FC<WeatherSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{t.common.reset}</span>
@@ -463,7 +467,7 @@ export const WeatherSettingsModal: React.FC<WeatherSettingsModalProps> = ({
               playSound.modalClose();
               onClose();
             }}
-            className="min-h-[44px] sm:min-h-[38px] px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs whitespace-nowrap shrink-0 transition-colors"
           >
             {t.common.apply}
           </button>

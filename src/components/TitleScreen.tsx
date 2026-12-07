@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect } from 'react';
-import { Play, Sparkles, BookOpen, Users, Volume2, VolumeX, Trophy, RotateCcw, Trash2, Globe, CloudSun, BarChart3, Accessibility, Calendar, Wifi } from 'lucide-react';
+import { Play, Sparkles, BookOpen, Users, Volume2, VolumeX, Trophy, RotateCcw, Trash2, Globe, CloudSun, BarChart3, Accessibility, Calendar, Wifi, Layers } from 'lucide-react';
 import { playSound } from '../utils/audio';
 import {
   SavedGameMetadata,
@@ -23,6 +23,7 @@ interface TitleScreenProps {
   onQuickStart: () => void;
   onOpenRules: () => void;
   onOpenAchievements?: () => void;
+  onOpenBoardOverlay?: () => void;
   onOpenLeaderboard?: () => void;
   onOpenWeatherSettings?: () => void;
   onOpenCareerStats?: () => void;
@@ -53,6 +54,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onQuickStart,
   onOpenRules,
   onOpenAchievements,
+  onOpenBoardOverlay,
   onOpenLeaderboard,
   onOpenWeatherSettings,
   onOpenCareerStats,
@@ -267,55 +269,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           )}
         </div>
 
-        {/* Deterministic Daily Seed Challenge Card */}
-        {dailyConfig && onStartDailyChallenge && (
-          <div className="w-full max-w-xl bg-slate-900/90 border border-emerald-700/60 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hud-surface">
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                <Calendar className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('title.dailyChallenge')} · {dailyConfig.challengeDate}</span>
-                {localDailyBest && (
-                  <span className="text-amber-300 tabular-nums">
-                    · {t('title.todayBest')}: {localDailyBest.efficiencyPct}%
-                  </span>
-                )}
-              </div>
-              <div className="text-sm font-extrabold text-white truncate">
-                {dailyConfig.title}
-              </div>
-              <div className="text-[11px] text-slate-400 truncate tabular-nums">
-                {dailyConfig.rolls.difficulty === 'MAD_MAX'
-                  ? t('setup.diffMadMax')
-                  : dailyConfig.rolls.difficulty === 'COMUNLANDIA'
-                  ? t('setup.diffComunlandia')
-                  : t('setup.diffTransition')}{' '}
-                · {dailyConfig.rolls.speculatorsCount} {t('title.speculatorsLabel')} ·{' '}
-                {t('title.weatherLabel')}{' '}
-                {dailyConfig.weatherMode === 'RAIN'
-                  ? t('weatherSettings.modeRain')
-                  : dailyConfig.weatherMode === 'SNOW'
-                  ? t('weatherSettings.modeSnow')
-                  : dailyConfig.weatherMode === 'DROUGHT'
-                  ? t('weatherSettings.modeDrought')
-                  : dailyConfig.weatherMode === 'SUNNY'
-                  ? t('weatherSettings.modeSunny')
-                  : t('weatherSettings.todAuto')}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                playSound.uiClick();
-                onStartDailyChallenge();
-              }}
-              className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>{t('title.playDaily')}</span>
-            </button>
-          </div>
-        )}
-
         <div className="flex items-center justify-center gap-x-4 gap-y-2 flex-wrap pt-1">
           <button
             onClick={() => {
@@ -383,17 +336,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span>{t('title.localAchievements')} ({achievementsUnlockedCount}/{achievementsTotalCount})</span>
             </button>
           )}
-          {onOpenWeatherSettings && (
+
+          {onOpenBoardOverlay && (
             <button
               type="button"
               onClick={() => {
                 playSound.modalOpen();
-                onOpenWeatherSettings();
+                onOpenBoardOverlay();
               }}
-              className="min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-semibold text-sky-300 hover:text-sky-200 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 py-2 rounded-lg text-xs font-semibold text-teal-300 hover:text-teal-200 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
             >
-              <CloudSun className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('title.configWeather3d')}</span>
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span>Lámina Tablero (PDF)</span>
             </button>
           )}
         </div>

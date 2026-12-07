@@ -6,6 +6,7 @@
 
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { getCurrentDict } from '../i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -25,7 +26,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      message: error.message || 'Error inesperado en la aplicación.'
+      message: error.message || getCurrentDict().errorBoundary.defaultMsg
     };
   }
 
@@ -39,6 +40,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   public render() {
     if (this.state.hasError) {
+      const eb = getCurrentDict().errorBoundary;
       return (
         <div className="min-h-screen w-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
           <div className="w-full max-w-md bg-slate-900 border border-rose-500/50 rounded-2xl p-6 shadow-2xl space-y-4">
@@ -48,10 +50,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               </div>
               <div>
                 <h1 className="text-base font-black text-white">
-                  Algo salió mal en Commonspoly
+                  {eb.title}
                 </h1>
                 <p className="text-xs text-slate-400">
-                  Se interceptó un error inesperado en la interfaz.
+                  {eb.subtitle}
                 </p>
               </div>
             </div>
@@ -64,10 +66,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reintentar vista</span>
+                <span>{eb.retryBtn}</span>
               </button>
             </div>
           </div>

@@ -13,6 +13,8 @@ import { es } from './i18n/locales/es';
 import { en } from './i18n/locales/en';
 import {
   LOCALE_DICTIONARIES,
+  loadLocaleDictionary,
+  loadAllLocaleDictionaries,
   SUPPORTED_LANGUAGES,
   LANGUAGE_META_MAP,
   isSupportedLanguage,
@@ -29,22 +31,7 @@ import {
 
 export const resources = {
   es: { translation: es },
-  en: { translation: en },
-  fr: { translation: LOCALE_DICTIONARIES.fr },
-  pt: { translation: LOCALE_DICTIONARIES.pt },
-  it: { translation: LOCALE_DICTIONARIES.it },
-  de: { translation: LOCALE_DICTIONARIES.de },
-  ca: { translation: LOCALE_DICTIONARIES.ca },
-  gl: { translation: LOCALE_DICTIONARIES.gl },
-  eu: { translation: LOCALE_DICTIONARIES.eu },
-  nl: { translation: LOCALE_DICTIONARIES.nl },
-  pl: { translation: LOCALE_DICTIONARIES.pl },
-  ru: { translation: LOCALE_DICTIONARIES.ru },
-  ja: { translation: LOCALE_DICTIONARIES.ja },
-  ko: { translation: LOCALE_DICTIONARIES.ko },
-  zh: { translation: LOCALE_DICTIONARIES.zh },
-  ar: { translation: LOCALE_DICTIONARIES.ar },
-  hi: { translation: LOCALE_DICTIONARIES.hi }
+  en: { translation: en }
 } as const;
 
 if (!i18n.isInitialized) {
@@ -53,6 +40,7 @@ if (!i18n.isInitialized) {
     .use(initReactI18next)
     .init({
       resources,
+      partialBundledLanguages: true,
       fallbackLng: 'es',
       supportedLngs: ['es', 'en', 'fr', 'pt', 'it', 'de', 'ca', 'gl', 'eu', 'nl', 'pl', 'ru', 'ja', 'ko', 'zh', 'ar', 'hi'],
       interpolation: {
@@ -66,6 +54,13 @@ if (!i18n.isInitialized) {
       react: {
         useSuspense: false
       }
+    })
+    .then(() => {
+      const activeCode = getCurrentLanguage();
+      if (activeCode !== 'es' && activeCode !== 'en') {
+        return loadLocaleDictionary(activeCode).then(() => i18n.changeLanguage(activeCode));
+      }
+      return undefined;
     });
 }
 
@@ -79,6 +74,8 @@ export {
   SUPPORTED_LANGUAGES,
   LANGUAGE_META_MAP,
   LOCALE_DICTIONARIES,
+  loadLocaleDictionary,
+  loadAllLocaleDictionaries,
   isSupportedLanguage,
   detectBrowserLanguage,
   getCurrentLanguage,

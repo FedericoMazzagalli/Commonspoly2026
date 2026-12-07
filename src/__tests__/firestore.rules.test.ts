@@ -56,17 +56,18 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
     }
   });
 
-  it('enforces all 18 multiplayer action types, rulesetMode immutability, and terminal FINISHED lock', () => {
+  it('enforces all 19 multiplayer action types, host migration guards, rulesetMode immutability, and terminal FINISHED lock', () => {
     const blueprintActions = blueprint.entities.MultiplayerActionIntent.properties.actionType.enum ?? [];
-    expect(blueprintActions).toHaveLength(18);
+    expect(blueprintActions).toHaveLength(19);
     for (const act of blueprintActions) {
       expect(rulesText).toContain(`'${act}'`);
     }
 
     expect(rulesText).toContain("existing().status != 'FINISHED'");
     expect(rulesText).toContain('incoming().rulesetMode == existing().rulesetMode');
-    expect(rulesText).toContain('incoming().hostUid == existing().hostUid');
-    expect(rulesText).toContain('data.recentChats.size() <= 8');
+    expect(rulesText).toContain('incoming().hostHeartbeatAt == request.time');
+    expect(rulesText).toContain("duration.value(25, 's')");
+    expect(rulesText).toContain('data.recentChats.size() <= 12');
     expect(rulesText).toContain('request.query.limit != null');
     expect(rulesText).toContain('incoming().updatedAt == request.time');
     expect(securitySpec).toContain('Adversarial "Dirty Dozen" Payloads');

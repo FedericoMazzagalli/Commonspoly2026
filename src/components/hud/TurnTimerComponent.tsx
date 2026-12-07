@@ -19,6 +19,9 @@ interface TurnTimerComponentProps {
   round: number;
   phase: GamePhase;
   isPausedByOverlay: boolean;
+  externalPaused?: boolean;
+  resetNonce?: number;
+  bonusSeconds?: number;
   durationSeconds?: number;
   compact?: boolean;
   onTimeout: () => void;
@@ -30,6 +33,9 @@ export const TurnTimerComponent: React.FC<TurnTimerComponentProps> = ({
   round,
   phase,
   isPausedByOverlay,
+  externalPaused = false,
+  resetNonce = 0,
+  bonusSeconds = 0,
   durationSeconds = 60,
   compact = false,
   onTimeout
@@ -38,6 +44,7 @@ export const TurnTimerComponent: React.FC<TurnTimerComponentProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(durationSeconds);
   const [isManualPaused, setIsManualPaused] = useState(false);
   const timeoutFiredRef = useRef(false);
+  const prevBonusSecondsRef = useRef(bonusSeconds);
   const onTimeoutRef = useRef(onTimeout);
   onTimeoutRef.current = onTimeout;
   const shouldReduceMotion = useReducedMotion();
@@ -46,14 +53,26 @@ export const TurnTimerComponent: React.FC<TurnTimerComponentProps> = ({
     activePlayer?.controller === 'HUMAN' &&
     (phase === 'PLAYER_TURN_READY' || phase === 'TILE_ACTION_DECISION');
 
-  const isTimerActive = isHumanTurnDecision && !isPausedByOverlay && !isManualPaused;
+  const isEffectivePaused = isPausedByOverlay || externalPaused || isManualPaused;
+  const isTimerActive = isHumanTurnDecision && !isEffectivePaused;
 
-  // Reiniciar el temporizador y limpiar pausa manual cuando cambia jugador, ronda o fase
+  // Reiniciar el temporizador y limpiar pausa manual cuando cambia jugador, ronda, fase o resetNonce
   useEffect(() => {
     setSecondsLeft(durationSeconds);
     setIsManualPaused(false);
     timeoutFiredRef.current = false;
-  }, [activePlayerIndex, round, phase, durationSeconds]);
+    prevBonusSecondsRef.current = bonusSeconds;
+  }, [activePlayerIndex, round, phase, durationSeconds, resetNonce]);
+
+  // Aplicar segundos extra concedidos por el Game Master durante el turno actual
+  useEffect(() => {
+    const delta = bonusSeconds - prevBonusSecondsRef.current;
+    prevBonusSecondsRef.current = bonusSeconds;
+    if (delta > 0) {
+      setSecondsLeft(prev => prev + delta);
+      timeoutFiredRef.current = false;
+    }
+  }, [bonusSeconds]);
 
   // Cuenta regresiva por segundo mientras la jugada humana está activa
   useEffect(() => {
@@ -88,7 +107,8 @@ export const TurnTimerComponent: React.FC<TurnTimerComponentProps> = ({
 
   if (!activePlayer) return null;
 
-  const progress = Math.max(0, Math.min(1, secondsLeft / durationSeconds));
+  const totalBudget = Math.max(durationSeconds, durationSeconds + bonusSeconds, secondsLeft, 1);
+  const progress = Math.max(0, Math.min(1, secondsLeft / totalBudget));
   const isWarning = isHumanTurnDecision && secondsLeft <= 15 && secondsLeft > 5;
   const isCritical = isHumanTurnDecision && secondsLeft <= 5;
 
@@ -108,15 +128,15 @@ export const TurnTimerComponent: React.FC<TurnTimerComponentProps> = ({
       ? t('turnTimer.botTurn')
       : isPausedByOverlay
       ? t('turnTimer.pausedModal')
-      : isManualPaused
+      : externalPaused || isManualPaused
       ? t('turnTimer.paused')
       : isCritical
       ? t('turnTimer.autoPass')
       : isWarning
       ? t('turnTimer.lowTime')
       : phase === 'TILE_ACTION_DECISION'
-      ? t('turnTimer.decision60')
-      : t('turnTimer.move60');
+      ? t('turnTimer.decision60').replace('60', String(durationSeconds))
+      : t('turnTimer.move60').replace('60', String(durationSeconds));
 
   return (
     <motion.div

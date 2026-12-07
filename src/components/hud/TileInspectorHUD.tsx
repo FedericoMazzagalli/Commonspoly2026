@@ -24,6 +24,14 @@ import {
   getAccessibilityPalette
 } from '../../utils/accessibility';
 import { HudPanelMotion } from '../ui/MotionPrimitives';
+import { useI18n } from '../../i18n';
+import {
+  getLocalizedActorName,
+  getLocalizedCrisis,
+  getLocalizedSpeculatorName,
+  getLocalizedTile,
+  getLocalizedWeatherEvent
+} from '../../i18n/content';
 
 interface TileInspectorHUDProps {
   tile: Tile | null;
@@ -45,6 +53,7 @@ export const TileInspectorHUD: React.FC<TileInspectorHUDProps> = ({
   onClose
 }) => {
   const { t } = useTranslation();
+  const { t: dict, language } = useI18n();
   const a11yPalette = getAccessibilityPalette(accessibilitySettings.colorVisionMode);
 
   const goodLabels: Record<GoodType, string> = {
@@ -54,9 +63,14 @@ export const TileInspectorHUD: React.FC<TileInspectorHUDProps> = ({
     ENVIRONMENT: t('common.environment')
   };
 
-  const renderTileCard = (activeTile: Tile) => {
-    const crisisAffectsTile = doesCrisisAffectTile(activeTile, activeCrisis);
-    const weatherAffectsTile = doesWeatherEventAffectTile(activeTile, activeWeatherEvent);
+  const renderTileCard = (rawTile: Tile) => {
+    const activeTile = getLocalizedTile(rawTile, language);
+    const localizedCrisis = activeCrisis ? getLocalizedCrisis(activeCrisis, language) : null;
+    const localizedWeather = activeWeatherEvent
+      ? getLocalizedWeatherEvent(activeWeatherEvent, language)
+      : null;
+    const crisisAffectsTile = doesCrisisAffectTile(rawTile, activeCrisis);
+    const weatherAffectsTile = doesWeatherEventAffectTile(rawTile, activeWeatherEvent);
 
     const occupants = players.filter(p => p.position === activeTile.id);
     const specOccupants = speculators.filter(s => s.position === activeTile.id);
@@ -128,7 +142,9 @@ export const TileInspectorHUD: React.FC<TileInspectorHUDProps> = ({
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-slate-300">
-                    {t('tileInspector.byActor', { name: activeTile.transformedByName })}
+                    {t('tileInspector.byActor', {
+                      name: getLocalizedActorName(activeTile.transformedByName, language)
+                    })}
                     {activeTile.transformedAtRound ? ` (R${activeTile.transformedAtRound})` : ''}
                   </span>
                 </>
@@ -143,45 +159,45 @@ export const TileInspectorHUD: React.FC<TileInspectorHUDProps> = ({
               {activeTile.description}
             </p>
 
-            {crisisAffectsTile && activeCrisis && (
+            {crisisAffectsTile && localizedCrisis && (
               <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-slate-950/85 border border-amber-700/60 text-[10px] text-amber-200 flex items-center gap-1.5 tabular-nums">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>
-                  <strong>{activeCrisis.title}:</strong>{' '}
+                  <strong>{localizedCrisis.title}:</strong>{' '}
                   {t('tileInspector.crisisCost', {
-                    delta: activeCrisis.unlockCostDelta >= 0 ? `+${activeCrisis.unlockCostDelta}` : activeCrisis.unlockCostDelta
+                    delta: localizedCrisis.unlockCostDelta >= 0 ? `+${localizedCrisis.unlockCostDelta}` : localizedCrisis.unlockCostDelta
                   })}
                   ,{' '}
                   {t('tileInspector.crisisYield', {
-                    delta: activeCrisis.commonYieldDelta >= 0 ? `+${activeCrisis.commonYieldDelta}` : activeCrisis.commonYieldDelta
+                    delta: localizedCrisis.commonYieldDelta >= 0 ? `+${localizedCrisis.commonYieldDelta}` : localizedCrisis.commonYieldDelta
                   })}{' '}
-                  ({activeCrisis.turnsRemaining}t)
+                  ({localizedCrisis.turnsRemaining}t)
                 </span>
               </div>
             )}
 
-            {weatherAffectsTile && activeWeatherEvent && (
+            {weatherAffectsTile && localizedWeather && (
               <div
                 className={`mt-2 px-2.5 py-1.5 rounded-lg bg-slate-950/85 border text-[10px] flex items-center gap-1.5 tabular-nums ${
-                  activeWeatherEvent.severity === 'BENEFICIAL'
+                  localizedWeather.severity === 'BENEFICIAL'
                     ? 'border-emerald-600/60 text-emerald-200'
                     : 'border-cyan-600/60 text-cyan-200'
                 }`}
               >
-                {activeWeatherEvent.weatherType === 'RAIN' ? (
+                {localizedWeather.weatherType === 'RAIN' ? (
                   <CloudRain className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                ) : activeWeatherEvent.weatherType === 'SNOW' ? (
+                ) : localizedWeather.weatherType === 'SNOW' ? (
                   <Snowflake className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-                ) : activeWeatherEvent.weatherType === 'SUNNY' ? (
+                ) : localizedWeather.weatherType === 'SUNNY' ? (
                   <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                ) : activeWeatherEvent.weatherType === 'DROUGHT' ? (
+                ) : localizedWeather.weatherType === 'DROUGHT' ? (
                   <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                 ) : (
                   <Wind className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 )}
                 <span>
-                  <strong>{activeWeatherEvent.title}:</strong>{' '}
-                  {formatWeatherImpactSummary(activeWeatherEvent)} ({activeWeatherEvent.turnsRemaining}t)
+                  <strong>{localizedWeather.title}:</strong>{' '}
+                  {formatWeatherImpactSummary(localizedWeather, dict.weatherData)} ({localizedWeather.turnsRemaining}t)
                 </span>
               </div>
             )}
@@ -200,7 +216,7 @@ export const TileInspectorHUD: React.FC<TileInspectorHUDProps> = ({
                 {specOccupants.map(s => (
                   <span key={s.id} className="inline-flex items-center gap-1 text-rose-300">
                     <span className="w-2 h-2 rounded-full bg-white shrink-0" />
-                    <span>{s.name}</span>
+                    <span>{getLocalizedSpeculatorName(s, language)}</span>
                   </span>
                 ))}
               </div>

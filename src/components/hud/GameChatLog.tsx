@@ -6,8 +6,8 @@
  * Incluye acceso al historial completo de acciones con filtros por Bots, Jugadores y Chat.
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { motion } from 'motion/react';
+import React, { useState, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   MessageSquare,
   Bot,
@@ -23,7 +23,9 @@ import {
 import { GameEngineState } from '../../types/game';
 import { playSound } from '../../utils/audio';
 import { GameTimelinePanel } from './GameTimelinePanel';
-import { useSwipeToDismiss } from '../ui/MotionPrimitives';
+import { ModalFrame, useSwipeToDismiss } from '../ui/MotionPrimitives';
+import { useI18n } from '../../i18n';
+import { getLocalizedActorName, getLocalizedLogMessage } from '../../i18n/content';
 
 export interface GameChatLogProps {
   state: GameEngineState;
@@ -46,6 +48,7 @@ export interface UnifiedLogItem {
   text: string;
   type?: string;
   tag?: string;
+  isCommonLog?: boolean;
   timestampMs: number;
 }
 
@@ -58,6 +61,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
   onToggleMinimize,
   variant = 'floating'
 }) => {
+  const { t, language } = useI18n();
   const isSheet = variant === 'sheet';
   const [internalMinimized, setInternalMinimized] = useState(true);
   const isMinimized = isSheet ? false : (controlledMinimized ?? internalMinimized);
@@ -87,6 +91,13 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
 
   // Construcción unificada y ordenada de la lista de mensajes y acciones
   const unifiedItems: UnifiedLogItem[] = useMemo(() => {
+    const goodLabels = {
+      HEALTH: t.common.health,
+      URBAN: t.common.urban,
+      KNOWLEDGE: t.common.knowledge,
+      ENVIRONMENT: t.common.environment
+    };
+
     // 1. Mensajes de chat cooperativo (jugadores y bots)
     const chatItems: UnifiedLogItem[] = state.chatMessages.map((msg, idx) => {
       const isBot = msg.controller === 'BOT' || botNames.has(msg.senderName);
@@ -98,14 +109,14 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
         source: 'CHAT',
         round: msg.round,
         timestamp: msg.timestamp,
-        actor: msg.senderName,
+        actor: getLocalizedActorName(msg.senderName, language),
         actorColor: msg.senderColor || '#14b8a6',
         isBot,
         isHuman,
         isSystem,
         text: msg.text,
         type: 'CHAT',
-        tag: msg.votingContext || 'Chat',
+        tag: msg.votingContext || t.chatLog.tagChat,
         timestampMs: extractTimestamp(msg.id, (state.chatMessages.length - idx) * 1200)
       };
     });
@@ -118,20 +129,31 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
         log.actor.toLowerCase().includes('bot');
       const isHuman = !isBot && humanNames.has(log.actor);
       const isSystem = !isBot && !isHuman;
+      const isCommonLog =
+        log.cooperativeAction === 'COMMON_UNLOCK' || log.cooperativeAction === 'PUBLIC_UNLOCK';
 
       return {
         id: log.id,
         source: 'ACTION',
         round: log.round,
         timestamp: log.timestamp,
-        actor: log.actor,
+        actor: getLocalizedActorName(log.actor, language),
         actorColor: log.actorColor || (isBot ? '#a855f7' : isHuman ? '#14b8a6' : '#94a3b8'),
         isBot,
         isHuman,
         isSystem,
-        text: log.message,
+        text: getLocalizedLogMessage(log, state.tiles, language, goodLabels),
         type: log.type,
-        tag: log.cooperativeAction ? 'Cooperativa' : log.type === 'ACTION' ? 'Acción' : log.type === 'SUCCESS' ? 'Éxito' : log.type === 'HAZARD' ? 'Alerta' : 'Evento',
+        isCommonLog,
+        tag: log.cooperativeAction
+          ? t.chatLog.tagCoop
+          : log.type === 'ACTION'
+          ? t.chatLog.tagAction
+          : log.type === 'SUCCESS'
+          ? t.chatLog.tagSuccess
+          : log.type === 'HAZARD'
+          ? t.chatLog.tagHazard
+          : t.chatLog.tagEvent,
         timestampMs: extractTimestamp(log.id, idx * 800)
       };
     });
@@ -140,7 +162,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
     const combined = [...chatItems, ...actionItems];
     combined.sort((a, b) => b.timestampMs - a.timestampMs);
     return combined;
-  }, [state.chatMessages, state.logs, botNames, humanNames]);
+  }, [state.chatMessages, state.logs, state.tiles, botNames, humanNames, t, language]);
 
   // Filtrado de los mensajes para la vista principal
   const filteredItems = useMemo(() => {
@@ -166,19 +188,6 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
   const botEventsCount = useMemo(() => unifiedItems.filter(i => i.isBot).length, [unifiedItems]);
   const humanEventsCount = useMemo(() => unifiedItems.filter(i => i.isHuman).length, [unifiedItems]);
 
-  // Manejo de teclado para cerrar el modal con ESC
-  useEffect(() => {
-    if (!isHistoryModalOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        playSound.modalClose();
-        setIsHistoryModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isHistoryModalOpen]);
-
   // Filtrado detallado para el modal de Historial Completo
   const modalFilteredItems = useMemo(() => {
     return unifiedItems.filter(item => {
@@ -188,7 +197,16 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
       if (modalFilter === 'CHAT' && item.source !== 'CHAT') return false;
       if (modalFilter === 'COMMONS') {
         const lower = item.text.toLowerCase();
-        if (!lower.includes('común') && !lower.includes('desprivatiz') && !lower.includes('público')) {
+        const isCommonsTag = Boolean(item.isCommonLog) || item.tag === t.chatLog.tagCoop;
+        if (
+          !isCommonsTag &&
+          !lower.includes('común') &&
+          !lower.includes('common') &&
+          !lower.includes('desprivatiz') &&
+          !lower.includes('de-privatiz') &&
+          !lower.includes('públic') &&
+          !lower.includes('public')
+        ) {
           return false;
         }
       }
@@ -203,7 +221,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
 
       return true;
     });
-  }, [unifiedItems, modalFilter, searchQuery]);
+  }, [unifiedItems, modalFilter, searchQuery, t.chatLog.tagCoop]);
 
   const { swipeX, swipeY, touchActionClass, swipeHandlers } = useSwipeToDismiss({
     direction: 'left',
@@ -230,7 +248,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
             ? `pointer-events-auto w-full select-none ${className}`
             : `pointer-events-auto w-full max-w-lg md:max-w-xl transition-all duration-200 select-none ${touchActionClass} ${className}`
         }
-        aria-label="Registro de Chat y Acciones de Partida"
+        aria-label={t.chatLog.ariaLabel}
         {...(isSheet ? {} : swipeHandlers)}
       >
         <div
@@ -240,23 +258,21 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
               : 'hud-surface bg-slate-900/90 border border-teal-800/60 hover:border-teal-600/70 rounded-2xl shadow-xl overflow-hidden backdrop-blur-none transition-colors'
           }
         >
-          
           {/* BARRA SUPERIOR / CABECERA */}
           <div className="flex items-center justify-between px-3.5 py-2 bg-slate-950/70 border-b border-teal-900/40 gap-2">
-            
             {/* Título & Badges */}
             <div className="flex items-center gap-2 min-w-0">
               <MessageSquare className="w-4 h-4 text-teal-400 shrink-0" />
               <span className="text-xs font-bold text-white tracking-tight truncate">
-                Chat & Acciones
+                {t.chatLog.title}
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-950 text-teal-300 border border-teal-800/70 tabular-nums shrink-0">
-                Últimos 5
+                {t.chatLog.last5Badge}
               </span>
               {botEventsCount > 0 && (
                 <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-950/80 text-purple-300 border border-purple-800/60 shrink-0">
                   <Bot className="w-2.5 h-2.5 text-purple-400" />
-                  {botEventsCount} bots
+                  {botEventsCount} {t.chatLog.botsBadge}
                 </span>
               )}
             </div>
@@ -271,11 +287,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                   setModalViewMode('LOGS');
                   setIsHistoryModalOpen(true);
                 }}
-                className={`${isSheet ? 'min-h-[38px] px-2.5' : 'px-2 py-1'} rounded-lg bg-teal-950/60 hover:bg-teal-900/80 text-teal-300 hover:text-white border border-teal-800/60 text-[11px] font-medium flex items-center gap-1 transition-colors`}
-                title="Abrir historial completo de la partida"
+                className={`${isSheet ? 'min-h-[44px] px-2.5' : 'px-2 py-1'} rounded-lg bg-teal-950/60 hover:bg-teal-900/80 text-teal-300 hover:text-white border border-teal-800/60 text-[11px] font-medium flex items-center gap-1 transition-colors`}
+                title={t.chatLog.historyTitle}
               >
                 <History className="w-3 h-3 text-teal-400" />
-                <span className={isSheet ? 'inline' : 'hidden xs:inline'}>Historial</span>
+                <span className={isSheet ? 'inline' : 'hidden xs:inline'}>{t.chatLog.historyBtn}</span>
               </button>
 
               {/* Botón para abrir Timeline de Hitos */}
@@ -286,11 +302,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                   setModalViewMode('TIMELINE');
                   setIsHistoryModalOpen(true);
                 }}
-                className={`${isSheet ? 'min-h-[38px] px-2.5' : 'px-2 py-1'} rounded-lg bg-teal-950/60 hover:bg-teal-900/80 text-amber-300 hover:text-white border border-amber-800/60 text-[11px] font-medium flex items-center gap-1 transition-colors`}
-                title="Abrir Timeline de la partida con hitos clave"
+                className={`${isSheet ? 'min-h-[44px] px-2.5' : 'px-2 py-1'} rounded-lg bg-teal-950/60 hover:bg-teal-900/80 text-amber-300 hover:text-white border border-amber-800/60 text-[11px] font-medium flex items-center gap-1 transition-colors`}
+                title={t.chatLog.timelineTitle}
               >
                 <Milestone className="w-3 h-3 text-amber-400" />
-                <span className={isSheet ? 'inline' : 'hidden xs:inline'}>Timeline</span>
+                <span className={isSheet ? 'inline' : 'hidden xs:inline'}>{t.chatLog.timelineBtn}</span>
               </button>
 
               {/* Botón de Colapsar / Expandir */}
@@ -307,8 +323,8 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                   }}
                   aria-expanded={!isMinimized}
                   className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                  title={isMinimized ? 'Expandir últimos 5 mensajes' : 'Minimizar registro'}
-                  aria-label={isMinimized ? 'Expandir últimos 5 mensajes' : 'Minimizar registro'}
+                  title={isMinimized ? t.chatLog.expandAria : t.chatLog.minimizeAria}
+                  aria-label={isMinimized ? t.chatLog.expandAria : t.chatLog.minimizeAria}
                 >
                   {isMinimized ? (
                     <ChevronDown className="w-4 h-4" />
@@ -332,13 +348,13 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.uiClick();
                     setFilter('ALL');
                   }}
-                  className={`${isSheet ? 'min-h-[38px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors shrink-0 ${
+                  className={`${isSheet ? 'min-h-[44px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors shrink-0 ${
                     filter === 'ALL'
                       ? 'bg-teal-700 text-white font-bold'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                   }`}
                 >
-                  Todos ({unifiedItems.length})
+                  {t.chatLog.filterAll} ({unifiedItems.length})
                 </button>
 
                 <button
@@ -347,14 +363,14 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.uiClick();
                     setFilter('BOTS');
                   }}
-                  className={`${isSheet ? 'min-h-[38px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                  className={`${isSheet ? 'min-h-[44px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors flex items-center gap-1 shrink-0 ${
                     filter === 'BOTS'
                       ? 'bg-purple-700 text-white font-bold'
                       : 'text-purple-300/80 hover:text-purple-200 hover:bg-purple-950/40'
                   }`}
                 >
                   <Bot className="w-3 h-3 text-purple-400" />
-                  Bots ({botEventsCount})
+                  {t.chatLog.filterBots} ({botEventsCount})
                 </button>
 
                 <button
@@ -363,14 +379,14 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.uiClick();
                     setFilter('PLAYERS');
                   }}
-                  className={`${isSheet ? 'min-h-[38px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                  className={`${isSheet ? 'min-h-[44px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors flex items-center gap-1 shrink-0 ${
                     filter === 'PLAYERS'
                       ? 'bg-emerald-700 text-white font-bold'
                       : 'text-emerald-300/80 hover:text-emerald-200 hover:bg-emerald-950/40'
                   }`}
                 >
                   <User className="w-3 h-3 text-emerald-400" />
-                  Jugadores ({humanEventsCount})
+                  {t.chatLog.filterPlayers} ({humanEventsCount})
                 </button>
 
                 <button
@@ -379,22 +395,22 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.uiClick();
                     setFilter('CHAT');
                   }}
-                  className={`${isSheet ? 'min-h-[38px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                  className={`${isSheet ? 'min-h-[44px] px-2.5' : 'px-2 py-0.5'} rounded-md font-medium transition-colors flex items-center gap-1 shrink-0 ${
                     filter === 'CHAT'
                       ? 'bg-sky-700 text-white font-bold'
                       : 'text-sky-300/80 hover:text-sky-200 hover:bg-sky-950/40'
                   }`}
                 >
                   <MessageSquare className="w-3 h-3 text-sky-400" />
-                  Chat ({state.chatMessages.length})
+                  {t.chatLog.filterChat} ({state.chatMessages.length})
                 </button>
               </div>
 
               {/* LISTA DE LOS ÚLTIMOS MENSAJES */}
-              <div className={`flex flex-col gap-1.5 ${isSheet ? 'max-h-[42dvh] overflow-y-auto overscroll-contain-y pr-0.5' : ''}`}>
+              <div className={`flex flex-col gap-1.5 ${isSheet ? 'max-h-[42dvh] overflow-y-auto overscroll-contain-y pe-0.5' : ''}`}>
                 {shownMessages.length === 0 ? (
                   <div className="py-3 px-3 rounded-xl bg-slate-950/40 border border-slate-800/60 text-center text-xs text-slate-400 italic">
-                    Sin eventos recientes para este filtro.
+                    {t.chatLog.emptyRecent}
                   </div>
                 ) : (
                   shownMessages.map((item, index) => (
@@ -415,7 +431,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       </div>
 
                       {/* Contenido principal */}
-                      <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <div className="flex-1 min-w-0 flex flex-col gap-0.5 text-start">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {/* Nombre del actor */}
                           <span className="font-bold text-slate-100 truncate text-[11px]">
@@ -426,29 +442,29 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                           {item.isBot ? (
                             <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-purple-950/90 text-purple-300 border border-purple-800/60">
                               <Bot className="w-2.5 h-2.5 text-purple-400" />
-                              Bot
+                              {t.chatLog.roleBot}
                             </span>
                           ) : item.isHuman ? (
                             <span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[9px] font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-800/60">
                               <User className="w-2.5 h-2.5 text-emerald-400" />
-                              Jugador
+                              {t.chatLog.rolePlayer}
                             </span>
                           ) : (
                             <span className="inline-flex items-center px-1 py-0.2 rounded text-[9px] font-semibold bg-slate-800 text-slate-300 border border-slate-700/60">
-                              Sistema
+                              {t.chatLog.roleSystem}
                             </span>
                           )}
 
                           {/* Tag de tipo (Chat o Acción) */}
                           {item.source === 'CHAT' ? (
                             <span className="text-[9px] px-1 py-0.2 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40">
-                              💬 Chat
+                              {t.chatLog.tagChat}
                             </span>
                           ) : null}
 
                           {/* Ronda y hora */}
-                          <span className="text-[10px] text-slate-400 font-mono tabular-nums ml-auto shrink-0">
-                            R{item.round} · {item.timestamp}
+                          <span className="text-[10px] text-slate-400 font-mono tabular-nums ms-auto shrink-0">
+                            {t.chatHistoryPanel.roundShort}{item.round} · {item.timestamp}
                           </span>
                         </div>
 
@@ -471,18 +487,21 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
       </motion.div>
 
       {/* MODAL / DRAWER: HISTORIAL COMPLETO DE ACCIONES DE BOTS Y JUGADORES */}
-      {isHistoryModalOpen && (
-        <div
-          className="fixed inset-0 z-[85] pointer-events-auto flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/88 animate-fadeIn"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
+      <AnimatePresence>
+        {isHistoryModalOpen && (
+          <ModalFrame
+            ariaLabel={t.chatLog.modalTitle}
+            backdropClassName="fixed inset-0 z-[85] pointer-events-auto flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/88 overflow-y-auto"
+            className="w-full max-w-2xl bg-slate-900 border border-teal-700/80 rounded-2xl shadow-2xl flex flex-col max-h-[90dvh] overflow-hidden text-slate-100"
+            onBackdropClick={() => {
               playSound.modalClose();
               setIsHistoryModalOpen(false);
-            }
-          }}
-        >
-          <div className="relative w-full max-w-2xl bg-slate-900 border border-teal-700/80 rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[90dvh] overflow-hidden text-slate-100 pb-safe">
-            
+            }}
+            onEscape={() => {
+              playSound.modalClose();
+              setIsHistoryModalOpen(false);
+            }}
+          >
             {/* Cabecera del modal */}
             <div className="flex flex-col gap-2.5 px-4 py-3 bg-slate-950/90 border-b border-teal-800/60">
               <div className="flex items-center justify-between gap-2">
@@ -490,15 +509,15 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                   <div className="p-1.5 rounded-xl bg-teal-950 border border-teal-800 text-teal-400 shrink-0">
                     <History className="w-5 h-5" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 text-start">
                     <h2 className="text-sm sm:text-base font-extrabold text-white flex items-center gap-2 flex-wrap">
-                      <span className="truncate">Historial y Timeline de la Partida</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-teal-950 text-teal-300 border border-teal-800 font-mono tabular-nums shrink-0">
-                        {unifiedItems.length} registros
+                      <span className="truncate">{t.chatLog.modalTitle}</span>
+                      <span className="text-xs text-teal-300 font-mono tabular-nums shrink-0">
+                        · {unifiedItems.length} {t.chatLog.modalRecordsSuffix}
                       </span>
                     </h2>
                     <p className="text-[11px] text-slate-400 truncate">
-                      Registro cronológico de hitos clave, chat cooperativo y acciones
+                      {t.chatLog.modalSubtitle}
                     </p>
                   </div>
                 </div>
@@ -509,9 +528,9 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.modalClose();
                     setIsHistoryModalOpen(false);
                   }}
-                  className="min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
-                  title="Cerrar historial"
-                  aria-label="Cerrar historial"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+                  title={t.chatLog.closeModalTitle}
+                  aria-label={t.chatLog.closeModalTitle}
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -525,14 +544,14 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.uiClick();
                     setModalViewMode('LOGS');
                   }}
-                  className={`py-1.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`min-h-[44px] sm:min-h-0 py-1.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                     modalViewMode === 'LOGS'
                       ? 'bg-teal-600 text-white font-bold shadow-sm'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Registros y Chat</span>
+                  <span>{t.chatLog.tabLogs}</span>
                 </button>
                 <button
                   type="button"
@@ -540,14 +559,14 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                     playSound.uiClick();
                     setModalViewMode('TIMELINE');
                   }}
-                  className={`py-1.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`min-h-[44px] sm:min-h-0 py-1.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                     modalViewMode === 'TIMELINE'
                       ? 'bg-teal-600 text-white font-bold shadow-sm'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   <Milestone className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Timeline de Hitos</span>
+                  <span>{t.chatLog.tabTimeline}</span>
                 </button>
               </div>
             </div>
@@ -556,6 +575,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
               <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
                 <GameTimelinePanel
                   logs={state.logs}
+                  tiles={state.tiles}
                   achievements={state.achievements}
                   gameResult={state.gameResult}
                   gameResultDetails={state.gameResultDetails}
@@ -564,30 +584,29 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
               </div>
             ) : (
               <>
-
             {/* Métricas y barra de búsqueda */}
             <div className="p-3 bg-slate-950/40 border-b border-slate-800 flex flex-col gap-2.5">
               {/* Tarjetas resumen */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                 <div className="px-2 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block">Total Eventos</span>
+                  <span className="text-[10px] text-slate-400 block">{t.chatLog.statTotal}</span>
                   <strong className="text-sm font-black text-white tabular-nums">{unifiedItems.length}</strong>
                 </div>
                 <div className="px-2 py-1.5 rounded-xl bg-purple-950/40 border border-purple-900/60">
-                  <span className="text-[10px] text-purple-300 block flex items-center justify-center gap-1">
-                    <Bot className="w-3 h-3 text-purple-400" /> Bots
+                  <span className="text-[10px] text-purple-300 flex items-center justify-center gap-1">
+                    <Bot className="w-3 h-3 text-purple-400" /> {t.chatLog.statBots}
                   </span>
                   <strong className="text-sm font-black text-purple-200 tabular-nums">{botEventsCount}</strong>
                 </div>
                 <div className="px-2 py-1.5 rounded-xl bg-emerald-950/40 border border-emerald-900/60">
-                  <span className="text-[10px] text-emerald-300 block flex items-center justify-center gap-1">
-                    <User className="w-3 h-3 text-emerald-400" /> Jugadores
+                  <span className="text-[10px] text-emerald-300 flex items-center justify-center gap-1">
+                    <User className="w-3 h-3 text-emerald-400" /> {t.chatLog.statPlayers}
                   </span>
                   <strong className="text-sm font-black text-emerald-200 tabular-nums">{humanEventsCount}</strong>
                 </div>
                 <div className="px-2 py-1.5 rounded-xl bg-sky-950/40 border border-sky-900/60">
-                  <span className="text-[10px] text-sky-300 block flex items-center justify-center gap-1">
-                    <MessageSquare className="w-3 h-3 text-sky-400" /> Chat
+                  <span className="text-[10px] text-sky-300 flex items-center justify-center gap-1">
+                    <MessageSquare className="w-3 h-3 text-sky-400" /> {t.chatLog.statChat}
                   </span>
                   <strong className="text-sm font-black text-sky-200 tabular-nums">{state.chatMessages.length}</strong>
                 </div>
@@ -597,19 +616,20 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
               <div className="flex flex-col sm:flex-row gap-2 items-center justify-between">
                 {/* Input de búsqueda */}
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Buscar bot, jugador o acción..."
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-7 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-teal-500"
+                    placeholder={t.chatLog.searchPlaceholder}
+                    className="w-full min-h-[44px] sm:min-h-0 bg-slate-900 border border-slate-700 rounded-xl ps-8 pe-8 py-1 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-teal-500"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                      aria-label={t.historySidebar.clearSearch}
+                      className="absolute end-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -624,11 +644,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       playSound.uiClick();
                       setModalFilter('ALL');
                     }}
-                    className={`px-2 py-1 rounded-lg font-medium transition-colors shrink-0 ${
+                    className={`min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg font-medium transition-colors shrink-0 ${
                       modalFilter === 'ALL' ? 'bg-teal-600 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-800'
                     }`}
                   >
-                    Todos
+                    {t.chatLog.modalFilterAll}
                   </button>
                   <button
                     type="button"
@@ -636,11 +656,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       playSound.uiClick();
                       setModalFilter('BOTS');
                     }}
-                    className={`px-2 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                    className={`min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
                       modalFilter === 'BOTS' ? 'bg-purple-700 text-white' : 'text-purple-300 hover:text-white hover:bg-purple-950/50'
                     }`}
                   >
-                    <Bot className="w-3 h-3" /> Solo Bots
+                    <Bot className="w-3 h-3" /> {t.chatLog.modalFilterBots}
                   </button>
                   <button
                     type="button"
@@ -648,11 +668,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       playSound.uiClick();
                       setModalFilter('PLAYERS');
                     }}
-                    className={`px-2 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                    className={`min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
                       modalFilter === 'PLAYERS' ? 'bg-emerald-700 text-white' : 'text-emerald-300 hover:text-white hover:bg-emerald-950/50'
                     }`}
                   >
-                    <User className="w-3 h-3" /> Jugadores
+                    <User className="w-3 h-3" /> {t.chatLog.modalFilterPlayers}
                   </button>
                   <button
                     type="button"
@@ -660,11 +680,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       playSound.uiClick();
                       setModalFilter('CHAT');
                     }}
-                    className={`px-2 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                    className={`min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
                       modalFilter === 'CHAT' ? 'bg-sky-700 text-white' : 'text-sky-300 hover:text-white hover:bg-sky-950/50'
                     }`}
                   >
-                    <MessageSquare className="w-3 h-3" /> Chat
+                    <MessageSquare className="w-3 h-3" /> {t.chatLog.modalFilterChat}
                   </button>
                   <button
                     type="button"
@@ -672,11 +692,11 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       playSound.uiClick();
                       setModalFilter('COMMONS');
                     }}
-                    className={`px-2 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
+                    className={`min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1 shrink-0 ${
                       modalFilter === 'COMMONS' ? 'bg-emerald-800 text-white' : 'text-emerald-400 hover:text-white hover:bg-emerald-950/50'
                     }`}
                   >
-                    <Trees className="w-3 h-3" /> Comunalizaciones
+                    <Trees className="w-3 h-3" /> {t.chatLog.modalFilterCommons}
                   </button>
                 </div>
               </div>
@@ -686,7 +706,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
             <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2">
               {modalFilteredItems.length === 0 ? (
                 <div className="py-12 text-center text-slate-400 text-xs italic">
-                  No se encontraron eventos coincidentes con los filtros aplicados.
+                  {t.chatLog.emptyModal}
                 </div>
               ) : (
                 modalFilteredItems.map((item) => (
@@ -702,7 +722,7 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                       {item.actor.charAt(0).toUpperCase()}
                     </div>
 
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 text-start">
                       <div className="flex items-center gap-1.5 flex-wrap pb-0.5">
                         <strong className="text-slate-100 font-bold">
                           {item.actor}
@@ -710,15 +730,15 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
 
                         {item.isBot ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-950 text-purple-300 border border-purple-800">
-                            <Bot className="w-3 h-3 text-purple-400" /> Bot
+                            <Bot className="w-3 h-3 text-purple-400" /> {t.chatLog.roleBot}
                           </span>
                         ) : item.isHuman ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">
-                            <User className="w-3 h-3 text-emerald-400" /> Jugador
+                            <User className="w-3 h-3 text-emerald-400" /> {t.chatLog.rolePlayer}
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-                            Sistema
+                            {t.chatLog.roleSystem}
                           </span>
                         )}
 
@@ -728,8 +748,8 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
                           </span>
                         )}
 
-                        <span className="text-[11px] text-slate-400 font-mono tabular-nums ml-auto shrink-0">
-                          Ronda {item.round} · {item.timestamp}
+                        <span className="text-[11px] text-slate-400 font-mono tabular-nums ms-auto shrink-0">
+                          {t.common.round} {item.round} · {item.timestamp}
                         </span>
                       </div>
 
@@ -746,24 +766,28 @@ export const GameChatLog: React.FC<GameChatLogProps> = ({
 
             {/* Pie del modal */}
             <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-              <span>Mostrando {modalFilteredItems.length} de {unifiedItems.length} eventos</span>
+              <span>
+                {t.chatLog.showingEvents
+                  .replace('{shown}', String(modalFilteredItems.length))
+                  .replace('{total}', String(unifiedItems.length))}
+              </span>
               <button
                 type="button"
                 onClick={() => {
                   playSound.modalClose();
                   setIsHistoryModalOpen(false);
                 }}
-                className="min-h-[44px] sm:min-h-[34px] px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs transition-colors"
+                className="min-h-[44px] px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs transition-colors"
               >
-                Cerrar
+                {t.chatLog.closeBtn}
               </button>
             </div>
               </>
             )}
 
-          </div>
-        </div>
-      )}
+          </ModalFrame>
+        )}
+      </AnimatePresence>
     </>
   );
 };

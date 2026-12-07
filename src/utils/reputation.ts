@@ -12,6 +12,7 @@ import {
   ReputationEvent,
   ReputationTierId
 } from '../types/game';
+import { getCurrentDict } from '../i18n';
 
 export const MIN_NEIGHBORHOOD_REPUTATION = -20;
 export const MAX_NEIGHBORHOOD_REPUTATION = 20;
@@ -46,13 +47,14 @@ export function getReputationProfile(
   playerOrScore: Character | number | undefined
 ): ReputationProfile {
   const score = getReputationScore(playerOrScore);
+  const repDict = getCurrentDict().reputation;
 
   if (score >= 10) {
     return {
       score,
       tierId: 'EXEMPLARY',
-      label: 'Referente Vecinal',
-      shortDesc: 'Máxima confianza barrial: -2 coste en transacciones y voto doble (2.0x).',
+      label: repDict.tierExemplar,
+      shortDesc: repDict.tierExemplarDesc,
       transactionCostDelta: -2,
       voteWeight: 2.0,
       trustPercent: 95,
@@ -64,8 +66,8 @@ export function getReputationProfile(
     return {
       score,
       tierId: 'TRUSTED',
-      label: 'Vecina Fiable',
-      shortDesc: 'Alta confianza vecinal: -1 coste en transacciones y peso de voto 1.5x.',
+      label: repDict.tierTrusted,
+      shortDesc: repDict.tierTrustedDesc,
       transactionCostDelta: -1,
       voteWeight: 1.5,
       trustPercent: 82,
@@ -77,8 +79,8 @@ export function getReputationProfile(
     return {
       score,
       tierId: 'NEUTRAL',
-      label: 'Neutral',
-      shortDesc: 'Confianza estándar en el barrio: precios base y voto 1.0x.',
+      label: repDict.tierNeutral,
+      shortDesc: repDict.tierNeutralDesc,
       transactionCostDelta: 0,
       voteWeight: 1.0,
       trustPercent: 65,
@@ -90,8 +92,8 @@ export function getReputationProfile(
     return {
       score,
       tierId: 'SUSPECT',
-      label: 'Recelo Vecinal',
-      shortDesc: 'Baja confianza barrial: +1 recargo en transacciones y voto reducido (0.75x).',
+      label: repDict.tierWary,
+      shortDesc: repDict.tierWaryDesc,
       transactionCostDelta: 1,
       voteWeight: 0.75,
       trustPercent: 42,
@@ -102,8 +104,8 @@ export function getReputationProfile(
   return {
     score,
     tierId: 'DISTRUSTED',
-    label: 'Egoísta',
-    shortDesc: 'Desconfianza vecinal severa: +2 recargo en transacciones y voto mínimo (0.5x).',
+    label: repDict.tierSelfish,
+    shortDesc: repDict.tierSelfishDesc,
     transactionCostDelta: 2,
     voteWeight: 0.5,
     trustPercent: 20,

@@ -1,6 +1,6 @@
 /**
  * languages.ts
- * Catálogo oficial de los 17 idiomas soportados en Commonspoly Edición Verde.
+ * Catálogo oficial de los 17 idiomas soportados en Commonspoly Edición Original.
  */
 
 import { LanguageCode, LanguageMeta } from './types';

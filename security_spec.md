@@ -5,17 +5,18 @@
 2. **Ownership & Verified Identity**: Writes to `/leaderboard/{userId}`, `/dailyChallenges/{challengeDate}/entries/{userId}`, `/rooms/{roomId}`, and `/rooms/{roomId}/actions/{actionId}` require `request.auth != null && request.auth.token.email_verified == true`.
 3. **Zero PII Exposure**: Public leaderboard and multiplayer collections contain strictly allowlisted non-PII gameplay keys (`keys().hasAll(...)` + `keys().hasOnly(...)`).
 4. **Monotonic Personal Best (Global & Daily)**: Updates to `/leaderboard/{userId}` and `/dailyChallenges/{challengeDate}/entries/{userId}` are permitted only when strictly improving `efficiencyPct`, or faster `round`, or higher `totalCooperativeActions`, keeping `uid`, `challengeDate` (for daily), and `createdAt` immutable.
-5. **Multiplayer Room Host Authority & Terminal State Locking**:
+5. **Multiplayer Room Host Authority, Migration & Terminal State Locking**:
    - Room IDs must match `^room_[A-Z0-9]{4,8}$`.
    - Once a room reaches `status == 'FINISHED'`, all subsequent updates are rejected (`existing().status != 'FINISHED'`).
-   - `hostUid`, `roomCode`, `difficulty`, `rulesetMode`, `maxPlayers`, `isPublic`, and `createdAt` are immutable after room creation.
-   - Only `hostUid` may advance `stateVersion`, `phase`, `round`, `activePlayerIndex`, `activeModal`, `currentGlobalCardId`, `currentSituationCardId`, `recentChats` (max 8 entries), `tileStates`, `playersSummary`, `speculatorsSummary`, or `gameResult`.
-   - Non-host guests may only join a `WAITING` room with capacity (`memberUids.size() < maxPlayers`), update their own `members` ready/character selection while `WAITING`, or leave a non-finished room.
+   - `roomCode`, `difficulty`, `rulesetMode`, `maxPlayers`, `isPublic`, and `createdAt` are immutable after room creation.
+   - Only `hostUid` may advance `stateVersion`, `hostHeartbeatAt`, `phase`, `round`, `activePlayerIndex`, `activeModal`, `currentGlobalCardId`, `currentSituationCardId`, `weatherMode`, `weatherIntensityPct`, `activeCrisisId`, `activeCrisisTurns`, `activeDecisionId`, `activeDecisionVotesCount`, `disconnectedUids`, `recentChats` (max 12 timestamped entries), `tileStates`, `playersSummary`, `speculatorsSummary`, or `gameResult`.
+   - Controlled Host Migration: An existing `memberUids` participant may claim `hostUid` only when the previous host has left `memberUids` or `request.time > existing().hostHeartbeatAt + duration.value(25, 's')`, setting `hostHeartbeatAt == request.time`. When the host leaves cleanly while members remain, `leaveMultiplayerRoom` transfers `hostUid` atomically to the next member.
+   - Non-host guests may only join a `WAITING` room with capacity (`memberUids.size() < maxPlayers`), update their own `members` ready/character selection while `WAITING`, leave a non-finished room, or trigger a legitimate timed-out host migration.
 6. **Master Gate & Zero-Get List Queries on Room Actions**:
    - Creating or reading an action under `/rooms/{roomId}/actions/{actionId}` verifies `request.auth.uid in room.memberUids` and `incoming().hostUid == room.hostUid` via `get()`.
    - Updating an action is restricted solely to the room `hostUid` flipping `processed` from `false` to `true`.
    - `list` queries on `/rooms/{roomId}/actions` enforce `resource.data.hostUid == request.auth.uid` with `limit <= 25` and zero `get()` calls.
-7. **Server Timestamp Integrity & Non-Deletable Logs**: All `createdAt`/`updatedAt` timestamps must match `request.time`. Client deletes are denied across all collections.
+7. **Server Timestamp Integrity & Non-Deletable Logs**: All `createdAt`/`updatedAt`/`hostHeartbeatAt` timestamps must match `request.time` on mutation. Client deletes are denied across all collections.
 
 ## 2. Adversarial "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
 1. **Unauthenticated Create**: Writing `/leaderboard/user_1`, `/dailyChallenges/2026-11-22/entries/user_1`, or `/rooms/room_ABC123` with `request.auth == null`.
@@ -24,9 +25,9 @@
 4. **Shadow / Ghost Field Injection**: Adding `{ email: "leak@example.com" }` or `{ isAdmin: true }` to leaderboard or room documents.
 5. **Daily Challenge Date Poisoning**: Writing `/dailyChallenges/not-a-date/entries/uid_A` or mismatching `incoming().challengeDate`.
 6. **Daily Score Downgrade Attack**: Updating `/dailyChallenges/2026-11-22/entries/uid_A` with lower `efficiencyPct`.
-7. **Multiplayer Room Host Hijack**: Guest member attempting to update `hostUid` or `tileStates` during `PLAYING`.
+7. **Multiplayer Room Premature Host Hijack**: Guest member attempting to take over `hostUid` while the host is still in `memberUids` and `hostHeartbeatAt` is fresh (`<= 25s`), or mutating `tileStates` during `PLAYING`.
 8. **Terminal State Mutation**: Attempting to update `/rooms/room_ABC123` after `status == 'FINISHED'`.
 9. **Capacity Overflow Join**: A 5th player attempting to join a `maxPlayers == 4` room.
 10. **Non-Member Action Injection**: A user not in `room.memberUids` attempting to create `/rooms/room_ABC123/actions/act_1`.
 11. **Guest Marking Action Processed**: A non-host room member attempting `updateDoc` `{ processed: true }` on `/rooms/room_ABC123/actions/act_1`.
-12. **Client-Spoofed Timestamp & Delete Attack**: Passing `createdAt != request.time` or calling `deleteDoc` on any collection.
+12. **Client-Spoofed Timestamp & Delete Attack**: Passing `createdAt != request.time` or `hostHeartbeatAt != request.time`, or calling `deleteDoc` on any collection.

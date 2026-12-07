@@ -150,11 +150,11 @@ varying vec3 vGiWorldNormal;`
   vec3 giIrradiance = mix( uGiGroundColor, uGiSkyColor, giUpMix );
   float giSunScatter = pow( max( 0.0, dot( giN, giSunDir ) ), 1.6 );
   float giAgoraDist = length( vGiWorldPos.xz );
-  float giAgoraBounce = exp( -0.14 * giAgoraDist ) * uGiAgoraGlowStrength;
+  float giAgoraBounce = exp( -0.24 * giAgoraDist ) * uGiAgoraGlowStrength;
 
   vec3 giDiffuseBoost = diffuseColor.rgb * (
-    giIrradiance * ( uGiStrength * ${giWeight.toFixed(3)} ) +
-    uGiSunBounceColor * ( giSunScatter * uGiStrength * 0.42 * ${giWeight.toFixed(3)} ) +
+    giIrradiance * ( uGiStrength * 0.72 * ${giWeight.toFixed(3)} ) +
+    uGiSunBounceColor * ( giSunScatter * uGiStrength * 0.30 * ${giWeight.toFixed(3)} ) +
     uGiAgoraGlowColor * ( giAgoraBounce * ${giWeight.toFixed(3)} )
   );
   reflectedLight.indirectDiffuse += giDiffuseBoost;

@@ -80,7 +80,7 @@ export const COLOR_VISION_OPTIONS: Array<{
     mode: 'STANDARD',
     label: 'Estándar',
     shortLabel: 'Estándar',
-    description: 'Paleta verde, azul y rosa original de Commonspoly Edición Verde.'
+    description: 'Paleta verde, azul y rosa original de Commonspoly Edición Original.'
   },
   {
     mode: 'PROTANOPIA',
@@ -113,7 +113,7 @@ const PALETTES: Record<ColorVisionMode, AccessibilityPalette> = {
     mode: 'STANDARD',
     label: 'Estándar',
     shortLabel: 'Estándar',
-    description: 'Paleta original Commonspoly Edición Verde.',
+    description: 'Paleta original Commonspoly Edición Original.',
     tileGoodHex: {
       HEALTH: 0x9333ea,
       URBAN: 0xea580c,

@@ -72,6 +72,11 @@ export const CareerStatsModal: React.FC<CareerStatsModalProps> = ({
             setConfirmReset(false);
             onClose();
           }}
+          onEscape={() => {
+            playSound.modalClose();
+            setConfirmReset(false);
+            onClose();
+          }}
         >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">

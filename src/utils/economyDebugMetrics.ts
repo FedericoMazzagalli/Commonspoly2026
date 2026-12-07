@@ -31,6 +31,8 @@ import {
   getSpeculatorTilePressureChance,
   resolveSpeculatorStepDistribution
 } from './probabilitySandbox';
+import { getCurrentDict, getCurrentLanguage } from '../i18n';
+import { getLocalizedSpeculatorName, getLocalizedTileName } from '../i18n/content';
 
 export type SpeculatorStepOutcome =
   | 'VULNERABLE_PLAYER'
@@ -221,12 +223,19 @@ export interface EconomyDebugSnapshot {
   tileRows: CooperativeTileEconomyRow[];
 }
 
-const GOOD_TYPE_LABELS: Record<GoodType, string> = {
-  HEALTH: 'Salud',
-  URBAN: 'Urbanismo',
-  KNOWLEDGE: 'Conocimiento',
-  ENVIRONMENT: 'Medioambiente'
-};
+function getGoodTypeLabel(goodType: GoodType): string {
+  const c = getCurrentDict().common;
+  switch (goodType) {
+    case 'HEALTH':
+      return c.health;
+    case 'URBAN':
+      return c.urban;
+    case 'KNOWLEDGE':
+      return c.knowledge;
+    case 'ENVIRONMENT':
+      return c.environment;
+  }
+}
 
 function getDetentionChancePctForDifficulty(difficulty: DifficultyLevel): number {
   if (difficulty === 'MAD_MAX') return 25;
@@ -235,10 +244,11 @@ function getDetentionChancePctForDifficulty(difficulty: DifficultyLevel): number
 }
 
 function getBoardSideLabel(tileId: number): string {
-  if (tileId >= 0 && tileId <= 9) return 'Lado Sur';
-  if (tileId >= 10 && tileId <= 19) return 'Lado Este';
-  if (tileId >= 20 && tileId <= 29) return 'Lado Norte';
-  return 'Lado Oeste';
+  const d = getCurrentDict().debug;
+  if (tileId >= 0 && tileId <= 9) return d.sideSouth;
+  if (tileId >= 10 && tileId <= 19) return d.sideEast;
+  if (tileId >= 20 && tileId <= 29) return d.sideNorth;
+  return d.sideWest;
 }
 
 export const SPECULATOR_TRAJECTORY_COLORS = [
@@ -356,23 +366,31 @@ function buildDangerHeatmap(
       intendedByCount
     };
 
+    const lang = getCurrentLanguage();
+    const d = getCurrentDict().debug;
     const tile = tiles.find(t => t.id === tileId);
-    const tileName = tile?.name ?? `Casilla ${tileId}`;
-    let summaryLabel = 'Paso probable 1d6';
+    const tileName = getLocalizedTileName(
+      tileId,
+      tile?.name ?? `${d.tileLabelPrefix} ${tileId}`,
+      lang
+    );
+    let summaryLabel = d.hotspotProbStep;
     if (tier === 'PROTECTED') {
-      summaryLabel = 'Protegida (2+ fichas)';
+      summaryLabel = d.hotspotProtected;
     } else if (inRangeAttackIntendedCount > 0) {
-      summaryLabel = `Objetivo de ataque (${inRangeAttackIntendedCount} ${
-        inRangeAttackIntendedCount > 1 ? 'bots' : 'bot'
-      })`;
+      summaryLabel = d.hotspotAttackTarget.replace(
+        '{count}',
+        String(inRangeAttackIntendedCount)
+      );
     } else if (inRangeAttackSteps > 0) {
-      summaryLabel = 'Jugadora aislada al alcance 1d6';
+      summaryLabel = d.hotspotIsolatedInRange;
     } else if (chaseOrMidpointIntendedCount > 0) {
-      summaryLabel = `Ruta prevista (${chaseOrMidpointIntendedCount} ${
-        chaseOrMidpointIntendedCount > 1 ? 'bots' : 'bot'
-      })`;
+      summaryLabel = d.hotspotPlannedRoute.replace(
+        '{count}',
+        String(chaseOrMidpointIntendedCount)
+      );
     } else if (hitChancePct >= 30) {
-      summaryLabel = 'Cruce de rutas 1d6';
+      summaryLabel = d.hotspotRouteCross;
     }
 
     dangerHotspots.push({
@@ -443,7 +461,14 @@ function analyzeSpeculatorRouting(state: GameEngineState): SpeculatorRoutingAnal
       prob: number;
     } | null = null;
 
+    const lang = getCurrentLanguage();
+    const d = getCurrentDict().debug;
     const currentTile = state.tiles.find(t => t.id === spec.position);
+    const currentTileName = getLocalizedTileName(
+      spec.position,
+      currentTile?.name ?? `${d.tileLabelPrefix} ${spec.position}`,
+      lang
+    );
     const currentOccupantsCount =
       state.players.filter(p => !p.inAgora && p.position === spec.position).length +
       state.speculators.filter(s => s.position === spec.position).length;
@@ -456,7 +481,11 @@ function analyzeSpeculatorRouting(state: GameEngineState): SpeculatorRoutingAnal
       }
 
       const tile = state.tiles.find(t => t.id === targetPos);
-      const tileName = tile?.name ?? `Casilla ${targetPos}`;
+      const tileName = getLocalizedTileName(
+        targetPos,
+        tile?.name ?? `${d.tileLabelPrefix} ${targetPos}`,
+        lang
+      );
       const playersOnTile = state.players.filter(p => !p.inAgora && p.position === targetPos);
       const occupantNames = playersOnTile.map(p => p.name);
 
@@ -555,7 +584,11 @@ function analyzeSpeculatorRouting(state: GameEngineState): SpeculatorRoutingAnal
           nearestIsolatedBeyond = {
             player: playersHere[0],
             tileId: lookPos,
-            tileName: tile?.name ?? `Casilla ${lookPos}`,
+            tileName: getLocalizedTileName(
+              lookPos,
+              tile?.name ?? `${d.tileLabelPrefix} ${lookPos}`,
+              lang
+            ),
             distance: dist
           };
           break;
@@ -567,7 +600,7 @@ function analyzeSpeculatorRouting(state: GameEngineState): SpeculatorRoutingAnal
     if (isFrozen) {
       intendedTarget = {
         tileId: spec.position,
-        tileName: currentTile?.name ?? `Casilla ${spec.position}`,
+        tileName: currentTileName,
         distance: 0,
         reason: 'EXPECTED_MIDPOINT',
         inCurrentRollRange: false,
@@ -620,7 +653,11 @@ function analyzeSpeculatorRouting(state: GameEngineState): SpeculatorRoutingAnal
       const midpointTile = state.tiles.find(t => t.id === midpointId);
       intendedTarget = {
         tileId: midpointId,
-        tileName: midpointTile?.name ?? `Casilla ${midpointId}`,
+        tileName: getLocalizedTileName(
+          midpointId,
+          midpointTile?.name ?? `${d.tileLabelPrefix} ${midpointId}`,
+          lang
+        ),
         distance: expectedStep,
         reason: 'EXPECTED_MIDPOINT',
         inCurrentRollRange: true,
@@ -635,21 +672,21 @@ function analyzeSpeculatorRouting(state: GameEngineState): SpeculatorRoutingAnal
     const priorPct = Math.round(priorSpeculatorHitProb * 1000) / 10;
     const attackPriorityNote =
       isFrozen
-        ? 'Congelado por Probability Sandbox (sin ataque)'
+        ? d.priorityFrozen
         : sIdx === 0
-        ? 'Orden #1 · Evalúa ataque primero (sin bloqueo previo)'
+        ? d.priorityFirst
         : priorPct > 0
-        ? `Orden #${sIdx + 1} · Supeditado si bot previo impacta (${priorPct}% bloqueo)`
-        : `Orden #${sIdx + 1} · Activo (bots previos sin objetivo en 1d6)`;
+        ? d.prioritySubordinate.replace('{order}', String(sIdx + 1)).replace('{pct}', String(priorPct))
+        : d.priorityActive.replace('{order}', String(sIdx + 1));
 
     priorSpeculatorHitProb = 1 - (1 - priorSpeculatorHitProb) * (1 - hitChance);
 
     return {
       speculatorId: spec.id,
-      speculatorName: spec.name,
+      speculatorName: getLocalizedSpeculatorName(spec, lang),
       orderIndex: sIdx + 1,
       position: spec.position,
-      currentTileName: currentTile?.name ?? `Casilla ${spec.position}`,
+      currentTileName,
       boardSideLabel: getBoardSideLabel(spec.position),
       pathingLogicLabel: stepDist.logicLabel,
       attackPriorityNote,
@@ -885,9 +922,10 @@ export function computeEconomyDebugSnapshot(state: GameEngineState): EconomyDebu
       ).toFixed(1)
     );
 
+    const lang = getCurrentLanguage();
     return {
       tileId: tile.id,
-      name: tile.name,
+      name: getLocalizedTileName(tile.id, tile.name, lang),
       category: tile.category,
       goodType: tile.goodType,
       state: tileState,
@@ -951,7 +989,7 @@ export function computeEconomyDebugSnapshot(state: GameEngineState): EconomyDebu
 
     return {
       goodType,
-      label: GOOD_TYPE_LABELS[goodType],
+      label: getGoodTypeLabel(goodType),
       totalTiles: rows.length,
       commonCount,
       publicCount,
@@ -1068,7 +1106,7 @@ export function computeEconomyDebugSnapshot(state: GameEngineState): EconomyDebu
       legitimacyProgressPct,
       avgPlayerWellness,
       avgPlayerReputation,
-      activePlayerName: activePlayer?.name ?? 'Jugadora',
+      activePlayerName: activePlayer?.name ?? getCurrentDict().common.playerFallback,
       activePlayerRepDelta: activeRepProfile.transactionCostDelta,
       activePlayerVoteWeight: activeRepProfile.voteWeight,
       transformableTilesCount: transformableRows.length,

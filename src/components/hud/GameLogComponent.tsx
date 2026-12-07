@@ -30,6 +30,8 @@ import {
 } from '../../types/game';
 import { playSound } from '../../utils/audio';
 import { useSwipeToDismiss } from '../ui/MotionPrimitives';
+import { useI18n } from '../../i18n';
+import { getLocalizedActorName, getLocalizedLogMessage } from '../../i18n/content';
 
 interface GameLogComponentProps {
   state: GameEngineState;
@@ -46,6 +48,16 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
   onToggleMinimize,
   variant = 'floating'
 }) => {
+  const { t, language } = useI18n();
+  const tRef = useRef(t);
+  tRef.current = t;
+  const goodLabels = {
+    HEALTH: t.common.health,
+    URBAN: t.common.urban,
+    KNOWLEDGE: t.common.knowledge,
+    ENVIRONMENT: t.common.environment
+  };
+
   const isSheet = variant === 'sheet';
   const [internalMinimized, setInternalMinimized] = useState(true);
   const isMinimized = isSheet ? false : (controlledMinimized ?? internalMinimized);
@@ -72,10 +84,10 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
 
   // Métricas colectivas en vivo calculadas desde el estado del gameEngine
   const resourceTiles = state.tiles.filter(
-    t => t.category === 'RESOURCE' || t.category === 'AGORA_ENTRY'
+    tile => tile.category === 'RESOURCE' || tile.category === 'AGORA_ENTRY'
   );
-  const commonCount = resourceTiles.filter(t => t.state === 'COMMON').length;
-  const privateCount = resourceTiles.filter(t => t.state === 'PRIVATE').length;
+  const commonCount = resourceTiles.filter(tile => tile.state === 'COMMON').length;
+  const privateCount = resourceTiles.filter(tile => tile.state === 'PRIVATE').length;
   const totalLegitimacy = state.players.reduce((sum, p) => sum + p.legitimacy, 0);
   const requiredLegitimacy = state.players.length * 10;
   const currentDetainedIds = state.players.filter(p => p.isDetained).map(p => p.id);
@@ -86,6 +98,7 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
     const prev = prevMonitorRef.current;
     const newSynthetic: GameLogEntry[] = [];
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const cl = tRef.current.coopLog;
 
     // Reiniciar eventos sintéticos si inicia nueva partida desde setup/title
     if (prev.phase !== state.phase && (state.phase === 'TITLE' || state.phase === 'SETUP')) {
@@ -116,7 +129,7 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
               timestamp: nowTime,
               actor: freed.name,
               actorColor: freed.color,
-              message: `${freed.name} ha recuperado la libertad y se reincorpora a la acción colectiva.`,
+              message: `${freed.name} · ${cl.freedActor}`,
               type: 'SUCCESS',
               category: 'COOPERATIVE',
               cooperativeAction: 'RESCUE',
@@ -133,8 +146,8 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
         id: `coop_agora_ready_${state.round}_${Date.now()}`,
         round: state.round,
         timestamp: nowTime,
-        actor: 'Comunidad',
-        message: `¡Umbral colectivo alcanzado (${totalLegitimacy}/${requiredLegitimacy} Legitimidad)! El Ágora Central está abierta para la Insurrección.`,
+        actor: cl.communityActor,
+        message: `${cl.agoraOpenMsg} (${totalLegitimacy}/${requiredLegitimacy})`,
         type: 'SUCCESS',
         category: 'COOPERATIVE',
         cooperativeAction: 'SOLIDARITY',
@@ -148,8 +161,8 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
         id: `coop_zero_private_${state.round}_${Date.now()}`,
         round: state.round,
         timestamp: nowTime,
-        actor: 'Sociedad Común',
-        message: '¡Cero bienes privatizados en el tablero! Todos los recursos son ya Públicos o Comunes.',
+        actor: cl.commonSocietyActor,
+        message: cl.zeroPrivateMsg,
         type: 'SUCCESS',
         category: 'COOPERATIVE',
         cooperativeAction: 'COMMON_UNLOCK',
@@ -259,24 +272,24 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
   const getActionBadgeLabel = (action?: CooperativeActionType) => {
     switch (action) {
       case 'RESCUE':
-        return 'Rescate';
+        return t.coopLog.badgeRescue;
       case 'COLLECTIVE_VOTE':
-        return 'Voto Colectivo';
+        return t.coopLog.badgeVote;
       case 'PROTECTION':
-        return 'Protección';
+        return t.coopLog.badgeProtection;
       case 'COMMON_UNLOCK':
-        return 'Común';
+        return t.coopLog.badgeCommon;
       case 'PUBLIC_UNLOCK':
       case 'BUROCRACIA':
-        return 'Público';
+        return t.coopLog.badgePublic;
       case 'AGORA_INSURRECTION':
-        return 'Ágora';
+        return t.coopLog.badgeAgora;
       case 'CROWDFUND':
-        return 'Apoyo';
+        return t.coopLog.badgeCrowdfund;
       case 'SOLIDARITY':
-        return 'Colectivo';
+        return t.coopLog.badgeSolidarity;
       default:
-        return 'Logro';
+        return t.coopLog.badgeDefault;
     }
   };
 
@@ -294,11 +307,11 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
         <div className="px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-800 flex items-center justify-between text-xs text-slate-300 tabular-nums">
           <span className="flex items-center gap-1.5 text-emerald-300 font-semibold">
             <Trees className="w-3.5 h-3.5" />
-            {commonCount}/{resourceTiles.length} Comunes
+            {commonCount}/{resourceTiles.length} {t.coopLog.commonsSuffix}
           </span>
           <span className="flex items-center gap-1.5 text-amber-300 font-semibold">
             <Award className="w-3.5 h-3.5" />
-            {totalLegitimacy}/{requiredLegitimacy} Legit.
+            {totalLegitimacy}/{requiredLegitimacy} {t.coopLog.legitSuffix}
           </span>
         </div>
 
@@ -323,7 +336,7 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
                       className="truncate text-white"
                       style={{ color: log.actorColor || undefined }}
                     >
-                      {log.actor}
+                      {getLocalizedActorName(log.actor, language)}
                     </span>
                     {log.cooperativeAction && (
                       <span className="px-1.5 py-0.5 rounded bg-slate-800/80 text-teal-300 text-[9px] font-semibold shrink-0">
@@ -335,17 +348,19 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
                   <div className="flex items-center gap-1 text-slate-400 tabular-nums text-[10px] shrink-0">
                     <Clock className="w-3 h-3" />
                     <span>
-                      R{log.round} · {log.timestamp}
+                      {t.chatHistoryPanel.roundShort}{log.round} · {log.timestamp}
                     </span>
                   </div>
                 </div>
 
-                <p className="text-slate-200 pl-5">{log.message}</p>
+                <p className="text-slate-200 ps-5 text-start">
+                  {getLocalizedLogMessage(log, state.tiles, language, goodLabels)}
+                </p>
               </div>
             ))
           ) : (
             <div className="py-8 px-3 text-center text-slate-400 text-xs italic">
-              Esperando acciones colaborativas: desprivatizad bienes, protegeos o rescatad compañeras.
+              {t.coopLog.empty}
             </div>
           )}
         </div>
@@ -353,16 +368,16 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
     );
   }
 
-  // Posición en esquina inferior izquierda sin ocluir el dock central de acciones ni el temporizador
+  // Posición en esquina inferior inicial sin ocluir el dock central de acciones ni el temporizador
   const bottomOffsetClass = isDockCollapsed
     ? 'bottom-20 md:bottom-20'
     : 'bottom-52 md:bottom-44';
 
   return (
     <motion.aside
-      aria-label="Registro de Eventos Cooperativos"
+      aria-label={t.coopLog.ariaLabel}
       style={{ x: swipeX, y: swipeY }}
-      className={`pointer-events-auto fixed ${bottomOffsetClass} left-3 md:left-6 z-20 w-68 md:w-72 lg:w-80 max-w-[34vw] lg:max-w-[82vw] select-none transition-all duration-300 ${touchActionClass}`}
+      className={`pointer-events-auto fixed ${bottomOffsetClass} start-3 md:start-6 z-20 w-68 md:w-72 lg:w-80 max-w-[34vw] lg:max-w-[82vw] select-none transition-all duration-300 ${touchActionClass}`}
       {...swipeHandlers}
     >
       <div className="bg-slate-950/75 hover:bg-slate-950/88 border border-teal-700/50 hover:border-teal-500/75 rounded-2xl hud-surface overflow-hidden text-slate-100 transition-colors">
@@ -371,11 +386,11 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
           type="button"
           onClick={handleToggleMinimize}
           aria-expanded={!isMinimized}
-          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-3 py-2 bg-slate-900/75 border-b border-teal-800/35 cursor-pointer text-xs text-left"
+          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-3 py-2 bg-slate-900/75 border-b border-teal-800/35 cursor-pointer text-xs text-start"
         >
           <div className="flex items-center gap-2 font-bold text-teal-300 min-w-0">
             <ScrollText className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-            <span className="truncate">Acciones Cooperativas</span>
+            <span className="truncate">{t.coopLog.title}</span>
             <span className="text-[10px] text-slate-400 font-normal tabular-nums shrink-0">
               ({cooperativeLogs.length})
             </span>
@@ -386,8 +401,8 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 shrink-0 ml-2">
-            <span className="tabular-nums">R{state.round}</span>
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-400 shrink-0 ms-2">
+            <span className="tabular-nums">{t.chatHistoryPanel.roundShort}{state.round}</span>
             <span className="p-0.5 text-slate-300">
               {isMinimized ? (
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -405,11 +420,11 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
             <div className="px-3 py-1.5 bg-slate-900/40 border-b border-slate-800/60 flex items-center justify-between text-[10px] text-slate-300 tabular-nums">
               <span className="flex items-center gap-1 text-emerald-300 font-medium">
                 <Trees className="w-3 h-3" />
-                {commonCount}/{resourceTiles.length} Comunes
+                {commonCount}/{resourceTiles.length} {t.coopLog.commonsSuffix}
               </span>
               <span className="flex items-center gap-1 text-amber-300 font-medium">
                 <Award className="w-3 h-3" />
-                {totalLegitimacy}/{requiredLegitimacy} Legit.
+                {totalLegitimacy}/{requiredLegitimacy} {t.coopLog.legitSuffix}
               </span>
             </div>
 
@@ -434,7 +449,7 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
                           className="truncate text-white"
                           style={{ color: log.actorColor || undefined }}
                         >
-                          {log.actor}
+                          {getLocalizedActorName(log.actor, language)}
                         </span>
                         {log.cooperativeAction && (
                           <span className="px-1.5 py-0.2 rounded bg-slate-800/80 text-teal-300 text-[9px] font-semibold shrink-0">
@@ -446,17 +461,19 @@ export const GameLogComponent: React.FC<GameLogComponentProps> = ({
                       <div className="flex items-center gap-1 text-slate-400 tabular-nums text-[9px] shrink-0">
                         <Clock className="w-2.5 h-2.5" />
                         <span>
-                          R{log.round} · {log.timestamp}
+                          {t.chatHistoryPanel.roundShort}{log.round} · {log.timestamp}
                         </span>
                       </div>
                     </div>
 
-                    <p className="text-slate-200/95 pl-5">{log.message}</p>
+                    <p className="text-slate-200/95 ps-5 text-start">
+                      {getLocalizedLogMessage(log, state.tiles, language, goodLabels)}
+                    </p>
                   </div>
                 ))
               ) : (
                 <div className="py-5 px-2 text-center text-slate-400 text-[11px] italic">
-                  Esperando acciones colaborativas: desprivatizad bienes, protegeos o rescatad compañeras.
+                  {t.coopLog.empty}
                 </div>
               )}
 

@@ -24,6 +24,7 @@ import { BarChart3, Shield, TrendingDown, TrendingUp, Users, X } from 'lucide-re
 import { GameEngineState, GoodType } from '../../types/game';
 import { playSound } from '../../utils/audio';
 import { HudPanelMotion } from '../ui/MotionPrimitives';
+import { useI18n } from '../../i18n';
 
 interface CollectiveImpactHUDProps {
   isOpen: boolean;
@@ -66,7 +67,8 @@ const ImpactChartTooltip: React.FC<{
   payload?: CustomTooltipPayloadItem[];
   label?: string;
   mode: ImpactTab;
-}> = ({ active, payload, label, mode }) => {
+  tilesUnit: string;
+}> = ({ active, payload, label, mode, tilesUnit }) => {
   if (!active || !payload || payload.length === 0) return null;
   const firstPayload = payload[0]?.payload;
 
@@ -92,7 +94,7 @@ const ImpactChartTooltip: React.FC<{
             <span className="text-slate-300">{entry.name}</span>
             <span className="font-bold text-white">
               {entry.value}
-              {mode === 'efficiency' ? '%' : ' casillas'}
+              {mode === 'efficiency' ? '%' : ` ${tilesUnit}`}
             </span>
           </div>
         ))}
@@ -101,18 +103,13 @@ const ImpactChartTooltip: React.FC<{
   );
 };
 
-const SECTOR_META: Array<{ key: GoodType; label: string }> = [
-  { key: 'ENVIRONMENT', label: 'Medioambiente' },
-  { key: 'HEALTH', label: 'Salud' },
-  { key: 'URBAN', label: 'Urbano' },
-  { key: 'KNOWLEDGE', label: 'Conocimiento' }
-];
-
 export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
   isOpen,
   state,
   onClose
 }) => {
+  const { t } = useI18n();
+  const ih = t.impactHud;
   const [activeTab, setActiveTab] = useState<ImpactTab>('efficiency');
 
   useEffect(() => {
@@ -161,8 +158,12 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
     const speculatorOffensives = state.logs.filter(
       log =>
         log.type === 'HAZARD' &&
-        /especulador|privatiz|fondo|inmobiliari|tragedia/i.test(
-          `${log.actor} ${log.message}`
+        (
+          (log.i18nKey &&
+            /speculator|tragedy|bank|detention|bureaucracy/i.test(log.i18nKey)) ||
+          /especulador|privatiz|fondo|inmobiliari|tragedia/i.test(
+            `${log.actor} ${log.message}`
+          )
         )
     ).length;
 
@@ -212,9 +213,9 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
           })
         : [
             {
-              label: 'Actual',
+              label: ih.currentFallbackLabel,
               round: state.round,
-              actorName: 'Estado actual',
+              actorName: ih.currentFallbackActor,
               teamEfficiencyPct,
               commonsPurePct,
               speculatorCapturePct,
@@ -224,8 +225,15 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
             }
           ];
 
+    const sectorMeta: Array<{ key: GoodType; label: string }> = [
+      { key: 'ENVIRONMENT', label: t.common.environment },
+      { key: 'HEALTH', label: t.common.health },
+      { key: 'URBAN', label: t.common.urban },
+      { key: 'KNOWLEDGE', label: t.common.knowledge }
+    ];
+
     // Desglose por sector para BarChart
-    const sectorSeries: SectorPoint[] = SECTOR_META.map(({ key, label }) => {
+    const sectorSeries: SectorPoint[] = sectorMeta.map(({ key, label }) => {
       const catTiles = resourceTiles.filter(t => t.goodType === key);
       const catTotal = catTiles.length || 1;
       const catCommon = catTiles.filter(t => t.state === 'COMMON').length;
@@ -260,7 +268,19 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
       sectorSeries,
       efficiencyDelta
     };
-  }, [state.tiles, state.turnHistory, state.playerStats, state.logs, state.round]);
+  }, [
+    state.tiles,
+    state.turnHistory,
+    state.playerStats,
+    state.logs,
+    state.round,
+    ih.currentFallbackLabel,
+    ih.currentFallbackActor,
+    t.common.environment,
+    t.common.health,
+    t.common.urban,
+    t.common.knowledge
+  ]);
 
   const isTeamAhead = metrics.teamEfficiencyPct >= metrics.speculatorCapturePct;
 
@@ -274,8 +294,8 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
             playSound.modalClose();
             onClose();
           }}
-          ariaLabel="Collective Impact - Eficiencia del Equipo vs Especuladores"
-          className="pointer-events-auto fixed inset-x-0 bottom-0 top-auto md:inset-x-auto md:top-16 md:right-6 md:bottom-auto z-40 w-full md:w-[35rem] max-w-full md:max-w-[95vw] max-h-[84dvh] md:max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain-y bg-slate-900/95 border border-emerald-700/70 rounded-t-3xl md:rounded-2xl shadow-2xl p-4 pb-safe text-slate-100 select-none space-y-3.5"
+          ariaLabel={ih.ariaLabel}
+          className="pointer-events-auto fixed inset-x-0 bottom-0 top-auto md:inset-x-auto md:top-16 md:end-6 md:bottom-auto z-40 w-full md:w-[35rem] max-w-full md:max-w-[95vw] max-h-[84dvh] md:max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain-y bg-slate-900/95 border border-emerald-700/70 rounded-t-3xl md:rounded-2xl shadow-2xl p-4 pb-safe text-slate-100 select-none space-y-3.5"
         >
           {/* Cabecera */}
           <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-800">
@@ -284,10 +304,10 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
                 <BarChart3 className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="hud-heading text-sm font-bold text-white truncate">Collective Impact</h3>
+                <h3 className="hud-heading text-sm font-bold text-white truncate">{ih.title}</h3>
                 <p className="text-[11px] text-slate-400 truncate tabular-nums">
-                  Preservación común vs especulación · Ronda {state.round}/20 ·{' '}
-                  {state.speculators.length} especuladores activos
+                  {ih.subtitlePreservation} · {t.common.round} {state.round}/20 ·{' '}
+                  {state.speculators.length} {ih.activeSpecsSuffix}
                 </p>
               </div>
             </div>
@@ -299,8 +319,8 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
                 onClose();
               }}
               className="min-w-[44px] min-h-[44px] sm:min-w-[34px] sm:min-h-[34px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
-              aria-label="Cerrar panel Collective Impact"
-              title="Cerrar (Esc)"
+              aria-label={ih.closeAria}
+              title={t.common.closeEsc}
             >
               <X className="w-4 h-4" />
             </button>
@@ -309,7 +329,7 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
       {/* Franja KPI comparativa (sin pills, tipografía tabular) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pb-3 border-b border-slate-800/80 tabular-nums">
         <div className="space-y-0.5">
-          <div className="text-[11px] text-slate-400">Eficiencia Equipo</div>
+          <div className="text-[11px] text-slate-400">{ih.kpiTeamEff}</div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-extrabold text-emerald-400">
               {metrics.teamEfficiencyPct}%
@@ -330,19 +350,19 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
         </div>
 
         <div className="space-y-0.5">
-          <div className="text-[11px] text-slate-400">Captura Especuladora</div>
+          <div className="text-[11px] text-slate-400">{ih.kpiSpecCapture}</div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-extrabold text-rose-400">
               {metrics.speculatorCapturePct}%
             </span>
             <span className="text-[10px] text-slate-400">
-              {metrics.privateCount}/{metrics.total} priv.
+              {metrics.privateCount}/{metrics.total} {ih.kpiPrivShort}
             </span>
           </div>
         </div>
 
         <div className="space-y-0.5">
-          <div className="text-[11px] text-slate-400">Balance Común</div>
+          <div className="text-[11px] text-slate-400">{ih.kpiCommonBalance}</div>
           <div className="flex items-baseline gap-1.5">
             <span
               className={`text-lg font-extrabold ${
@@ -351,18 +371,18 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
             >
               {metrics.netBalance >= 0 ? `+${metrics.netBalance}` : metrics.netBalance}
             </span>
-            <span className="text-[10px] text-slate-400">{metrics.comparativeRatio}x ratio</span>
+            <span className="text-[10px] text-slate-400">{metrics.comparativeRatio}x {ih.kpiRatio}</span>
           </div>
         </div>
 
         <div className="space-y-0.5">
-          <div className="text-[11px] text-slate-400">Acciones vs Ofensivas</div>
+          <div className="text-[11px] text-slate-400">{ih.kpiActionsVsOffenses}</div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-lg font-extrabold text-sky-300">
               {metrics.totalTeamActions}
             </span>
             <span className="text-[10px] text-slate-400">
-              vs {metrics.speculatorOffensives} golp.
+              vs {metrics.speculatorOffensives} {ih.kpiHitsShort}
             </span>
           </div>
         </div>
@@ -377,13 +397,13 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
               playSound.uiClick();
               setActiveTab('efficiency');
             }}
-            className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg font-semibold transition-colors whitespace-nowrap ${
               activeTab === 'efficiency'
                 ? 'bg-emerald-600 text-white'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Tendencia por Turno
+            {ih.tabTrend}
           </button>
           <button
             type="button"
@@ -391,13 +411,13 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
               playSound.uiClick();
               setActiveTab('sectors');
             }}
-            className={`min-h-[38px] sm:min-h-[32px] px-3 py-1 rounded-lg font-semibold transition-colors whitespace-nowrap ${
+            className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg font-semibold transition-colors whitespace-nowrap ${
               activeTab === 'sectors'
                 ? 'bg-emerald-600 text-white'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Sectores del Tablero
+            {ih.tabSectors}
           </button>
         </div>
 
@@ -408,7 +428,7 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
             }`}
           />
           <span>
-            {isTeamAhead ? 'Ventaja cooperativa' : 'Presión especuladora'}
+            {isTeamAhead ? ih.statusCoopAdvantage : ih.statusSpecPressure}
           </span>
         </div>
       </div>
@@ -444,13 +464,13 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
                 tick={{ fill: '#94a3b8', fontSize: 10 }}
                 tickFormatter={val => `${val}%`}
               />
-              <Tooltip content={<ImpactChartTooltip mode="efficiency" />} />
+              <Tooltip content={<ImpactChartTooltip mode="efficiency" tilesUnit={ih.tilesUnit} />} />
               <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
               <ReferenceLine y={50} stroke="#475569" strokeDasharray="4 4" />
               <Area
                 type="monotone"
                 dataKey="teamEfficiencyPct"
-                name="Preservación Equipo"
+                name={ih.seriesTeamPreservation}
                 stroke="#10b981"
                 strokeWidth={2.4}
                 fill="url(#collectiveTeamFill)"
@@ -459,7 +479,7 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
               <Area
                 type="monotone"
                 dataKey="speculatorCapturePct"
-                name="Captura Especuladores"
+                name={ih.seriesSpecCapture}
                 stroke="#f43f5e"
                 strokeWidth={2.2}
                 fill="url(#speculatorCaptureFill)"
@@ -482,25 +502,25 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
                 tick={{ fill: '#94a3b8', fontSize: 10 }}
                 allowDecimals={false}
               />
-              <Tooltip content={<ImpactChartTooltip mode="sectors" />} />
+              <Tooltip content={<ImpactChartTooltip mode="sectors" tilesUnit={ih.tilesUnit} />} />
               <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
               <Bar
                 dataKey="common"
-                name="Común (Equipo)"
+                name={ih.seriesCommonTeam}
                 fill="#10b981"
                 radius={[4, 4, 0, 0]}
                 isAnimationActive={false}
               />
               <Bar
                 dataKey="publicCount"
-                name="Público"
+                name={ih.seriesPublic}
                 fill="#38bdf8"
                 radius={[4, 4, 0, 0]}
                 isAnimationActive={false}
               />
               <Bar
                 dataKey="privateCount"
-                name="Privado (Espec.)"
+                name={ih.seriesPrivateSpec}
                 fill="#f43f5e"
                 radius={[4, 4, 0, 0]}
                 isAnimationActive={false}
@@ -513,9 +533,12 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
       {/* Barra comparativa global + resumen de contribución */}
       <div className="pt-2.5 border-t border-slate-800/80 space-y-2 text-[11px] tabular-nums">
         <div className="flex items-center justify-between text-slate-300">
-          <span>Distribución actual del tablero ({metrics.total} bienes)</span>
+          <span>{ih.distBoardLabel.replace('{total}', String(metrics.total))}</span>
           <span className="text-slate-400">
-            {metrics.commonsPurePct}% común · {metrics.publicPct}% público · {metrics.speculatorCapturePct}% privado
+            {ih.distSummary
+              .replace('{com}', String(metrics.commonsPurePct))
+              .replace('{pub}', String(metrics.publicPct))
+              .replace('{priv}', String(metrics.speculatorCapturePct))}
           </span>
         </div>
 
@@ -523,7 +546,10 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
           viewBox="0 0 100 6"
           preserveAspectRatio="none"
           role="img"
-          aria-label={`Distribución: ${metrics.commonsPurePct}% común, ${metrics.publicPct}% público, ${metrics.speculatorCapturePct}% privado`}
+          aria-label={ih.distAria
+            .replace('{com}', String(metrics.commonsPurePct))
+            .replace('{pub}', String(metrics.publicPct))
+            .replace('{priv}', String(metrics.speculatorCapturePct))}
           className="h-2 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden block"
         >
           <rect x={0} y={0} width={metrics.commonsPurePct} height={6} fill="#10b981" />
@@ -549,11 +575,11 @@ export const CollectiveImpactHUD: React.FC<CollectiveImpactHUDProps> = ({
           <div className="flex items-center justify-between text-slate-400 pt-0.5">
             <span className="flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-              <span>Mayor aporte cooperativo:</span>
+              <span>{ih.topContributor}</span>
               <strong className="text-slate-200">{metrics.topContributor.playerName}</strong>
             </span>
             <span className="text-emerald-300 font-semibold">
-              {metrics.topContributor.commonsUnlocked} com. · {metrics.topContributor.cooperativeActions} coop.
+              {metrics.topContributor.commonsUnlocked} {ih.statComShort} · {metrics.topContributor.cooperativeActions} {ih.statCoopShort}
             </span>
           </div>
         )}

@@ -23,6 +23,7 @@ import {
 import { CooperativeAchievement } from '../../types/game';
 import { playSound } from '../../utils/audio';
 import { useI18n } from '../../i18n';
+import { getLocalizedAchievement } from '../../i18n/content';
 import { ModalFrame } from '../ui/MotionPrimitives';
 
 interface AchievementsModalProps {
@@ -58,15 +59,18 @@ function renderAchievementIcon(iconName: string, className: string) {
   }
 }
 
-function getTierDisplay(tier?: CooperativeAchievement['tier']) {
+function getTierDisplay(
+  tier: CooperativeAchievement['tier'] | undefined,
+  tierLabels: { gold: string; silver: string; bronze: string }
+) {
   switch (tier) {
     case 'GOLD':
-      return { label: 'Oro', accent: 'text-amber-300', iconBg: 'bg-amber-500/15 text-amber-300', border: 'border-amber-500/40' };
+      return { label: tierLabels.gold, accent: 'text-amber-300', iconBg: 'bg-amber-500/15 text-amber-300', border: 'border-amber-500/40' };
     case 'SILVER':
-      return { label: 'Plata', accent: 'text-teal-300', iconBg: 'bg-teal-500/15 text-teal-300', border: 'border-teal-500/40' };
+      return { label: tierLabels.silver, accent: 'text-teal-300', iconBg: 'bg-teal-500/15 text-teal-300', border: 'border-teal-500/40' };
     case 'BRONZE':
     default:
-      return { label: 'Bronce', accent: 'text-emerald-300', iconBg: 'bg-emerald-500/15 text-emerald-300', border: 'border-emerald-500/40' };
+      return { label: tierLabels.bronze, accent: 'text-emerald-300', iconBg: 'bg-emerald-500/15 text-emerald-300', border: 'border-emerald-500/40' };
   }
 }
 
@@ -76,7 +80,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
   onClose,
   onResetAchievements
 }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [filter, setFilter] = useState<AchievementFilter>('ALL');
   const [confirmingReset, setConfirmingReset] = useState(false);
 
@@ -98,6 +102,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           backdropClassName="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 overflow-y-auto pointer-events-auto"
           className="w-full max-w-3xl bg-slate-900 border border-amber-500/50 rounded-2xl shadow-2xl p-5 sm:p-6 text-slate-100 my-auto"
           onBackdropClick={onClose}
+          onEscape={onClose}
         >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
@@ -122,7 +127,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
             aria-label={t.common.close}
             title={t.common.close}
           >
@@ -147,7 +152,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   playSound.uiClick();
                   setFilter('ALL');
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                   filter === 'ALL' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -159,7 +164,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   playSound.uiClick();
                   setFilter('UNLOCKED');
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                   filter === 'UNLOCKED' ? 'bg-emerald-700 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -171,7 +176,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   playSound.uiClick();
                   setFilter('LOCKED');
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                   filter === 'LOCKED' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -185,12 +190,17 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
         <div className="py-4 max-h-[55vh] overflow-y-auto pr-1">
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400">
-              No hay logros en esta vista todavía.
+              {t.modals.achievementsEmpty}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {filtered.map(ach => {
-                const tier = getTierDisplay(ach.tier);
+                const localizedAch = getLocalizedAchievement(ach, language);
+                const tier = getTierDisplay(ach.tier, {
+                  gold: t.modals.tierGold,
+                  silver: t.modals.tierSilver,
+                  bronze: t.modals.tierBronze
+                });
                 const pct = Math.min(100, Math.round((ach.progress.current / ach.progress.target) * 100));
 
                 return (
@@ -227,11 +237,11 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                       </div>
 
                       <h3 className={`text-xs sm:text-sm font-bold leading-snug ${ach.isUnlocked ? 'text-white' : 'text-slate-300'}`}>
-                        {ach.title}
+                        {localizedAch.title}
                       </h3>
 
                       <p className="text-[11px] text-slate-400 leading-snug">
-                        {ach.description}
+                        {localizedAch.description}
                       </p>
 
                       {!ach.isUnlocked && ach.progress.target > 1 && (
@@ -270,7 +280,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   setConfirmingReset(true);
                 }}
                 disabled={unlockedCount === 0 && achievements.every(a => a.progress.current === 0)}
-                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-rose-300 disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[44px] inline-flex items-center gap-1.5 text-slate-400 hover:text-rose-300 disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{t.modals.resetAchievements}</span>
@@ -284,7 +294,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                     onResetAchievements();
                     setConfirmingReset(false);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   {t.common.confirm}
                 </button>
@@ -294,7 +304,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                     playSound.uiClick();
                     setConfirmingReset(false);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors whitespace-nowrap shrink-0"
                 >
                   {t.common.cancel}
                 </button>
@@ -309,7 +319,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition-colors whitespace-nowrap shrink-0"
             >
               {t.common.close}
             </button>

@@ -8,8 +8,15 @@
 import {
   CooperativeAchievement,
   GameEngineState,
-  GameLogEntry
+  GameLogEntry,
+  Tile
 } from '../types/game';
+import { getCurrentDict, getCurrentLanguage } from '../i18n';
+import {
+  getLocalizedAchievement,
+  getLocalizedActorName,
+  getLocalizedLogMessage
+} from '../i18n/content';
 
 export type MilestoneCategory =
   | 'ALL'
@@ -73,48 +80,60 @@ export function extractMilestonesFromGame(
   logs: GameLogEntry[],
   achievements?: CooperativeAchievement[],
   gameResult?: GameEngineState['gameResult'],
-  gameResultDetails?: string
+  gameResultDetails?: string,
+  tiles: Tile[] = []
 ): GameMilestone[] {
   const milestones: GameMilestone[] = [];
   const processedKeys = new Set<string>();
 
+  const lang = getCurrentLanguage();
+  const dict = getCurrentDict();
+  const td = dict.timelineData;
+  const cd = dict.common;
+  const md = dict.modals;
+  const hd = dict.hud;
+  const tid = dict.toastHud;
+  const goodCategoryLabels = {
+    HEALTH: cd.health,
+    URBAN: cd.urban,
+    KNOWLEDGE: cd.knowledge,
+    ENVIRONMENT: cd.environment
+  };
+
   // 1. Procesar registros de logs en busca de hitos clave
   logs.forEach((log, idx) => {
     const msgLower = log.message.toLowerCase();
+    const localizedMessage = getLocalizedLogMessage(log, tiles, lang, goodCategoryLabels);
+    const localizedActor = log.actor ? getLocalizedActorName(log.actor, lang) : '';
     const fallbackMs = (logs.length - idx) * 1500;
     const tsMs = extractTimestampMs(log.id, fallbackMs);
 
     // A. Tragedia de los Comunes (Inicio o Votación de Sacrificio)
     if (
+      log.i18nKey === 'tragedyTriggered' ||
+      log.i18nKey === 'tragedySacrificeDone' ||
       msgLower.includes('tragedia de los comunes') ||
-      msgLower.includes('tragedia') && (log.type === 'HAZARD' || log.category === 'HAZARD' || log.cooperativeAction === 'COLLECTIVE_VOTE')
+      (msgLower.includes('tragedia') && (log.type === 'HAZARD' || log.category === 'HAZARD' || log.cooperativeAction === 'COLLECTIVE_VOTE'))
     ) {
-      const isStart =
-        msgLower.includes('ha caído en la tragedia') ||
-        msgLower.includes('comienza la asamblea de emergencia') ||
-        msgLower.includes('inicia la tragedia');
-      const isVote = msgLower.includes('sacrificar') || msgLower.includes('consensuó');
-
-      const title = isStart
-        ? 'Alerta: Inicio de Tragedia de los Comunes'
-        : isVote
-        ? 'Consenso de Tragedia: Privatización Forzada'
-        : 'Golpe Especulador: Tragedia de los Comunes';
+      const isVote =
+        log.i18nKey === 'tragedySacrificeDone' ||
+        msgLower.includes('sacrificar') ||
+        msgLower.includes('consensuó');
 
       milestones.push({
         id: `m_tragedy_${log.id}`,
         category: 'TRAGEDY',
-        title,
-        description: log.message,
+        title: td.milestoneTragedyTitle,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor || 'Especuladores',
+        actor: localizedActor || td.speculatorsActor,
         actorColor: log.actorColor || '#f43f5e',
-        badgeLabel: 'Tragedia',
+        badgeLabel: td.milestoneTragedyBadge.replace('{round}', String(log.round)),
         badgeClass: 'bg-rose-950/80 text-rose-300 border-rose-800/70',
         iconType: 'TRAGEDY',
-        impact: isVote ? 'Privatización de emergencia' : 'Votación obligatoria',
+        impact: isVote ? tid.catHazard : md.tragedyVoteTitle,
         highlight: true
       });
       return;
@@ -122,6 +141,8 @@ export function extractMilestonesFromGame(
 
     // B. Crisis Inesperada
     if (
+      log.i18nKey === 'crisisStarted' ||
+      log.i18nKey === 'crisisExpired' ||
       msgLower.includes('crisis inesperada') ||
       msgLower.includes('burbuja especulativa') ||
       msgLower.includes('escasez de suministros') ||
@@ -130,29 +151,27 @@ export function extractMilestonesFromGame(
       msgLower.includes('inflación general') ||
       msgLower.includes('fondo vecinal de emergencia')
     ) {
-      const isOpportunity = msgLower.includes('fondo vecinal') || msgLower.includes('solidaridad imprevista');
-      const isExpired = msgLower.includes('resuelta') || msgLower.includes('expir');
+      const isOpportunity =
+        log.i18nParams?.crisisId === 'CRISIS_SOLIDARITY_SURGE' ||
+        msgLower.includes('fondo vecinal') ||
+        msgLower.includes('solidaridad imprevista');
 
       milestones.push({
         id: `m_crisis_${log.id}`,
         category: 'CRISIS',
-        title: isExpired
-          ? 'Resolución de Crisis Inesperada'
-          : isOpportunity
-          ? 'Oportunidad: Fondo Vecinal de Emergencia'
-          : 'Crisis Inesperada en el Tablero',
-        description: log.message,
+        title: td.milestoneGlobalCardTitle,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor || 'Barrio',
+        actor: localizedActor || td.neighborhoodActor,
         actorColor: log.actorColor || (isOpportunity ? '#10b981' : '#f97316'),
-        badgeLabel: isOpportunity ? 'Oportunidad' : 'Crisis',
+        badgeLabel: td.milestoneGlobalCardBadge.replace('{round}', String(log.round)),
         badgeClass: isOpportunity
           ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/70'
           : 'bg-amber-950/80 text-amber-300 border-amber-800/70',
         iconType: 'CRISIS',
-        impact: isOpportunity ? '-2 coste desbloqueo' : '+coste desbloqueo',
+        impact: `${cd.round} ${log.round}`,
         highlight: true
       });
       return;
@@ -160,23 +179,24 @@ export function extractMilestonesFromGame(
 
     // C. Desbloqueo de Logro (desde el log)
     if (
+      log.i18nKey === 'achievementUnlocked' ||
       msgLower.includes('logro desbloqueado') ||
       (log.type === 'SUCCESS' && log.category === 'COOPERATIVE' && msgLower.includes('logro'))
     ) {
       milestones.push({
         id: `m_ach_${log.id}`,
         category: 'ACHIEVEMENT',
-        title: '¡Logro Cooperativo Desbloqueado!',
-        description: log.message.replace(/^🏆\s*¡Logro desbloqueado!\s*/i, ''),
+        title: `${td.milestoneAchievementPrefix} ${md.unlocked}`,
+        description: localizedMessage.replace(/^🏆\s*¡?Logro desbloqueado!?\s*/i, ''),
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor || 'Comunidad',
+        actor: localizedActor || td.communityActor,
         actorColor: log.actorColor || '#facc15',
-        badgeLabel: 'Logro',
+        badgeLabel: md.unlocked,
         badgeClass: 'bg-amber-950/80 text-amber-300 border-amber-700/80',
         iconType: 'ACHIEVEMENT',
-        impact: 'Hito comunitario',
+        impact: `${cd.round} ${log.round}`,
         highlight: true
       });
       return;
@@ -185,27 +205,26 @@ export function extractMilestonesFromGame(
     // D. Ágora Central e Insurrección Colectiva
     if (
       log.cooperativeAction === 'AGORA_INSURRECTION' ||
+      log.i18nKey === 'agoraInsurrectionCompleted' ||
+      log.i18nKey === 'agoraEntered' ||
       msgLower.includes('insurrección') ||
       msgLower.includes('entró al ágora') ||
       msgLower.includes('asamblea del ágora')
     ) {
-      const isInsurrection = msgLower.includes('insurrección');
       milestones.push({
         id: `m_agora_${log.id}`,
         category: 'AGORA',
-        title: isInsurrection
-          ? '¡Insurrección Colectiva en el Ágora!'
-          : 'Llegada al Ágora Central',
-        description: log.message,
+        title: td.milestoneAgoraTitle,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor,
+        actor: localizedActor || td.communityActor,
         actorColor: log.actorColor || '#c084fc',
-        badgeLabel: isInsurrection ? 'Insurrección' : 'Ágora',
+        badgeLabel: td.milestoneAgoraBadge.replace('{round}', String(log.round)),
         badgeClass: 'bg-purple-950/80 text-purple-300 border-purple-800/70',
         iconType: 'AGORA',
-        impact: isInsurrection ? 'Desprivatización sectorial' : 'Poder asambleario',
+        impact: tid.catAgora,
         highlight: true
       });
       return;
@@ -214,6 +233,9 @@ export function extractMilestonesFromGame(
     // E. Decisiones Barriales y Asambleas
     if (
       log.cooperativeAction === 'COLLECTIVE_VOTE' ||
+      log.i18nKey === 'neighborhoodReferendumCalled' ||
+      log.i18nKey === 'neighborhoodVoteCast' ||
+      log.i18nKey === 'neighborhoodReferendumPassed' ||
       msgLower.includes('decisión barrial') ||
       msgLower.includes('asamblea barrial') ||
       msgLower.includes('votación comunitaria')
@@ -221,17 +243,17 @@ export function extractMilestonesFromGame(
       milestones.push({
         id: `m_decision_${log.id}`,
         category: 'DECISION',
-        title: 'Asamblea y Decisión Barrial',
-        description: log.message,
+        title: td.milestoneReferendumTitle,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor,
+        actor: localizedActor || td.neighborhoodActor,
         actorColor: log.actorColor || '#38bdf8',
-        badgeLabel: 'Decisión',
+        badgeLabel: td.milestoneReferendumBadge.replace('{round}', String(log.round)),
         badgeClass: 'bg-sky-950/80 text-sky-300 border-sky-800/70',
         iconType: 'DECISION',
-        impact: 'Votación directa',
+        impact: hd.neighborhoodVote,
         highlight: false
       });
       return;
@@ -241,27 +263,30 @@ export function extractMilestonesFromGame(
     if (
       log.cooperativeAction === 'COMMON_UNLOCK' ||
       log.cooperativeAction === 'PUBLIC_UNLOCK' ||
+      log.i18nKey === 'commonUnlocked' ||
+      log.i18nKey === 'publicUnlocked' ||
       (msgLower.includes('comunaliz') && (log.type === 'SUCCESS' || log.highlight))
     ) {
-      const isFullCommon = log.cooperativeAction === 'COMMON_UNLOCK' || msgLower.includes('bien común');
+      const isFullCommon =
+        log.cooperativeAction === 'COMMON_UNLOCK' ||
+        log.i18nKey === 'commonUnlocked' ||
+        msgLower.includes('bien común');
       milestones.push({
         id: `m_common_${log.id}`,
         category: 'COMMON',
-        title: isFullCommon
-          ? 'Recuperación de Bien Común'
-          : 'Paso a Gestión Pública Social',
-        description: log.message,
+        title: isFullCommon ? tid.catCommon : tid.catPublic,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor,
+        actor: localizedActor,
         actorColor: log.actorColor || '#10b981',
-        badgeLabel: isFullCommon ? 'Común' : 'Público',
+        badgeLabel: (isFullCommon ? td.milestoneCommonBadge : td.milestonePublicBadge).replace('{round}', String(log.round)),
         badgeClass: isFullCommon
           ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/70'
           : 'bg-teal-950/80 text-teal-300 border-teal-800/70',
         iconType: 'COMMON',
-        impact: isFullCommon ? 'Bien Común 100%' : 'Bienes desprivatizados',
+        impact: isFullCommon ? cd.common : cd.public,
         highlight: isFullCommon
       });
       return;
@@ -270,49 +295,62 @@ export function extractMilestonesFromGame(
     // G. Detenciones y Rescates Solidarios
     if (
       log.cooperativeAction === 'RESCUE' ||
+      log.i18nKey === 'detentionSent' ||
+      log.i18nKey === 'detentionAutoReleased' ||
+      log.i18nKey === 'detentionRescued' ||
+      log.i18nKey === 'speculatorDetainedPlayer' ||
       msgLower.includes('centro de detención') ||
       msgLower.includes('retenido') ||
       msgLower.includes('rescatado') ||
       msgLower.includes('fianza')
     ) {
-      const isRescue = log.cooperativeAction === 'RESCUE' || msgLower.includes('rescat') || msgLower.includes('libera');
+      const isRescue =
+        log.cooperativeAction === 'RESCUE' ||
+        log.i18nKey === 'detentionAutoReleased' ||
+        log.i18nKey === 'detentionRescued' ||
+        msgLower.includes('rescat') ||
+        msgLower.includes('libera');
       milestones.push({
         id: `m_rescue_${log.id}`,
         category: 'RESCUE',
-        title: isRescue ? 'Rescate Solidario de Fianza' : 'Detención Policial de Activista',
-        description: log.message,
+        title: isRescue ? td.milestoneRescueTitle : hd.detainedLabel,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: log.actor,
+        actor: localizedActor,
         actorColor: log.actorColor || (isRescue ? '#2dd4bf' : '#fb7185'),
-        badgeLabel: isRescue ? 'Rescate' : 'Detención',
+        badgeLabel: (isRescue ? td.milestoneRescueBadge : td.milestoneSpecHitBadge).replace('{round}', String(log.round)),
         badgeClass: isRescue
           ? 'bg-teal-950/80 text-teal-300 border-teal-800/70'
           : 'bg-rose-950/80 text-rose-300 border-rose-800/70',
         iconType: isRescue ? 'RESCUE' : 'DETENTION',
-        impact: isRescue ? 'Liberación solidaria' : 'Fianza requerida',
+        impact: isRescue ? hd.passReward : md.bailOut,
         highlight: isRescue
       });
       return;
     }
 
     // H. Cartas Globales de Ronda
-    if (log.category === 'CARD' || msgLower.includes('carta global')) {
+    if (
+      log.category === 'CARD' ||
+      log.i18nKey === 'globalCardApplied' ||
+      msgLower.includes('carta global')
+    ) {
       milestones.push({
         id: `m_card_${log.id}`,
         category: 'CARD',
-        title: 'Nueva Carta Global de la Ronda',
-        description: log.message,
+        title: td.milestoneGlobalCardTitle,
+        description: localizedMessage,
         round: log.round,
         timestamp: log.timestamp,
         timestampMs: tsMs,
-        actor: 'Consejo Social',
+        actor: td.socialCouncilActor,
         actorColor: '#60a5fa',
-        badgeLabel: 'Carta Global',
+        badgeLabel: td.milestoneGlobalCardBadge.replace('{round}', String(log.round)),
         badgeClass: 'bg-blue-950/80 text-blue-300 border-blue-800/70',
         iconType: 'CARD',
-        impact: `Ronda ${log.round}`
+        impact: `${cd.round} ${log.round}`
       });
     }
   });
@@ -321,29 +359,42 @@ export function extractMilestonesFromGame(
   if (achievements && achievements.length > 0) {
     achievements.forEach(ach => {
       if (!ach.isUnlocked) return;
+      const localizedAch = getLocalizedAchievement(ach, lang);
       const key = `ach_title_${ach.id}`;
-      // Evitar duplicados si ya fue extraído de un log con el mismo título
+      // Evitar duplicados si ya fue extraído de un log con el mismo título o id
       const alreadyLogged = milestones.some(
-        m => m.category === 'ACHIEVEMENT' && m.description.includes(ach.title)
+        m =>
+          m.category === 'ACHIEVEMENT' &&
+          (m.description.includes(localizedAch.title) || m.description.includes(ach.title))
       );
       if (alreadyLogged || processedKeys.has(key)) return;
       processedKeys.add(key);
 
+      const tierLabel =
+        ach.tier === 'GOLD'
+          ? md.tierGold
+          : ach.tier === 'SILVER'
+          ? md.tierSilver
+          : ach.tier === 'BRONZE'
+          ? md.tierBronze
+          : undefined;
       const achRound = ach.unlockedAtRound ?? 1;
       milestones.push({
         id: `m_ach_state_${ach.id}`,
         category: 'ACHIEVEMENT',
-        title: `Logro: ${ach.title}`,
-        description: ach.description,
+        title: `${td.milestoneAchievementPrefix} ${localizedAch.title}`,
+        description: localizedAch.description,
         round: achRound,
         timestamp: `R${achRound}`,
         timestampMs: Date.now() - (20 - achRound) * 60000,
-        actor: ach.unlockedByPlayerName || 'Comunidad',
+        actor: ach.unlockedByPlayerName || td.communityActor,
         actorColor: ach.unlockedByPlayerColor || '#facc15',
-        badgeLabel: `Logro ${ach.tier ? ach.tier : ''}`,
+        badgeLabel: tierLabel
+          ? `${td.milestoneAchievementTierPrefix} ${tierLabel}`
+          : md.unlocked,
         badgeClass: 'bg-amber-950/80 text-amber-300 border-amber-700/80',
         iconType: 'ACHIEVEMENT',
-        impact: `Tier ${ach.tier || 'Bronce'}`,
+        impact: `${td.milestoneAchievementTierPrefix} ${tierLabel || md.tierBronze}`,
         highlight: true
       });
     });
@@ -359,28 +410,24 @@ export function extractMilestonesFromGame(
       id: 'm_game_result',
       category: 'GAME_OVER',
       title: isVictory
-        ? '¡Victoria Comunitaria de los Bienes Comunes!'
+        ? td.milestoneVictoryTitle
         : isDraw
-        ? 'Desenlace: Empate Social de Transición'
-        : 'Fin de Partida: Avance Neoliberal',
-      description:
-        gameResultDetails ||
-        (isVictory
-          ? 'Todos los bienes de la sociedad han sido desprivatizados y comunalizados.'
-          : 'La partida ha llegado a su desenlace final.'),
+        ? td.milestoneDrawTitle
+        : td.milestoneDefeatTitle,
+      description: gameResultDetails || '',
       round: 20,
-      timestamp: 'Final',
+      timestamp: td.finalTimestamp,
       timestampMs: now + 1000,
-      actor: 'Desenlace',
+      actor: td.outcomeActor,
       actorColor: isVictory ? '#10b981' : isDraw ? '#38bdf8' : '#f43f5e',
-      badgeLabel: isVictory ? 'Victoria' : isDraw ? 'Empate' : 'Derrota',
+      badgeLabel: isVictory ? cd.victory : isDraw ? cd.draw : cd.defeat,
       badgeClass: isVictory
         ? 'bg-emerald-950 text-emerald-300 border-emerald-700'
         : isDraw
         ? 'bg-sky-950 text-sky-300 border-sky-700'
         : 'bg-rose-950 text-rose-300 border-rose-700',
       iconType: isVictory ? 'VICTORY' : isDraw ? 'DRAW' : 'DEFEAT',
-      impact: isVictory ? 'Regeneración Plena' : 'Balance Final',
+      impact: isVictory ? dict.efficiency.tierFull : td.outcomeActor,
       highlight: true
     });
   }

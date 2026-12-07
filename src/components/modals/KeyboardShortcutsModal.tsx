@@ -35,6 +35,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
           backdropClassName="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/75 overflow-y-auto pointer-events-auto"
           className="w-full max-w-2xl bg-slate-900 border border-teal-500/60 rounded-2xl shadow-2xl p-5 sm:p-6 text-slate-100 my-auto"
           onBackdropClick={onClose}
+          onEscape={onClose}
         >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-800">
@@ -55,7 +56,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             aria-label={t.common.close}
             title={t.common.close}
           >
@@ -113,7 +114,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition-colors"
+            className="min-h-[44px] px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition-colors"
           >
             {t.common.close}
           </button>

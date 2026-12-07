@@ -7,7 +7,7 @@
  * - Metadatos claros y números tabulares
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { 
   Dices, 
@@ -26,20 +26,13 @@ import {
   Keyboard,
   Trophy,
   HeartHandshake,
-  SlidersHorizontal,
-  Headphones,
-  Vibrate,
   Save,
   Check,
   Home,
   X,
   Radar,
   BarChart3,
-  AlertTriangle,
-  CloudRain,
-  Snowflake,
-  Sun,
-  Wind,
+  RefreshCw,
   ShieldCheck,
   Vote,
   Film,
@@ -53,37 +46,41 @@ import {
   Landmark,
   ScrollText,
   MoreHorizontal,
-  Users,
   Lock,
-  Compass
+  Compass,
+  Layers,
+  Gavel,
+  Pause,
+  Play,
+  Clock,
+  Sliders
 } from 'lucide-react';
 import { GameEngineState, AmbientMode, WeatherMode, TimeOfDayMode, TutorialBoardFocus } from '../../types/game';
-import { BitacoraHUD } from './BitacoraHUD';
 import { GameLogComponent } from './GameLogComponent';
 import { GlobalResourceTracker } from './GlobalResourceTracker';
 import { PlayerTurnIndicator } from './PlayerTurnIndicator';
-import { CooperativeChatComponent } from './CooperativeChatComponent';
 import { TurnTimerComponent } from './TurnTimerComponent';
+import { CooperativeChatComponent } from './CooperativeChatComponent';
 import { WeatherControllerHUD } from './WeatherControllerHUD';
 import { TutorialOverlay } from './TutorialOverlay';
 import { QuickStartHUDGuide } from './QuickStartHUDGuide';
-import { GameChatLog } from './GameChatLog';
-import { GameHistorySidebar } from './GameHistorySidebar';
+import { ActiveEventsBannerHUD } from './ActiveEventsBannerHUD';
+import { MobileSheetsHUD, type MobileSheetId } from './MobileSheetsHUD';
+import { AudioMixerPopover } from './AudioMixerPopover';
 import { SavedGameMetadata, formatSavedTimestamp } from '../../utils/gameStorage';
 import { GameToastHUD } from './GameToastHUD';
 import { AchievementNotificationHUD } from './AchievementNotificationHUD';
-import { CommonsEvolutionHUD } from './CommonsEvolutionHUD';
 import { AudioVisualizer } from './AudioVisualizer';
 import { WeatherOverlay } from './WeatherOverlay';
-import { MeteorologicalInsightHUD } from './MeteorologicalInsightHUD';
-import { CollectiveImpactHUD } from './CollectiveImpactHUD';
-import { PerformanceMonitorHUD } from './PerformanceMonitorHUD';
-import { EconomyDebugHUD } from './EconomyDebugHUD';
 import { EventFeedHUD } from './EventFeedHUD';
-import { SpeculatorDashboardHUD } from './SpeculatorDashboardHUD';
 import { OfflineIndicator } from './OfflineIndicator';
 import { LanguageSelector } from './LanguageSelector';
 import { useI18n } from '../../i18n';
+import {
+  getLocalizedCrisis,
+  getLocalizedTile,
+  getLocalizedWeatherEvent
+} from '../../i18n/content';
 import { useResponsiveViewport } from '../../hooks/useResponsiveViewport';
 import type { BoardPerformanceTelemetry } from '../../utils/performanceTelemetry';
 import {
@@ -92,12 +89,33 @@ import {
   type AccessibilitySettings
 } from '../../utils/accessibility';
 import type { SandboxMutation } from '../../store/gameEngine';
-import { BottomSheet, HUD_EASE, isReducedMotionActive, useSwipeToDismiss } from '../ui/MotionPrimitives';
+import { HUD_EASE, isReducedMotionActive, useSwipeToDismiss } from '../ui/MotionPrimitives';
 import { playSound, audioManager } from '../../utils/audio';
 import { resolveWeather } from '../../utils/weather';
 import { hapticsManager } from '../../utils/haptics';
+
+const GameHistorySidebar = lazy(() =>
+  import('./GameHistorySidebar').then((m) => ({ default: m.GameHistorySidebar }))
+);
+const CommonsEvolutionHUD = lazy(() =>
+  import('./CommonsEvolutionHUD').then((m) => ({ default: m.CommonsEvolutionHUD }))
+);
+const MeteorologicalInsightHUD = lazy(() =>
+  import('./MeteorologicalInsightHUD').then((m) => ({ default: m.MeteorologicalInsightHUD }))
+);
+const CollectiveImpactHUD = lazy(() =>
+  import('./CollectiveImpactHUD').then((m) => ({ default: m.CollectiveImpactHUD }))
+);
+const SpeculatorDashboardHUD = lazy(() =>
+  import('./SpeculatorDashboardHUD').then((m) => ({ default: m.SpeculatorDashboardHUD }))
+);
+const PerformanceMonitorHUD = lazy(() =>
+  import('./PerformanceMonitorHUD').then((m) => ({ default: m.PerformanceMonitorHUD }))
+);
+const EconomyDebugHUD = lazy(() =>
+  import('./EconomyDebugHUD').then((m) => ({ default: m.EconomyDebugHUD }))
+);
 import { getEffectiveResourceReward, getEffectiveUnlockCost } from '../../utils/crisisEngine';
-import { formatWeatherImpactSummary } from '../../utils/weatherEvents';
 import {
   computeReferendumTrustSummary,
   formatSignedScore,
@@ -165,6 +183,8 @@ interface GameOverlayHUDProps {
   onToggleSpeculatorTrajectories?: () => void;
   accessibilitySettings?: AccessibilitySettings;
   onOpenAccessibility?: () => void;
+  onOpenBoardOverlay?: () => void;
+  boardOverlayEnabled?: boolean;
   onApplySandboxMutation?: (mutation: SandboxMutation) => void;
   onSimulateDiceRoll?: (forcedRoll?: number) => void;
   onSimulateSpeculatorsTurn?: () => void;
@@ -172,6 +192,12 @@ interface GameOverlayHUDProps {
   canRestoreSandbox?: boolean;
   isRemoteMultiplayerTurn?: boolean;
   remoteTurnOwnerName?: string | null;
+  needsSeatReclaim?: boolean;
+  isReclaimingSeat?: boolean;
+  onReclaimSeat?: () => void;
+  onToggleAssemblyPause?: () => void;
+  isGameMasterConsoleOpen?: boolean;
+  onOpenGameMasterConsole?: () => void;
 }
 
 export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
@@ -234,15 +260,23 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
   onToggleSpeculatorTrajectories,
   accessibilitySettings,
   onOpenAccessibility,
+  onOpenBoardOverlay,
+  boardOverlayEnabled = false,
   onApplySandboxMutation,
   onSimulateDiceRoll,
   onSimulateSpeculatorsTurn,
   onRestorePreSandbox,
   canRestoreSandbox = false,
   isRemoteMultiplayerTurn = false,
-  remoteTurnOwnerName = null
+  remoteTurnOwnerName = null,
+  needsSeatReclaim = false,
+  isReclaimingSeat = false,
+  onReclaimSeat,
+  onToggleAssemblyPause,
+  isGameMasterConsoleOpen = false,
+  onOpenGameMasterConsole
 }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { isMobile, isTabletLandscape, isCompactSheetLayout } = useResponsiveViewport();
   const [internalDockCollapsed, setInternalDockCollapsed] = useState(false);
   const [internalHistoryOpen, setInternalHistoryOpen] = useState(false);
@@ -250,9 +284,10 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
   const [showTutorial, setShowTutorial] = useState<boolean | undefined>(undefined);
   const [internalTutorialVisible, setInternalTutorialVisible] = useState(false);
   const [isAudioMixerOpen, setIsAudioMixerOpen] = useState(false);
+  const [isAssistantMenuOpen, setIsAssistantMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isTabletMoreMenuOpen, setIsTabletMoreMenuOpen] = useState(false);
-  const [activeMobileSheet, setActiveMobileSheet] = useState<'CHAT' | 'LOG' | 'PLAYERS' | 'RESOURCES' | null>(null);
+  const [activeMobileSheet, setActiveMobileSheet] = useState<MobileSheetId>(null);
   const [mobileLogTab, setMobileLogTab] = useState<'COOP' | 'BITACORA' | 'FEED'>('COOP');
   const [mobileChatUnread, setMobileChatUnread] = useState(0);
   const [mobileLogUnread, setMobileLogUnread] = useState(0);
@@ -264,8 +299,6 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
   const [sfxVol, setSfxVol] = useState(() => audioManager.getSfxVolume());
   const [justSaved, setJustSaved] = useState(false);
   const [saveType, setSaveType] = useState<'MANUAL' | 'AUTO'>('MANUAL');
-  const [isRecentChatCollapsed, setIsRecentChatCollapsed] = useState(true);
-  const [isChatLogMinimized, setIsChatLogMinimized] = useState(true);
   const [isCoopLogMinimized, setIsCoopLogMinimized] = useState(true);
   const [isQuickStartGuideOpen, setIsQuickStartGuideOpen] = useState(false);
   const prevAutosaveCountRef = useRef<number>(savedGameMeta?.autosaveCount ?? 0);
@@ -371,6 +404,8 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
     if (except !== 'coopLog') setIsCoopLogMinimized(true);
     setActiveMobileSheet(null);
     setIsTabletMoreMenuOpen(false);
+    setIsAssistantMenuOpen(false);
+    setIsAudioMixerOpen(false);
     if (isPerformanceMonitorOpen && onClosePerformanceMonitor) onClosePerformanceMonitor();
     if (isEconomyDebugOpen && onCloseEconomyDebug) onCloseEconomyDebug();
   };
@@ -389,23 +424,11 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
     }
   };
 
-  const handleToggleChatLog = () => {
-    setIsChatLogMinimized(prev => {
-      const nextMinimized = !prev;
-      if (!nextMinimized) {
-        setIsCoopLogMinimized(true);
-      }
-      return nextMinimized;
-    });
-  };
-
   const handleToggleCoopLog = () => {
     setIsCoopLogMinimized(prev => {
       const nextMinimized = !prev;
       if (!nextMinimized) {
         closeAllOtherPanels('coopLog');
-        setIsChatLogMinimized(true);
-        setIsRecentChatCollapsed(true);
       }
       return nextMinimized;
     });
@@ -502,7 +525,23 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
   const a11yPalette = getAccessibilityPalette(resolvedA11y.colorVisionMode);
 
   const activePlayer = state.players[state.activePlayerIndex];
+  const isTimerPausedByOverlay = Boolean(
+    state.activeModal ||
+      isRulesOpen ||
+      isShortcutsOpen ||
+      isAchievementsOpen ||
+      isWeatherSettingsOpen ||
+      isGameMasterConsoleOpen ||
+      internalTutorialVisible
+  );
   const currentTile = state.tiles.find(t => t.id === activePlayer?.position);
+  const localizedCurrentTile = currentTile ? getLocalizedTile(currentTile, language) : undefined;
+  const localizedActiveCrisis = state.activeCrisis
+    ? getLocalizedCrisis(state.activeCrisis, language)
+    : null;
+  const localizedActiveWeatherEvent = state.activeWeatherEvent
+    ? getLocalizedWeatherEvent(state.activeWeatherEvent, language, state.tiles)
+    : null;
   const detainedTeammate = state.players.find(p => p.isDetained && p.id !== activePlayer?.id);
   const activeRep = getReputationProfile(activePlayer);
   const referendumSummary = state.neighborhoodDecision
@@ -615,6 +654,22 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 </span>
               </>
             )}
+            {state.hasGameMaster && (
+              <>
+                <span className="text-slate-600 hidden sm:inline" aria-hidden="true">·</span>
+                <span
+                  data-testid="gm-top-badge"
+                  className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-bold whitespace-nowrap ${
+                    state.isAssemblyPaused
+                      ? 'bg-amber-950/95 border-amber-400 text-amber-200'
+                      : 'bg-amber-950/60 border-amber-500/50 text-amber-300'
+                  }`}
+                >
+                  <Gavel className="w-3 h-3 shrink-0" />
+                  <span>{state.isAssemblyPaused ? t.hud.gmPausedBadge : t.hud.gmBadge}</span>
+                </span>
+              </>
+            )}
             <OfflineIndicator inline />
           </div>
 
@@ -710,29 +765,46 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
             {/* Ambient Soundscape Switcher & Mute */}
             <div className="hidden lg:flex items-center gap-1 bg-slate-950 p-1 rounded-xl text-[11px]">
               <button
+                type="button"
                 onClick={() => onSetAmbientMode('AUTO')}
                 className={`px-2 py-1 rounded-lg font-medium transition-colors whitespace-nowrap shrink-0 ${
                   state.ambientMode === 'AUTO' ? 'bg-teal-700 text-white' : 'text-slate-400 hover:text-white'
                 }`}
-                title={`Ambiente automático según tablero (Actual: ${activeSoundscape === 'NATURE' ? 'Naturaleza' : activeSoundscape === 'AGORA' ? 'Ágora' : 'Urbano'})`}
+                title={`${t.hud.autoEnvTitlePrefix} ${
+                  activeSoundscape === 'NATURE'
+                    ? t.hud.envNature
+                    : activeSoundscape === 'AGORA'
+                    ? t.hud.envAgora
+                    : t.hud.envUrban
+                }`}
               >
-                Auto ({activeSoundscape === 'NATURE' ? 'Natura' : activeSoundscape === 'AGORA' ? 'Ágora' : 'Urbano'})
+                {t.hud.ambientAutoBtn} (
+                {activeSoundscape === 'NATURE'
+                  ? t.hud.ambientNatureBtn
+                  : activeSoundscape === 'AGORA'
+                  ? t.hud.ambientAgoraLbl
+                  : t.hud.ambientUrbanBtn}
+                )
               </button>
               <button
+                type="button"
                 onClick={() => onSetAmbientMode('NATURE')}
                 className={`p-1 rounded-lg transition-colors ${
                   state.ambientMode === 'NATURE' ? 'bg-emerald-700 text-white' : 'text-slate-400 hover:text-emerald-300'
                 }`}
-                title="Sonido ambiental de Naturaleza"
+                title={t.hud.natureEnvTitle}
+                aria-label={t.hud.natureEnvTitle}
               >
                 <Trees className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => onSetAmbientMode('URBAN')}
                 className={`p-1 rounded-lg transition-colors ${
                   state.ambientMode === 'URBAN' ? 'bg-orange-700 text-white' : 'text-slate-400 hover:text-orange-300'
                 }`}
-                title="Sonido ambiental de Entorno Urbano"
+                title={t.hud.urbanEnvTitle}
+                aria-label={t.hud.urbanEnvTitle}
               >
                 <Building className="w-3.5 h-3.5" />
               </button>
@@ -747,258 +819,53 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
               />
 
               <button
+                type="button"
                 onClick={onToggleSound}
                 className={`p-2 rounded-xl transition-colors ${
                   state.soundEnabled
                     ? 'text-teal-300 hover:text-white hover:bg-slate-800'
                     : 'text-rose-400 bg-rose-950/40 hover:bg-rose-950/60'
                 }`}
-                title={state.soundEnabled ? 'Silenciar audio (Atajo: M)' : 'Activar audio (Atajo: M)'}
-                aria-label={state.soundEnabled ? 'Silenciar audio' : 'Activar audio'}
+                title={state.soundEnabled ? t.hud.muteAudioShortcut : t.hud.enableAudioShortcut}
+                aria-label={state.soundEnabled ? t.hud.muteAudioAria : t.hud.enableAudioAria}
               >
                 {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
+              <AudioMixerPopover
+                isOpen={isAudioMixerOpen}
+                onToggle={() => setIsAudioMixerOpen(prev => !prev)}
+                onClose={() => setIsAudioMixerOpen(false)}
+                soundEnabled={state.soundEnabled}
+                activeSoundscape={activeSoundscape}
+                activeWeather={activeWeather}
+                urbanNatureMix={urbanNatureMix}
+                spatialEnabled={spatialEnabled}
+                onToggleSpatial={() => {
                   audioManager.unlock();
-                  playSound.uiToggle(!isAudioMixerOpen);
-                  setIsAudioMixerOpen(prev => !prev);
+                  const next = !spatialEnabled;
+                  setSpatialEnabled(next);
+                  audioManager.setSpatialEnabled(next);
+                  playSound.uiToggle(next);
                 }}
-                className={`p-2 rounded-xl transition-colors ${
-                  isAudioMixerOpen
-                    ? 'bg-teal-600 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800'
-                }`}
-                title="Mezclador de Audio Espacial 3D y Clima"
-                aria-label="Abrir mezclador de audio espacial 3D y clima"
-                aria-expanded={isAudioMixerOpen}
-              >
-                <SlidersHorizontal className="w-4 h-4" />
-              </button>
-
-              <AnimatePresence>
-                {isAudioMixerOpen && (
-                  <motion.div
-                    initial={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
-                    animate={isReducedMotionActive() ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-                    exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
-                    transition={{ duration: isReducedMotionActive() ? 0.01 : 0.18, ease: HUD_EASE }}
-                    className="hud-surface absolute right-0 top-full mt-2 w-72 bg-slate-900/95 border border-slate-700/90 rounded-2xl shadow-2xl p-3.5 z-40 text-slate-100 space-y-3"
-                  >
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
-                    <div className="flex items-center gap-2">
-                      <Headphones className="w-4 h-4 text-teal-400 shrink-0" />
-                      <span className="text-xs font-bold text-white tracking-wide">
-                        Audio Espacial 3D y Clima
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsAudioMixerOpen(false)}
-                      className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                      aria-label="Cerrar mezclador de audio"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="text-[11px] text-slate-400 flex items-center justify-between gap-2 tabular-nums">
-                    <span className="truncate">
-                      Clima: <strong className="text-slate-200">{activeWeather.label}</strong>
-                    </span>
-                    <span className="text-slate-600" aria-hidden="true">·</span>
-                    <span className="shrink-0">
-                      {Math.round(activeWeather.intensity * 100)}%
-                    </span>
-                  </div>
-
-                  <div className="text-[11px] text-slate-400 flex items-center justify-between gap-2">
-                    <span>Entorno base:</span>
-                    <span className="font-semibold text-teal-300">
-                      {activeSoundscape === 'NATURE' ? 'Naturaleza' : activeSoundscape === 'AGORA' ? 'Ágora' : 'Urbano'}
-                    </span>
-                  </div>
-
-                  <AudioVisualizer
-                    soundEnabled={state.soundEnabled}
-                    soundscape={activeSoundscape}
-                    weatherType={activeWeather.type}
-                    className="w-full"
-                    canvasClassName="w-full h-7"
-                  />
-
-                  {/* Mezcla dinámica Naturaleza Urbana según weatherMode */}
-                  <div className="rounded-xl bg-slate-950/80 border border-slate-800/80 p-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400">
-                      <span className="font-semibold text-slate-200">Naturaleza Urbana</span>
-                      <span className="tabular-nums text-teal-300">{activeWeather.label}</span>
-                    </div>
-                    {[
-                      { label: 'Pájaros en parques', value: urbanNatureMix.birdsLevel, color: 'bg-emerald-400' },
-                      { label: 'Brisa', value: urbanNatureMix.breezeLevel, color: 'bg-teal-400' },
-                      { label: 'Tráfico lejano', value: urbanNatureMix.trafficLevel, color: 'bg-amber-400' }
-                    ].map(stem => (
-                      <div key={stem.label} className="space-y-0.5">
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 tabular-nums">
-                          <span>{stem.label}</span>
-                          <span className="text-slate-300 font-medium">{Math.round(stem.value * 100)}%</span>
-                        </div>
-                        <div className="h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                          <motion.div
-                            animate={{ scaleX: stem.value }}
-                            transition={{ duration: 0.4, ease: 'easeOut' }}
-                            className={`h-full w-full origin-left rounded-full ${stem.color}`}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      audioManager.unlock();
-                      const next = !spatialEnabled;
-                      setSpatialEnabled(next);
-                      audioManager.setSpatialEnabled(next);
-                      playSound.uiToggle(next);
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border transition-colors whitespace-nowrap ${
-                      spatialEnabled
-                        ? 'bg-teal-950/60 border-teal-600/70 text-teal-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <span>Panoramización 3D (HRTF)</span>
-                    <span className="font-bold">
-                      {spatialEnabled ? 'Activado' : 'Estéreo 2D'}
-                    </span>
-                  </button>
-
-                  <label className="block space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-300 tabular-nums">
-                      <span>Volumen Clima / Ambiente</span>
-                      <span className="font-semibold text-teal-300">{Math.round(ambientVol * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={ambientVol}
-                      onChange={(e) => {
-                        audioManager.unlock();
-                        const val = parseFloat(e.target.value);
-                        setAmbientVol(val);
-                        audioManager.setAmbientVolume(val);
-                      }}
-                      className="w-full accent-teal-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
-                    />
-                  </label>
-
-                  <label className="block space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-300 tabular-nums">
-                      <span>Volumen Efectos 3D</span>
-                      <span className="font-semibold text-teal-300">{Math.round(sfxVol * 100)}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={sfxVol}
-                      onChange={(e) => {
-                        audioManager.unlock();
-                        const val = parseFloat(e.target.value);
-                        setSfxVol(val);
-                        audioManager.setSfxVolume(val);
-                      }}
-                      className="w-full accent-teal-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
-                    />
-                  </label>
-
-                  {onToggleHaptics && (
-                    <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={onToggleHaptics}
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border transition-colors whitespace-nowrap ${
-                          hapticsEnabled
-                            ? 'bg-teal-950/60 border-teal-600/70 text-teal-200'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <Vibrate className="w-3.5 h-3.5 shrink-0" />
-                          <span>Vibración háptica</span>
-                        </span>
-                        <span className="font-bold">
-                          {hapticsEnabled ? 'Activada' : 'Desactivada'}
-                        </span>
-                      </button>
-                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                        <span>Dispositivo:</span>
-                        <span aria-hidden="true">·</span>
-                        <span className={hapticsSupported ? 'text-emerald-400' : 'text-slate-400'}>
-                          {hapticsSupported ? 'Compatible (navigator.vibrate)' : 'Sin motor de vibración'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {onTogglePostProcessing && (
-                    <div className="pt-2 border-t border-slate-800 space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={onTogglePostProcessing}
-                        className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border transition-colors whitespace-nowrap ${
-                          postProcessingEnabled
-                            ? 'bg-teal-950/60 border-teal-600/70 text-teal-200'
-                            : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                          <span>Post-procesado 3D</span>
-                        </span>
-                        <span className="font-bold">
-                          {postProcessingEnabled ? 'Cinemático' : 'Estándar'}
-                        </span>
-                      </button>
-                      <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
-                        <span>Efectos:</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-slate-300">Bloom + Color Cinematográfico</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {onOpenWeatherSettings && (
-                    <div className="pt-2 border-t border-slate-800">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsAudioMixerOpen(false);
-                          playSound.modalOpen();
-                          onOpenWeatherSettings();
-                        }}
-                        className="w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 border bg-slate-950 hover:bg-slate-900 border-slate-700 text-sky-300 transition-colors whitespace-nowrap"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <CloudRain className="w-3.5 h-3.5 shrink-0" />
-                          <span>Configuración Avanzada de Clima</span>
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-400 tabular-nums">
-                          {Math.round((state.weatherAdvancedConfig?.eventFrequencyMultiplier ?? 1) * 100)}%
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                ambientVol={ambientVol}
+                onChangeAmbientVol={(val) => {
+                  setAmbientVol(val);
+                  audioManager.setAmbientVolume(val);
+                }}
+                sfxVol={sfxVol}
+                onChangeSfxVol={(val) => {
+                  setSfxVol(val);
+                  audioManager.setSfxVolume(val);
+                }}
+                hapticsEnabled={hapticsEnabled}
+                hapticsSupported={hapticsSupported}
+                onToggleHaptics={onToggleHaptics}
+                postProcessingEnabled={postProcessingEnabled}
+                onTogglePostProcessing={onTogglePostProcessing}
+                weatherFrequencyMultiplier={state.weatherAdvancedConfig?.eventFrequencyMultiplier ?? 1}
+                onOpenWeatherSettings={onOpenWeatherSettings}
+              />
             </div>
 
             {!isTabletLandscape && (
@@ -1095,43 +962,82 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
             </>
             )}
 
-            <button
-              onClick={() => {
-                playSound.uiToggle(true);
-                if (onToggleTutorial) {
-                  onToggleTutorial();
-                } else {
-                  setShowTutorial(prev => !prev);
-                }
-              }}
-              className="px-2.5 py-1.5 rounded-xl text-teal-300 hover:text-white hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-xs font-semibold"
-              title={`${t.hud.tutorialBtn} (T)`}
-              aria-label={t.hud.tutorialBtn}
-            >
-              <HelpCircle className="w-4 h-4 text-teal-400 shrink-0" />
-              <span className="hidden lg:inline">{t.hud.tutorialBtn}</span>
-              <kbd className="hidden xl:inline-block px-1 py-0.2 rounded bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">
-                T
-              </kbd>
-            </button>
+            {/* Botón Unificado de Asistencia (Tutorial Interactivo + Foco Rápido HUD) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  playSound.uiToggle(!isAssistantMenuOpen);
+                  setIsAssistantMenuOpen(prev => !prev);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                  isAssistantMenuOpen || isQuickStartGuideOpen || Boolean(controlledTutorialOpen ?? showTutorial)
+                    ? 'bg-teal-600 text-white'
+                    : 'text-teal-300 hover:text-white hover:bg-slate-800'
+                }`}
+                title={t.hud.assistantTooltip}
+                aria-label={t.hud.assistantTooltip}
+                aria-expanded={isAssistantMenuOpen}
+              >
+                <HelpCircle className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">{t.hud.assistantBtn}</span>
+              </button>
 
-            {/* Botón de Guía de Inicio Rápido (Tour HUD para novatas/os) */}
-            <button
-              type="button"
-              onClick={() => {
-                playSound.uiToggle(true);
-                setIsQuickStartGuideOpen(prev => !prev);
-              }}
-              className="px-2.5 py-1.5 rounded-xl text-amber-300 hover:text-white hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
-              title="Guía Rápida del HUD (Q)"
-              aria-label="Guía de Inicio Rápido"
-            >
-              <Compass className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="hidden lg:inline">Guía Rápida</span>
-              <kbd className="hidden xl:inline-block px-1 py-0.2 rounded bg-slate-800 text-[10px] font-mono text-slate-400 border border-slate-700">
-                Q
-              </kbd>
-            </button>
+              <AnimatePresence>
+                {isAssistantMenuOpen && (
+                  <motion.div
+                    initial={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
+                    animate={isReducedMotionActive() ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+                    exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: isReducedMotionActive() ? 0.01 : 0.16, ease: HUD_EASE }}
+                    className="hud-surface absolute end-0 top-full mt-2 w-64 bg-slate-900/95 border border-teal-700/80 rounded-2xl shadow-2xl p-2 z-40 text-slate-100 space-y-1.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAssistantMenuOpen(false);
+                        setIsQuickStartGuideOpen(false);
+                        playSound.uiToggle(true);
+                        if (onToggleTutorial) {
+                          onToggleTutorial();
+                        } else {
+                          setShowTutorial(prev => !prev);
+                        }
+                      }}
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-teal-200 text-xs font-semibold flex items-center justify-between gap-2 text-start"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <HelpCircle className="w-4 h-4 text-teal-400 shrink-0" />
+                        <span className="truncate">{t.hud.assistantTabInteractive}</span>
+                      </span>
+                      <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300 border border-slate-700">
+                        T
+                      </kbd>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAssistantMenuOpen(false);
+                        if (onCloseTutorial) onCloseTutorial();
+                        else setShowTutorial(false);
+                        playSound.uiToggle(true);
+                        setIsQuickStartGuideOpen(prev => !prev);
+                      }}
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-amber-200 text-xs font-semibold flex items-center justify-between gap-2 text-start"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Compass className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span className="truncate">{t.hud.assistantTabQuickSpotlight}</span>
+                      </span>
+                      <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300 border border-slate-700">
+                        Q
+                      </kbd>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             <button
               type="button"
@@ -1229,6 +1135,28 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 <Accessibility className="w-4 h-4 text-teal-300" />
               </button>
             )}
+
+            {onOpenBoardOverlay && (
+              <button
+                type="button"
+                onClick={() => {
+                  playSound.modalOpen();
+                  onOpenBoardOverlay();
+                }}
+                className={`p-2 rounded-xl transition-colors relative ${
+                  boardOverlayEnabled
+                    ? 'text-teal-300 hover:text-white hover:bg-slate-800'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }`}
+                title="Superposición del Tablero Original (PDF / ZEMOS98)"
+                aria-label="Superposición del Tablero Original"
+              >
+                <Layers className="w-4 h-4" />
+                {boardOverlayEnabled && (
+                  <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-teal-400 shadow-sm" />
+                )}
+              </button>
+            )}
             </>
             ) : (
             <div className="relative">
@@ -1244,10 +1172,10 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                     : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200'
                 }`}
                 aria-expanded={isTabletMoreMenuOpen}
-                aria-label="Más herramientas"
+                aria-label={t.hud.moreToolsBtn}
               >
                 <MoreHorizontal className="w-4 h-4" />
-                <span>Más</span>
+                <span>{t.hud.moreToolsBtn}</span>
               </button>
 
               <AnimatePresence>
@@ -1257,7 +1185,7 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                     animate={isReducedMotionActive() ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
                     exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
                     transition={{ duration: isReducedMotionActive() ? 0.01 : 0.16, ease: HUD_EASE }}
-                    className="hud-surface absolute right-0 top-full mt-2 w-72 max-h-[75dvh] overflow-y-auto overscroll-contain-y bg-slate-900/95 border border-slate-700 rounded-2xl shadow-2xl p-2.5 z-40 text-slate-100 space-y-1.5"
+                    className="hud-surface absolute end-0 top-full mt-2 w-72 max-h-[75dvh] overflow-y-auto overscroll-contain-y bg-slate-900/95 border border-slate-700 rounded-2xl shadow-2xl p-2.5 z-40 text-slate-100 space-y-1.5"
                   >
                     <button
                       type="button"
@@ -1386,6 +1314,28 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                       </button>
                     )}
 
+                    {onOpenBoardOverlay && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsTabletMoreMenuOpen(false);
+                          playSound.modalOpen();
+                          onOpenBoardOverlay();
+                        }}
+                        className="w-full min-h-[42px] px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-semibold flex items-center justify-between"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Layers className="w-4 h-4 shrink-0 text-teal-300" />
+                          <span>Tablero Original (PDF)</span>
+                        </span>
+                        {boardOverlayEnabled && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-700/60 font-bold">
+                            Activo
+                          </span>
+                        )}
+                      </button>
+                    )}
+
                     <div className="pt-1 border-t border-slate-800 grid grid-cols-3 gap-1">
                       {(['AUTO', 'NATURE', 'URBAN'] as const).map(amb => (
                         <button
@@ -1398,7 +1348,11 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                               : 'bg-slate-950 border-slate-800 text-slate-300'
                           }`}
                         >
-                          {amb === 'AUTO' ? 'Auto' : amb === 'NATURE' ? 'Natura' : 'Urbano'}
+                          {amb === 'AUTO'
+                            ? t.hud.ambientAutoBtn
+                            : amb === 'NATURE'
+                            ? t.hud.ambientNatureBtn
+                            : t.hud.ambientUrbanBtn}
                         </button>
                       ))}
                     </div>
@@ -1481,7 +1435,7 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
             <motion.div
               role="dialog"
               aria-modal="true"
-              aria-label="Menú táctico de partida"
+              aria-label={t.hud.tacticalMenuAria}
               initial={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.98 }}
               animate={isReducedMotionActive() ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
               exit={isReducedMotionActive() ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.98 }}
@@ -1714,6 +1668,28 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 </button>
               )}
 
+              {onOpenBoardOverlay && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    playSound.modalOpen();
+                    onOpenBoardOverlay();
+                  }}
+                  className="min-h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs font-bold flex items-center justify-between"
+                >
+                  <span className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 shrink-0 text-teal-300" />
+                    <span>Tablero Original (PDF)</span>
+                  </span>
+                  {boardOverlayEnabled && (
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-teal-950 text-teal-300 border border-teal-700/60 font-bold">
+                      Activo
+                    </span>
+                  )}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -1731,27 +1707,30 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 type="button"
                 onClick={() => {
                   setIsMobileMenuOpen(false);
+                  setIsQuickStartGuideOpen(false);
                   playSound.uiToggle(true);
                   if (onToggleTutorial) onToggleTutorial();
                   else setShowTutorial(prev => !prev);
                 }}
-                className="min-h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 text-teal-300 text-xs font-bold flex items-center gap-2"
+                className="min-h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 text-teal-300 text-xs font-bold flex items-center gap-2 text-start"
               >
                 <HelpCircle className="w-4 h-4 shrink-0" />
-                <span>{t.hud.tutorialBtn}</span>
+                <span className="truncate">{t.hud.assistantTabInteractive}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileMenuOpen(false);
+                  if (onCloseTutorial) onCloseTutorial();
+                  else setShowTutorial(false);
                   playSound.uiToggle(true);
                   setIsQuickStartGuideOpen(true);
                 }}
-                className="min-h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 text-amber-300 text-xs font-bold flex items-center gap-2 cursor-pointer"
+                className="min-h-[44px] px-3 rounded-xl bg-slate-950 border border-slate-800 text-amber-300 text-xs font-bold flex items-center gap-2 cursor-pointer text-start"
               >
                 <Compass className="w-4 h-4 shrink-0 text-amber-400" />
-                <span>Guía Rápida (Tour HUD)</span>
+                <span className="truncate">{t.hud.assistantTabQuickSpotlight}</span>
               </button>
 
               {onSaveGame && (
@@ -1797,13 +1776,13 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 type="button"
                 data-tutorial-target="player-indicator"
                 onClick={() => handleOpenMobileSheet('PLAYERS')}
-                className={`hud-surface pointer-events-auto min-h-[44px] flex-1 min-w-0 px-2.5 py-1.5 rounded-2xl bg-slate-900/90 border shadow-lg flex items-center gap-2 text-left transition-colors ${
+                className={`hud-surface pointer-events-auto min-h-[44px] flex-1 min-w-0 px-2.5 py-1.5 rounded-2xl bg-slate-900/90 border shadow-lg flex items-center gap-2 text-start transition-colors ${
                   activeMobileSheet === 'PLAYERS'
                     ? 'border-teal-400 bg-slate-800/95'
                     : 'border-slate-800 hover:border-slate-700'
                 }`}
                 aria-expanded={activeMobileSheet === 'PLAYERS'}
-                aria-label="Ver turnos y jugadoras"
+                aria-label={t.hud.viewTurnsPlayersAria}
               >
                 <span
                   className="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black text-white shrink-0 shadow-sm"
@@ -1857,192 +1836,60 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 </div>
               </button>
             </div>
+            {state.turnTimerEnabled && onTurnTimeout && (
+              <div data-testid="hud-turn-timer-compact" className="w-fit max-w-full">
+                <TurnTimerComponent
+                  activePlayer={activePlayer}
+                  activePlayerIndex={state.activePlayerIndex}
+                  round={state.round}
+                  phase={state.phase}
+                  isPausedByOverlay={isTimerPausedByOverlay}
+                  externalPaused={Boolean(state.turnTimerPaused || state.isAssemblyPaused)}
+                  resetNonce={state.turnTimerResetNonce ?? 0}
+                  bonusSeconds={state.turnTimerBonusSeconds ?? 0}
+                  durationSeconds={state.turnTimerSeconds ?? 60}
+                  compact
+                  onTimeout={onTurnTimeout}
+                />
+              </div>
+            )}
           </div>
         ) : (
         <div className="w-full flex flex-col md:flex-row items-start justify-between gap-2.5">
           <div className="max-w-full md:max-w-[calc(100%-19.5rem)] lg:max-w-[calc(100%-22rem)] flex flex-col gap-2">
-            <div data-tutorial-target="player-indicator" className="w-fit max-w-full">
-              <PlayerTurnIndicator
-                players={state.players}
-                activePlayerIndex={state.activePlayerIndex}
-                phase={state.phase}
-                currentDiceRoll={state.currentDiceRoll}
-              />
-            </div>
-            {/* REGISTRO DE CHAT Y ACCIONES */}
-            <div>
-              <GameChatLog
-                state={state}
-                isMinimized={isChatLogMinimized}
-                onToggleMinimize={handleToggleChatLog}
-              />
-            </div>
-
-            {/* HISTORIAL RECIENTE PERSISTENTE DEL CHAT COOPERATIVO */}
-            <section
-              aria-label={t.hud.recentChatTitle || 'Decisiones Recientes · Chat'}
-              className="hud-surface pointer-events-auto max-w-md rounded-xl border border-teal-800/60 bg-slate-900/90 shadow-lg text-slate-100 overflow-hidden"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  playSound.uiToggle(isRecentChatCollapsed);
-                  setIsRecentChatCollapsed((prev) => {
-                    const nextCollapsed = !prev;
-                    if (!nextCollapsed) {
-                      setIsCoopLogMinimized(true);
-                    }
-                    return nextCollapsed;
-                  });
-                }}
-                aria-expanded={!isRecentChatCollapsed}
-                className="w-full min-h-[44px] sm:min-h-[34px] flex items-center justify-between gap-2 px-3 py-1.5 bg-slate-950/75 border-b border-slate-800/80 text-[11px] font-bold hover:bg-slate-900/90 transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <MessageSquare className="w-3.5 h-3.5 text-teal-400 shrink-0" />
-                  <span className="truncate text-teal-200">
-                    {t.hud.recentChatTitle || 'Decisiones Recientes · Chat'}
-                  </span>
-                  {recentChatMessages.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-teal-950/90 border border-teal-700/60 text-teal-300 text-[9px] tabular-nums shrink-0">
-                      {recentChatMessages.length}
-                    </span>
-                  )}
-                </span>
-                <span className="flex items-center gap-1.5 shrink-0">
-                  <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700/80 text-[9px] font-semibold text-emerald-300">
-                    {t.hud.recentChatPersisted || 'Guardado local'}
-                  </span>
-                  <span className="text-slate-400" title={isRecentChatCollapsed ? (t.hud.recentChatToggleExpand || 'Expandir') : (t.hud.recentChatToggleCollapse || 'Ocultar')}>
-                    {isRecentChatCollapsed ? (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    )}
-                  </span>
-                </span>
-              </button>
-
-              {!isRecentChatCollapsed && (
-                <div className="px-2.5 py-2 space-y-1.5 max-h-36 overflow-y-auto bg-slate-950/40">
-                  {recentChatMessages.length > 0 ? (
-                    recentChatMessages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className="px-2 py-1 rounded-lg bg-slate-900/80 border border-slate-800/70 text-[11px] leading-snug"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-[10px]">
-                          <span className="flex items-center gap-1.5 font-bold min-w-0 truncate">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: msg.senderColor }}
-                            />
-                            <span className="truncate" style={{ color: msg.senderColor }}>
-                              {msg.senderName}
-                            </span>
-                            {msg.controller === 'BOT' && (
-                              <Bot className="w-2.5 h-2.5 text-indigo-400 shrink-0" />
-                            )}
-                            {msg.votingContext && (
-                              <span className="px-1 py-0.5 rounded bg-pink-950/70 border border-pink-700/50 text-pink-200 text-[9px] font-semibold truncate">
-                                {msg.votingContext}
-                              </span>
-                            )}
-                          </span>
-                          <span className="text-[9px] text-slate-400 tabular-nums shrink-0">
-                            {msg.timestamp}
-                          </span>
-                        </div>
-                        <p className="text-slate-200 text-[11px] pl-3.5 break-words">
-                          {msg.text}
-                        </p>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-[10px] text-slate-400 italic px-1 py-0.5">
-                      {t.hud.recentChatEmpty || 'Sin acuerdos recientes en el chat cooperativo.'}
-                    </p>
-                  )}
+            <div className="flex flex-wrap items-start gap-2">
+              <div data-tutorial-target="player-indicator" className="w-fit max-w-full">
+                <PlayerTurnIndicator
+                  players={state.players}
+                  activePlayerIndex={state.activePlayerIndex}
+                  phase={state.phase}
+                  currentDiceRoll={state.currentDiceRoll}
+                />
+              </div>
+              {state.turnTimerEnabled && onTurnTimeout && (
+                <div data-testid="hud-turn-timer-desktop" className="w-fit max-w-full">
+                  <TurnTimerComponent
+                    activePlayer={activePlayer}
+                    activePlayerIndex={state.activePlayerIndex}
+                    round={state.round}
+                    phase={state.phase}
+                    isPausedByOverlay={isTimerPausedByOverlay}
+                    externalPaused={Boolean(state.turnTimerPaused || state.isAssemblyPaused)}
+                    resetNonce={state.turnTimerResetNonce ?? 0}
+                    bonusSeconds={state.turnTimerBonusSeconds ?? 0}
+                    durationSeconds={state.turnTimerSeconds ?? 60}
+                    onTimeout={onTurnTimeout}
+                  />
                 </div>
               )}
-            </section>
+            </div>
 
-            {/* BANNER DE CRISIS INESPERADA ACTIVA */}
-            {state.activeCrisis && (
-              <div
-                role="status"
-                aria-label="Crisis inesperada activa"
-                className={`pointer-events-auto max-w-md rounded-xl border px-3 py-2 shadow-lg text-xs flex items-start gap-2.5 ${
-                  state.activeCrisis.severity === 'OPPORTUNITY'
-                    ? 'bg-emerald-950/90 border-emerald-600/70 text-emerald-100'
-                    : state.activeCrisis.severity === 'WARNING'
-                    ? 'bg-amber-950/90 border-amber-600/70 text-amber-100'
-                    : 'bg-rose-950/90 border-rose-600/70 text-rose-100'
-                }`}
-              >
-                <AlertTriangle
-                  className={`w-4 h-4 shrink-0 mt-0.5 ${
-                    state.activeCrisis.severity === 'OPPORTUNITY'
-                      ? 'text-emerald-400'
-                      : state.activeCrisis.severity === 'WARNING'
-                      ? 'text-amber-400'
-                      : 'text-rose-400'
-                  }`}
-                />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold truncate">{state.activeCrisis.title}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-950/70 text-[10px] font-bold tabular-nums shrink-0">
-                      {state.activeCrisis.turnsRemaining}{' '}
-                      {state.activeCrisis.turnsRemaining === 1 ? 'turno' : 'turnos'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] opacity-90 leading-snug">
-                    {state.activeCrisis.description}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {!isCompactSheetLayout && state.activeWeatherEvent && (
-              <div
-                role="status"
-                aria-label="Alerta meteorológica dinámica activa"
-                className={`pointer-events-auto max-w-md rounded-xl border px-3 py-2 shadow-lg text-xs flex items-start gap-2.5 ${
-                  state.activeWeatherEvent.severity === 'BENEFICIAL'
-                    ? 'bg-emerald-950/90 border-emerald-500/70 text-emerald-100'
-                    : state.activeWeatherEvent.severity === 'WARNING'
-                    ? 'bg-cyan-950/90 border-cyan-500/70 text-cyan-100'
-                    : 'bg-orange-950/90 border-orange-500/70 text-orange-100'
-                }`}
-              >
-                {state.activeWeatherEvent.weatherType === 'RAIN' ? (
-                  <CloudRain className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
-                ) : state.activeWeatherEvent.weatherType === 'SNOW' ? (
-                  <Snowflake className="w-4 h-4 text-sky-200 shrink-0 mt-0.5" />
-                ) : state.activeWeatherEvent.weatherType === 'SUNNY' ? (
-                  <Sun className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-                ) : state.activeWeatherEvent.weatherType === 'DROUGHT' ? (
-                  <Flame className="w-4 h-4 text-orange-300 shrink-0 mt-0.5" />
-                ) : (
-                  <Wind className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
-                )}
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold truncate">
-                      {state.activeWeatherEvent.title} · {formatWeatherImpactSummary(state.activeWeatherEvent)}
-                    </span>
-                    <span className="text-[10px] font-bold tabular-nums shrink-0 opacity-90">
-                      {state.activeWeatherEvent.turnsRemaining}{' '}
-                      {state.activeWeatherEvent.turnsRemaining === 1 ? 'turno' : 'turnos'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] opacity-90 leading-snug">
-                    Casillas afectadas: {state.activeWeatherEvent.affectedTileNames.join(', ')}.
-                  </p>
-                </div>
-              </div>
-            )}
+            <ActiveEventsBannerHUD
+              localizedActiveCrisis={localizedActiveCrisis}
+              localizedActiveWeatherEvent={localizedActiveWeatherEvent}
+              compact={false}
+              t={t}
+            />
           </div>
 
           {/* Top-Right Cluster: Weather Controller, Global Resource Tracker & Critical Event Feed (Desktop & Tablet-Landscape) */}
@@ -2078,52 +1925,15 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
         )}
 
         {/* Active Crisis / Weather Event compact banners in compact sheet layout */}
-        {isCompactSheetLayout && state.activeCrisis && (
-          <div
-            role="status"
-            aria-label="Crisis inesperada activa"
-            className={`pointer-events-auto w-full rounded-xl border px-3 py-1.5 shadow-lg text-[11px] flex items-center gap-2 ${
-              state.activeCrisis.severity === 'OPPORTUNITY'
-                ? 'bg-emerald-950/90 border-emerald-600/70 text-emerald-100'
-                : state.activeCrisis.severity === 'WARNING'
-                ? 'bg-amber-950/90 border-amber-600/70 text-amber-100'
-                : 'bg-rose-950/90 border-rose-600/70 text-rose-100'
-            }`}
-          >
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-bold truncate flex-1">{state.activeCrisis.title}</span>
-            <span className="px-1.5 py-0.5 rounded bg-slate-950/70 text-[10px] font-bold tabular-nums shrink-0">
-              {state.activeCrisis.turnsRemaining}t
-            </span>
-          </div>
-        )}
-        {isCompactSheetLayout && state.activeWeatherEvent && (
-          <div
-            role="status"
-            aria-label="Alerta meteorológica dinámica activa"
-            className={`pointer-events-auto w-full rounded-xl border px-3 py-1.5 shadow-lg text-[11px] flex items-center gap-2 ${
-              state.activeWeatherEvent.severity === 'BENEFICIAL'
-                ? 'bg-emerald-950/90 border-emerald-500/70 text-emerald-100'
-                : state.activeWeatherEvent.severity === 'WARNING'
-                ? 'bg-cyan-950/90 border-cyan-500/70 text-cyan-100'
-                : 'bg-orange-950/90 border-orange-500/70 text-orange-100'
-            }`}
-          >
-            <CloudRain className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-bold truncate flex-1">
-              {state.activeWeatherEvent.title} · {formatWeatherImpactSummary(state.activeWeatherEvent)}
-            </span>
-            <span className="text-[10px] font-bold tabular-nums shrink-0">
-              {state.activeWeatherEvent.turnsRemaining}t
-            </span>
-          </div>
+        {isCompactSheetLayout && (
+          <ActiveEventsBannerHUD
+            localizedActiveCrisis={localizedActiveCrisis}
+            localizedActiveWeatherEvent={localizedActiveWeatherEvent}
+            compact
+            t={t}
+          />
         )}
       </div>
-
-      {/* 3. CORNER HUD PANELS (Desktop & Tablet-Landscape only) */}
-      {!isCompactSheetLayout && (
-        <BitacoraHUD logs={state.logs} round={state.round} />
-      )}
 
       {/* 3A. NOTIFICACIÓN DE LOGRO LOCAL DESBLOQUEADO EN LA PARTE SUPERIOR DEL HUD */}
       <AchievementNotificationHUD
@@ -2143,7 +1953,7 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
         }}
       />
 
-      {/* 4. CHAT RÁPIDO COOPERATIVO & HISTORIAL COLABORATIVO (Desktop & Tablet-Landscape only) */}
+      {/* 4. CHAT RÁPIDO COOPERATIVO & REGISTRO COLABORATIVO (Desktop & Tablet-Landscape only) */}
       {!isCompactSheetLayout && (
         <>
           <CooperativeChatComponent
@@ -2160,298 +1970,260 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
         </>
       )}
 
-      {/* ACCESO RÁPIDO AL CHAT SOBRE MODALES DE VOTACIÓN EN MÓVIL / TABLET VERTICAL */}
-      {isCompactSheetLayout && isVotingModalActive && activeMobileSheet !== 'CHAT' && (
-        <button
-          type="button"
-          onClick={() => handleOpenMobileSheet('CHAT')}
-          className="pointer-events-auto fixed bottom-4 right-4 z-[65] min-h-[44px] px-4 py-2 rounded-full bg-pink-600 hover:bg-pink-500 text-white border border-pink-300/60 shadow-2xl text-xs font-extrabold flex items-center gap-2 pb-safe"
-          aria-label="Abrir chat cooperativo durante votación"
-        >
-          <MessageSquare className="w-4 h-4 shrink-0" />
-          <span>Chat</span>
-          {mobileChatUnread > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-slate-950 text-pink-200 text-[10px] tabular-nums">
-              {mobileChatUnread}
-            </span>
-          )}
-        </button>
-      )}
-
       {/* HOJAS DESLIZABLES INFERIORES PARA MÓVIL Y TABLET VERTICAL */}
       {isCompactSheetLayout && (
-        <>
-          <BottomSheet
-            isOpen={activeMobileSheet === 'CHAT'}
-            onClose={() => setActiveMobileSheet(null)}
-            title="Chat Cooperativo"
-            subtitle={
-              isVotingModalActive
-                ? 'Votación colectiva activa · Coordina el consenso'
-                : `Ronda ${state.round}/20 · ${state.chatMessages.length} mensajes`
-            }
-            icon={<MessageSquare className="w-4 h-4 text-teal-400" />}
-            zIndexClass="z-[75]"
-            accentBorderClass={isVotingModalActive ? 'border-pink-500/80' : 'border-teal-700/80'}
-          >
-            <CooperativeChatComponent
-              state={state}
-              onSendMessage={onSendCooperativeChat}
-              variant="sheet"
-            />
-          </BottomSheet>
-
-          <BottomSheet
-            isOpen={activeMobileSheet === 'LOG'}
-            onClose={() => setActiveMobileSheet(null)}
-            title="Acciones y Bitácora"
-            subtitle={`Ronda ${state.round}/20 · ${state.logs.length + state.chatMessages.length} eventos`}
-            icon={<ScrollText className="w-4 h-4 text-teal-400" />}
-            zIndexClass="z-[70]"
-          >
-            <div className="space-y-3">
-              <div className="grid grid-cols-3 p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-                {(
-                  [
-                    { id: 'COOP', label: 'Acciones' },
-                    { id: 'BITACORA', label: 'Bitácora' },
-                    { id: 'FEED', label: 'Todo' }
-                  ] as const
-                ).map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      playSound.uiClick();
-                      setMobileLogTab(tab.id);
-                    }}
-                    className={`min-h-[40px] rounded-lg font-bold transition-colors ${
-                      mobileLogTab === tab.id
-                        ? 'bg-teal-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {mobileLogTab === 'COOP' && (
-                <GameLogComponent state={state} variant="sheet" />
-              )}
-              {mobileLogTab === 'BITACORA' && (
-                <BitacoraHUD logs={state.logs} round={state.round} variant="embedded" />
-              )}
-              {mobileLogTab === 'FEED' && (
-                <GameChatLog state={state} variant="sheet" />
-              )}
-            </div>
-          </BottomSheet>
-
-          <BottomSheet
-            isOpen={activeMobileSheet === 'PLAYERS'}
-            onClose={() => setActiveMobileSheet(null)}
-            title="Jugadoras y Turno"
-            subtitle={`Turno de ${activePlayer?.name ?? ''} · Legitimidad ${totalLegitimacy}/${requiredLegitimacyForAgora}`}
-            icon={<Users className="w-4 h-4 text-teal-400" />}
-            zIndexClass="z-[70]"
-          >
-            <div className="space-y-3">
-              <PlayerTurnIndicator
-                players={state.players}
-                activePlayerIndex={state.activePlayerIndex}
-                phase={state.phase}
-                currentDiceRoll={state.currentDiceRoll}
-              />
-
-              {recentChatMessages.length > 0 && (
-                <div className="p-3 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2">
-                  <div className="text-[11px] font-bold text-teal-300 uppercase tracking-wider">
-                    {t.hud.recentChatTitle || 'Decisiones Recientes · Chat'}
-                  </div>
-                  <div className="space-y-1.5">
-                    {recentChatMessages.map(msg => (
-                      <div key={msg.id} className="text-[11px] text-slate-200 flex items-baseline gap-1.5">
-                        <span className="font-bold shrink-0" style={{ color: msg.senderColor }}>
-                          {msg.senderName}:
-                        </span>
-                        <span className="text-slate-300 break-words">{msg.text}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </BottomSheet>
-
-          <BottomSheet
-            isOpen={activeMobileSheet === 'RESOURCES'}
-            onClose={() => setActiveMobileSheet(null)}
-            title={t.hud.globalCommons}
-            subtitle={`${commonTilesCount}/${resourceTiles.length} Comunes (${commonPercent}%) · ${activeWeather.label}`}
-            icon={<Trees className="w-4 h-4 text-emerald-400" />}
-            zIndexClass="z-[70]"
-          >
-            <div className="space-y-3">
-              <GlobalResourceTracker
-                state={state}
-                isEvolutionOpen={isEvolutionOpen}
-                onToggleEvolution={() => {
-                  setActiveMobileSheet(null);
-                  handleToggleEvolution();
-                }}
-                isCollectiveImpactOpen={isCollectiveImpactOpen}
-                onToggleCollectiveImpact={() => {
-                  setActiveMobileSheet(null);
-                  handleToggleCollectiveImpact();
-                }}
-                accessibilitySettings={resolvedA11y}
-              />
-              <WeatherControllerHUD
-                state={state}
-                onSetWeatherMode={onSetWeatherMode}
-                onSetWeatherIntensity={onSetWeatherIntensity}
-                onSetTimeOfDayMode={onSetTimeOfDayMode}
-                isMeteorologicalInsightOpen={isMeteorologicalInsightOpen}
-                onToggleMeteorologicalInsight={() => {
-                  setActiveMobileSheet(null);
-                  handleToggleMeteorologicalInsight();
-                }}
-                onOpenAdvancedWeatherSettings={() => {
-                  setActiveMobileSheet(null);
-                  onOpenWeatherSettings?.();
-                }}
-              />
-              <EventFeedHUD
-                state={state}
-                onOpenHistory={() => {
-                  setActiveMobileSheet(null);
-                  handleToggleHistory();
-                }}
-                onSelectTile={(tileId) => {
-                  setActiveMobileSheet(null);
-                  onSelectTileFromDebug?.(tileId);
-                }}
-              />
-            </div>
-          </BottomSheet>
-        </>
-      )}
-
-      {/* 5B. GAME HISTORY SIDEBAR (Registro cronológico completo de toda la partida) */}
-      <GameHistorySidebar
-        isOpen={isGameHistoryOpen}
-        onClose={handleCloseHistory}
-        logs={state.logs}
-        chatMessages={state.chatMessages}
-        round={state.round}
-        players={state.players}
-        achievements={state.achievements}
-        gameResult={state.gameResult}
-        gameResultDetails={state.gameResultDetails}
-        disableEscapeKey={Boolean(onCloseGameHistory)}
-      />
-
-      {/* 5C. DATA VISUALIZATION D3 EN VIVO (Evolución histórica turno a turno) */}
-      <CommonsEvolutionHUD
-        isOpen={isEvolutionOpen}
-        turnHistory={state.turnHistory ?? []}
-        onClose={handleCloseEvolution}
-      />
-
-      {/* 5D. METEOROLOGICAL INSIGHT (Análisis estratégico con pronóstico y registros) */}
-      <MeteorologicalInsightHUD
-        isOpen={isMeteorologicalInsightOpen}
-        state={state}
-        onClose={() => setIsMeteorologicalInsightOpen(false)}
-      />
-
-      {/* 5E. COLLECTIVE IMPACT (Dashboard Recharts en tiempo real vs especuladores) */}
-      <CollectiveImpactHUD
-        isOpen={isCollectiveImpactOpen}
-        state={state}
-        onClose={() => setIsCollectiveImpactOpen(false)}
-      />
-
-      {/* 5E2. DASHBOARD FINANCIERO DE ESPECULADORES (Valor Neto & Capacidad de Vandalismo) */}
-      <SpeculatorDashboardHUD
-        isOpen={isSpeculatorDashboardOpen}
-        state={state}
-        onClose={() => setIsSpeculatorDashboardOpen(false)}
-        onSelectTile={onSelectTileFromDebug}
-        onOpenEconomyDebug={
-          onToggleEconomyDebug
-            ? () => {
-                setIsSpeculatorDashboardOpen(false);
-                if (!isEconomyDebugOpen) {
-                  onToggleEconomyDebug();
-                }
-              }
-            : undefined
-        }
-      />
-
-      {/* 5F. MONITOR DE RENDIMIENTO 3D (FPS, memoria y frustum culling en vivo) */}
-      {boardTelemetryRef && onClosePerformanceMonitor && (
-        <PerformanceMonitorHUD
-          isOpen={isPerformanceMonitorOpen}
-          telemetryRef={boardTelemetryRef}
-          onClose={onClosePerformanceMonitor}
-          cameraMode={state.cameraMode}
-          postProcessingEnabled={postProcessingEnabled}
-        />
-      )}
-
-      {/* 5G. PANEL DEBUG DE ECONOMÍA Y ESPECULACIÓN EN TIEMPO REAL */}
-      {onCloseEconomyDebug && (
-        <EconomyDebugHUD
-          isOpen={isEconomyDebugOpen}
+        <MobileSheetsHUD
           state={state}
-          onClose={onCloseEconomyDebug}
-          onSelectTile={onSelectTileFromDebug}
-          isHeatmapEnabled={isSpeculatorHeatmapEnabled}
-          onToggleHeatmap={onToggleSpeculatorHeatmap}
-          isTrajectoriesEnabled={isSpeculatorTrajectoriesEnabled}
-          onToggleTrajectories={onToggleSpeculatorTrajectories}
-          accessibilitySettings={accessibilitySettings}
-          onApplySandboxMutation={onApplySandboxMutation}
-          onSimulateDiceRoll={onSimulateDiceRoll}
-          onSimulateSpeculatorsTurn={onSimulateSpeculatorsTurn}
-          onRestorePreSandbox={onRestorePreSandbox}
-          canRestoreSandbox={canRestoreSandbox}
+          t={t}
+          activeMobileSheet={activeMobileSheet}
+          onCloseMobileSheet={() => setActiveMobileSheet(null)}
+          onOpenMobileSheet={handleOpenMobileSheet}
+          mobileLogTab={mobileLogTab}
+          onChangeMobileLogTab={setMobileLogTab}
+          mobileChatUnread={mobileChatUnread}
+          isVotingModalActive={isVotingModalActive}
+          activePlayer={activePlayer}
+          totalLegitimacy={totalLegitimacy}
+          requiredLegitimacyForAgora={requiredLegitimacyForAgora}
+          recentChatMessages={recentChatMessages}
+          commonTilesCount={commonTilesCount}
+          resourceTilesCount={resourceTiles.length}
+          commonPercent={commonPercent}
+          activeWeatherLabel={activeWeather.label}
+          isEvolutionOpen={isEvolutionOpen}
+          onToggleEvolution={handleToggleEvolution}
+          isCollectiveImpactOpen={isCollectiveImpactOpen}
+          onToggleCollectiveImpact={handleToggleCollectiveImpact}
+          isMeteorologicalInsightOpen={isMeteorologicalInsightOpen}
+          onToggleMeteorologicalInsight={handleToggleMeteorologicalInsight}
+          onOpenWeatherSettings={onOpenWeatherSettings}
+          onSetWeatherMode={onSetWeatherMode}
+          onSetWeatherIntensity={onSetWeatherIntensity}
+          onSetTimeOfDayMode={onSetTimeOfDayMode}
+          onSendCooperativeChat={onSendCooperativeChat}
+          onToggleHistory={handleToggleHistory}
+          onSelectTileFromDebug={onSelectTileFromDebug}
+          accessibilitySettings={resolvedA11y}
         />
       )}
+
+      {/* 5B–5G. PANELES PESADOS CON CARGA DIFERIDA */}
+      <Suspense fallback={null}>
+        {isGameHistoryOpen && (
+          <GameHistorySidebar
+            isOpen={isGameHistoryOpen}
+            onClose={handleCloseHistory}
+            logs={state.logs}
+            tiles={state.tiles}
+            chatMessages={state.chatMessages}
+            round={state.round}
+            players={state.players}
+            achievements={state.achievements}
+            gameResult={state.gameResult}
+            gameResultDetails={state.gameResultDetails}
+            disableEscapeKey={Boolean(onCloseGameHistory)}
+          />
+        )}
+
+        {isEvolutionOpen && (
+          <CommonsEvolutionHUD
+            isOpen={isEvolutionOpen}
+            turnHistory={state.turnHistory ?? []}
+            onClose={handleCloseEvolution}
+          />
+        )}
+
+        {isMeteorologicalInsightOpen && (
+          <MeteorologicalInsightHUD
+            isOpen={isMeteorologicalInsightOpen}
+            state={state}
+            onClose={() => setIsMeteorologicalInsightOpen(false)}
+          />
+        )}
+
+        {isCollectiveImpactOpen && (
+          <CollectiveImpactHUD
+            isOpen={isCollectiveImpactOpen}
+            state={state}
+            onClose={() => setIsCollectiveImpactOpen(false)}
+          />
+        )}
+
+        {isSpeculatorDashboardOpen && (
+          <SpeculatorDashboardHUD
+            isOpen={isSpeculatorDashboardOpen}
+            state={state}
+            onClose={() => setIsSpeculatorDashboardOpen(false)}
+            onSelectTile={onSelectTileFromDebug}
+            onOpenEconomyDebug={
+              onToggleEconomyDebug
+                ? () => {
+                    setIsSpeculatorDashboardOpen(false);
+                    if (!isEconomyDebugOpen) {
+                      onToggleEconomyDebug();
+                    }
+                  }
+                : undefined
+            }
+          />
+        )}
+
+        {boardTelemetryRef && onClosePerformanceMonitor && isPerformanceMonitorOpen && (
+          <PerformanceMonitorHUD
+            isOpen={isPerformanceMonitorOpen}
+            telemetryRef={boardTelemetryRef}
+            onClose={onClosePerformanceMonitor}
+            cameraMode={state.cameraMode}
+            postProcessingEnabled={postProcessingEnabled}
+          />
+        )}
+
+        {onCloseEconomyDebug && isEconomyDebugOpen && (
+          <EconomyDebugHUD
+            isOpen={isEconomyDebugOpen}
+            state={state}
+            onClose={onCloseEconomyDebug}
+            onSelectTile={onSelectTileFromDebug}
+            isHeatmapEnabled={isSpeculatorHeatmapEnabled}
+            onToggleHeatmap={onToggleSpeculatorHeatmap}
+            isTrajectoriesEnabled={isSpeculatorTrajectoriesEnabled}
+            onToggleTrajectories={onToggleSpeculatorTrajectories}
+            accessibilitySettings={accessibilitySettings}
+            onApplySandboxMutation={onApplySandboxMutation}
+            onSimulateDiceRoll={onSimulateDiceRoll}
+            onSimulateSpeculatorsTurn={onSimulateSpeculatorsTurn}
+            onRestorePreSandbox={onRestorePreSandbox}
+            canRestoreSandbox={canRestoreSandbox}
+          />
+        )}
+      </Suspense>
 
       {/* 4. UNIFIED BOTTOM CONTROL DOCK (Centered, collapsible, zero occlusion) */}
       <div className="w-full flex flex-col items-center pointer-events-auto">
-        
-        {/* Turn Timer + Collapse toggle strip */}
-        <div className="mb-1.5 flex items-center gap-2 flex-wrap justify-center">
-          <TurnTimerComponent
-            activePlayer={activePlayer}
-            activePlayerIndex={state.activePlayerIndex}
-            round={state.round}
-            phase={state.phase}
-            compact={isMobile}
-            isPausedByOverlay={
-              Boolean(state.activeModal) ||
-              isRulesOpen ||
-              isShortcutsOpen ||
-              isAchievementsOpen ||
-              Boolean(showTutorial) ||
-              internalTutorialVisible ||
-              isQuickStartGuideOpen
-            }
-            durationSeconds={60}
-            onTimeout={() => {
-              if (onTurnTimeout) {
-                onTurnTimeout();
-              } else {
-                onPassTile();
-              }
-            }}
-          />
+        {needsSeatReclaim && onReclaimSeat && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-2 w-full max-w-2xl rounded-xl bg-amber-950/95 border border-amber-500/70 px-3.5 py-2.5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-amber-100"
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-white">
+                {t.multiplayer.reclaimSeatTitle}
+              </div>
+              <div className="text-[11px] text-amber-200/90">
+                {t.multiplayer.reclaimSeatDesc}
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="reclaim-seat-hud-btn"
+              disabled={isReclaimingSeat}
+              onClick={onReclaimSeat}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isReclaimingSeat ? 'animate-spin' : ''}`} />
+              <span>
+                {isReclaimingSeat ? t.multiplayer.reclaimingSeatBtn : t.multiplayer.reclaimSeatBtn}
+              </span>
+            </button>
+          </div>
+        )}
 
+        {state.hasGameMaster && (
+          <div
+            data-testid="gm-facilitator-bar"
+            className={`hud-surface mb-2 w-full max-w-4xl rounded-xl border px-3.5 py-2.5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-colors ${
+              state.isAssemblyPaused
+                ? 'bg-amber-950/95 border-amber-400/80 text-amber-100'
+                : 'bg-slate-900/95 border-amber-600/50 text-slate-100'
+            }`}
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Gavel className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="text-xs font-extrabold text-white">
+                  {t.hud.gmConsoleTitle}
+                </span>
+                <span
+                  data-testid="gm-designated-user-badge"
+                  className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-[10px] font-bold text-amber-200"
+                >
+                  {state.gameMasterName?.trim() || t.setup.gmDefaultUser}
+                </span>
+                <span className="text-[11px] font-semibold text-amber-300">
+                  · {t.hud.gmGuidedCardsTag}
+                </span>
+                {state.turnTimerEnabled && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-300 tabular-nums">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>
+                      {state.turnTimerSeconds ?? 60}s
+                      {state.turnTimerPaused ? ` (${t.turnTimer.paused})` : ''}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-slate-300 flex items-center flex-wrap gap-x-2.5 gap-y-0.5 tabular-nums">
+                <span className="font-semibold text-amber-200">{t.hud.gmMediationSummary}:</span>
+                <span>
+                  {t.common.legitimacy} {totalLegitimacy}/{requiredLegitimacyForAgora}
+                </span>
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span>
+                  {t.hud.commonPlural} {commonTilesCount}/{resourceTiles.length} ({commonPercent}%)
+                </span>
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span>
+                  {t.hud.roundLabel} {state.round}/20
+                </span>
+              </div>
+            </div>
+
+            {!isRemoteMultiplayerTurn && (
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {onOpenGameMasterConsole && (
+                  <button
+                    type="button"
+                    data-testid="gm-open-panel-btn"
+                    onClick={onOpenGameMasterConsole}
+                    className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                  >
+                    <Sliders className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t.gmConsole.openBtn}</span>
+                  </button>
+                )}
+
+                {onToggleAssemblyPause && (
+                  <button
+                    type="button"
+                    data-testid="gm-assembly-pause-btn"
+                    onClick={onToggleAssemblyPause}
+                    className={`min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors ${
+                      state.isAssemblyPaused
+                        ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                        : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                    }`}
+                  >
+                    {state.isAssemblyPaused ? (
+                      <>
+                        <Play className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.hud.gmResumeAssembly}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t.hud.gmPauseAssembly}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Dock Collapse toggle strip */}
+        <div className="mb-1.5 flex items-center justify-center">
           <button
             onClick={handleToggleDock}
             className="hud-surface min-h-[44px] sm:min-h-[34px] px-3.5 sm:px-4 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center gap-1 transition-colors shadow-lg"
@@ -2488,7 +2260,7 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
               aria-expanded={activeMobileSheet === 'CHAT'}
             >
               <MessageSquare className="w-3.5 h-3.5 shrink-0 text-teal-300" />
-              <span className="truncate">Chat</span>
+              <span className="truncate">{t.historySidebar.badgeChat}</span>
               {mobileChatUnread > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-teal-500 text-slate-950 text-[10px] font-black tabular-nums">
                   {mobileChatUnread}
@@ -2507,7 +2279,7 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
               aria-expanded={activeMobileSheet === 'LOG'}
             >
               <ScrollText className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-              <span className="truncate">Acciones</span>
+              <span className="truncate">{t.hud.liveActionsTab}</span>
               {mobileLogUnread > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black tabular-nums">
                   {mobileLogUnread}
@@ -2540,7 +2312,7 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
               aria-expanded={isGameHistoryOpen}
             >
               <History className="w-3.5 h-3.5 shrink-0 text-teal-300" />
-              <span className="truncate">Historial</span>
+              <span className="truncate">{t.chatHistoryPanel.historyTab}</span>
             </button>
           </div>
         )}
@@ -2571,21 +2343,21 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 </div>
 
                 <div className="text-xs text-slate-400 flex items-center gap-2 flex-wrap">
-                  <span className="truncate"><strong className="text-slate-200">{currentTile?.name || t.common.loading}</strong></span>
-                  {currentTile?.state && (
+                  <span className="truncate"><strong className="text-slate-200">{localizedCurrentTile?.name || t.common.loading}</strong></span>
+                  {localizedCurrentTile?.state && (
                     <span
                       className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 border ${
                         resolvedA11y.colorVisionMode !== 'STANDARD'
-                          ? a11yPalette.tileStateBadgeCss[currentTile.state]
-                          : currentTile.state === 'COMMON'
+                          ? a11yPalette.tileStateBadgeCss[localizedCurrentTile.state]
+                          : localizedCurrentTile.state === 'COMMON'
                           ? 'bg-emerald-950 text-emerald-300 border-emerald-700/60'
-                          : currentTile.state === 'PUBLIC'
+                          : localizedCurrentTile.state === 'PUBLIC'
                           ? 'bg-slate-800 text-slate-300 border-slate-700'
                           : 'bg-rose-950 text-rose-300 border-rose-700/60'
                       }`}
                     >
-                      {resolvedA11y.showSymbolicShapes ? `${a11yPalette.tileStateShapes[currentTile.state]} ` : ''}
-                      {currentTile.state === 'COMMON' ? t.common.common : currentTile.state === 'PUBLIC' ? t.common.public : t.common.private}
+                      {resolvedA11y.showSymbolicShapes ? `${a11yPalette.tileStateShapes[localizedCurrentTile.state]} ` : ''}
+                      {localizedCurrentTile.state === 'COMMON' ? t.common.common : localizedCurrentTile.state === 'PUBLIC' ? t.common.public : t.common.private}
                     </span>
                   )}
                 </div>
@@ -2622,6 +2394,17 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 </div>
               )}
 
+              {!isRemoteMultiplayerTurn && state.isAssemblyPaused && (
+                <div
+                  role="status"
+                  data-testid="gm-paused-notice"
+                  className="px-3.5 py-2 rounded-xl bg-amber-950/90 border border-amber-400/60 text-amber-100 text-xs font-bold flex items-center gap-2"
+                >
+                  <Pause className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{t.hud.gmAssemblyPausedBanner}</span>
+                </div>
+              )}
+
               {/* Botón Tirar Dado (cuando está listo) */}
               {!isRemoteMultiplayerTurn && state.phase === 'PLAYER_TURN_READY' && (
                 <>
@@ -2629,8 +2412,9 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                     <button
                       type="button"
                       onClick={onStayInAgora}
+                      disabled={Boolean(state.isAssemblyPaused)}
                       title={t.hud.stayAgora}
-                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg transition-all whitespace-nowrap shrink-0"
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-2 shadow-lg transition-all whitespace-nowrap shrink-0"
                     >
                       <Flame className="w-4 h-4" />
                       <span>{t.hud.stayAgora} ({activePlayer.roundsInAgora}/3)</span>
@@ -2640,8 +2424,9 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                   <button
                     data-tour-target="roll-dice-btn"
                     onClick={onRollDice}
+                    disabled={Boolean(state.isAssemblyPaused)}
                     title={`${t.hud.rollDice} (R)`}
-                    className="min-h-[48px] sm:min-h-[44px] flex-1 sm:flex-initial justify-center px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-slate-950 font-black text-sm flex items-center gap-2 shadow-lg active:scale-95 transition-all whitespace-nowrap shrink-0"
+                    className="min-h-[48px] sm:min-h-[44px] flex-1 sm:flex-initial justify-center px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black text-sm flex items-center gap-2 shadow-lg active:scale-95 transition-all whitespace-nowrap shrink-0"
                   >
                     <Dices className="w-5 h-5" />
                     <span>{t.hud.rollDice}</span>
@@ -2659,7 +2444,8 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 <button
                   type="button"
                   onClick={onOpenDetentionRescue}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-colors whitespace-nowrap shrink-0"
+                  disabled={Boolean(state.isAssemblyPaused)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 disabled:opacity-45 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-colors whitespace-nowrap shrink-0"
                   title={`${t.modals.bailOut}: ${detainedTeammate.name}`}
                 >
                   <HeartHandshake className="w-4 h-4" />
@@ -2672,13 +2458,14 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 <button
                   data-tour-target="unlock-tile-btn"
                   onClick={onUnlockTile}
+                  disabled={Boolean(state.isAssemblyPaused)}
                   title={`${t.hud.unlockTile} (D)`}
-                  className="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-md active:scale-95 transition-all"
+                  className="min-h-[48px] sm:min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-bold text-xs flex items-center gap-2 shadow-md active:scale-95 transition-all"
                 >
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>
                     {t.hud.unlockTile} ({currentTile?.state === 'PRIVATE' ? t.common.public : t.common.common})
-                    <span className="text-[10px] opacity-80 ml-1 tabular-nums">
+                    <span className="text-[10px] opacity-80 ms-1 tabular-nums">
                       (-{neededWellnessToUnlock} {t.common.wellness}
                       {unlockCostInfo.crisisDelta !== 0
                         ? ` · ${unlockCostInfo.crisisDelta > 0 ? `+${unlockCostInfo.crisisDelta}` : unlockCostInfo.crisisDelta}`
@@ -2704,8 +2491,9 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 <button
                   data-tour-target="pass-turn-btn"
                   onClick={onPassTile}
+                  disabled={Boolean(state.isAssemblyPaused)}
                   title={`${t.hud.passTurn} (P)`}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center gap-2 transition-colors"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 font-semibold text-xs flex items-center gap-2 transition-colors"
                 >
                   <span>
                     {currentTile?.state === 'PUBLIC'
@@ -2725,14 +2513,14 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                 <button
                   data-tour-target="agora-btn"
                   onClick={onTryEnterAgora}
-                  disabled={!canEnterAgora}
+                  disabled={!canEnterAgora || Boolean(state.isAssemblyPaused)}
                   title={
                     canEnterAgora
                       ? `${t.hud.enterAgora} (A)`
-                      : (t.hud.agoraColumnHint ?? 'En modo Oficial, sitúate en una casilla de acceso o columna radial.')
+                      : t.hud.agoraColumnHint
                   }
-                  className={`min-h-[44px] px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-lg transition-all ${
-                    canEnterAgora
+                  className={`min-h-[48px] sm:min-h-[44px] px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-lg transition-all ${
+                    canEnterAgora && !state.isAssemblyPaused
                       ? 'bg-pink-600 hover:bg-pink-500 text-white'
                       : 'bg-slate-800/80 text-slate-400 border border-slate-700 cursor-not-allowed'
                   }`}
@@ -2754,12 +2542,13 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
                   (state.phase === 'TILE_ACTION_DECISION' && Boolean(state.neighborhoodDecision))) && (
                   <button
                     type="button"
+                    disabled={Boolean(state.isAssemblyPaused)}
                     onClick={() => {
                       playSound.modalOpen();
                       onTriggerNeighborhoodDecision();
                     }}
                     title={t.hud.neighborhoodVote}
-                    className={`min-h-[44px] px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums border ${
+                    className={`min-h-[44px] px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums border disabled:opacity-45 disabled:cursor-not-allowed ${
                       state.neighborhoodDecision
                         ? 'bg-teal-950/90 hover:bg-teal-900 text-teal-200 border-teal-500/70 shadow-md'
                         : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
@@ -2793,6 +2582,14 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
           }
         }}
         onOpenRules={onOpenRules}
+        onSwitchToQuickGuide={() => {
+          if (onCloseTutorial) {
+            onCloseTutorial();
+          } else {
+            setShowTutorial(false);
+          }
+          setIsQuickStartGuideOpen(true);
+        }}
         disableEscapeKey={
           isRulesOpen || isShortcutsOpen || isAchievementsOpen || isWeatherSettingsOpen
         }
@@ -2803,7 +2600,6 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
             setIsCollectiveImpactOpen(false);
             setIsSpeculatorDashboardOpen(false);
             setIsCoopLogMinimized(true);
-            setIsRecentChatCollapsed(true);
             setActiveMobileSheet(null);
             setIsMobileMenuOpen(false);
             setIsTabletMoreMenuOpen(false);
@@ -2818,6 +2614,14 @@ export const GameOverlayHUD: React.FC<GameOverlayHUDProps> = ({
         isOpen={isQuickStartGuideOpen}
         onClose={() => setIsQuickStartGuideOpen(false)}
         onOpenRules={onOpenRules}
+        onSwitchToInteractive={() => {
+          setIsQuickStartGuideOpen(false);
+          if (onToggleTutorial) {
+            onToggleTutorial();
+          } else {
+            setShowTutorial(true);
+          }
+        }}
         stepDurationSeconds={6}
       />
 

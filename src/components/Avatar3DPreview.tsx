@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RotateCcw, MoveHorizontal } from 'lucide-react';
 import { createCharacterPawnMesh, disposeAvatarGroup } from './board3d/characterAvatarBuilder';
+import { useI18n } from '../i18n';
 
 interface Avatar3DPreviewProps {
   charId: string;
@@ -45,6 +46,7 @@ export const Avatar3DPreview: React.FC<Avatar3DPreviewProps> = ({
   accentColor,
   className = ''
 }) => {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -332,7 +334,7 @@ export const Avatar3DPreview: React.FC<Avatar3DPreviewProps> = ({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         className={`w-full h-full touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-        aria-label={`Vista 3D interactiva de ${name}`}
+        aria-label={`${t.avatar3d.ariaLabelPrefix} ${name}`}
       />
 
       {webglError && (
@@ -341,8 +343,8 @@ export const Avatar3DPreview: React.FC<Avatar3DPreviewProps> = ({
             className="w-16 h-16 rounded-full border-2 border-white/25 shadow-lg mb-2"
             style={{ backgroundColor: color }}
           />
-          <p className="text-xs font-semibold text-slate-300">Avatar {name}</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">Vista 3D no disponible en este navegador</p>
+          <p className="text-xs font-semibold text-slate-300">{t.avatar3d.fallbackTitle} {name}</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">{t.avatar3d.unavailable}</p>
         </div>
       )}
 
@@ -350,7 +352,7 @@ export const Avatar3DPreview: React.FC<Avatar3DPreviewProps> = ({
       <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between text-[10px] text-slate-400">
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950/75 border border-slate-800/80">
           <MoveHorizontal className="w-3 h-3 text-teal-400" />
-          Arrastra para rotar 360°
+          {t.avatar3d.dragToRotate}
         </span>
 
         {hasManualRotate && (
@@ -358,10 +360,10 @@ export const Avatar3DPreview: React.FC<Avatar3DPreviewProps> = ({
             type="button"
             onClick={resetRotation}
             className="pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors"
-            title="Reanudar rotación automática"
+            title={t.avatar3d.resumeAuto}
           >
             <RotateCcw className="w-3 h-3" />
-            Auto
+            {t.common.auto}
           </button>
         )}
       </div>

@@ -11,6 +11,7 @@ import { TurnCommonsSnapshot } from '../../types/game';
 import { CommonsEvolutionD3Chart } from '../charts/CommonsEvolutionD3Chart';
 import { playSound } from '../../utils/audio';
 import { HudPanelMotion } from '../ui/MotionPrimitives';
+import { useI18n } from '../../i18n';
 
 interface CommonsEvolutionHUDProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ export const CommonsEvolutionHUD: React.FC<CommonsEvolutionHUDProps> = ({
   turnHistory,
   onClose
 }) => {
+  const { t } = useI18n();
   return (
     <AnimatePresence>
       {isOpen && (
@@ -33,14 +35,14 @@ export const CommonsEvolutionHUD: React.FC<CommonsEvolutionHUDProps> = ({
             playSound.modalClose();
             onClose();
           }}
-          ariaLabel="Evolución D3 de Bienes Comunes vs Privatizados"
-          className="pointer-events-auto fixed inset-x-0 bottom-0 top-auto md:inset-x-auto md:top-16 md:right-6 md:bottom-auto z-40 w-full md:w-[32rem] max-w-full md:max-w-[94vw] max-h-[84dvh] overflow-y-auto overscroll-contain-y bg-slate-900/95 border border-teal-700/70 rounded-t-3xl md:rounded-2xl shadow-2xl p-4 pb-safe text-slate-100 select-none"
+          ariaLabel={t.evolutionHud.ariaLabel}
+          className="pointer-events-auto fixed inset-x-0 bottom-0 top-auto md:inset-x-auto md:top-16 md:end-6 md:bottom-auto z-40 w-full md:w-[32rem] max-w-full md:max-w-[94vw] max-h-[84dvh] overflow-y-auto overscroll-contain-y bg-slate-900/95 border border-teal-700/70 rounded-t-3xl md:rounded-2xl shadow-2xl p-4 pb-safe text-slate-100 select-none"
         >
           <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-800">
             <div className="flex items-center gap-2 min-w-0">
               <LineChart className="w-4 h-4 text-teal-400 shrink-0" />
               <h3 className="hud-heading text-sm font-bold text-white truncate">
-                Tendencia de Bienes por Turno
+                {t.evolutionHud.title}
               </h3>
             </div>
             <button
@@ -50,8 +52,8 @@ export const CommonsEvolutionHUD: React.FC<CommonsEvolutionHUDProps> = ({
                 onClose();
               }}
               className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
-              aria-label="Cerrar gráfico de evolución"
-              title="Cerrar (Esc)"
+              aria-label={t.evolutionHud.closeAria}
+              title={t.common.closeEsc}
             >
               <X className="w-4 h-4" />
             </button>
@@ -61,7 +63,7 @@ export const CommonsEvolutionHUD: React.FC<CommonsEvolutionHUDProps> = ({
             data={turnHistory}
             height={215}
             compact
-            title="Bienes Comunes recuperados vs Privatizados"
+            title={t.evolutionHud.chartTitle}
           />
         </HudPanelMotion>
       )}

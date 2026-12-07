@@ -40,7 +40,10 @@ interface SpeculatorDashboardHUDProps {
 
 type SortMode = 'CAPACITY' | 'NAV';
 
-function getTierMeta(tier: SpeculatorDefenseTier): {
+function getTierMeta(
+  tier: SpeculatorDefenseTier,
+  hud: ReturnType<typeof useI18n>['t']['hud']
+): {
   label: string;
   badgeClass: string;
   barClass: string;
@@ -49,21 +52,21 @@ function getTierMeta(tier: SpeculatorDefenseTier): {
   switch (tier) {
     case 'CRITICAL':
       return {
-        label: 'Crítico',
+        label: hud.specTierCritical,
         badgeClass: 'bg-rose-500/25 border-rose-500/70 text-rose-200',
         barClass: 'bg-rose-500',
         textClass: 'text-rose-300'
       };
     case 'ELEVATED':
       return {
-        label: 'Elevado',
+        label: hud.specTierElevated,
         badgeClass: 'bg-amber-500/25 border-amber-500/70 text-amber-200',
         barClass: 'bg-amber-400',
         textClass: 'text-amber-300'
       };
     case 'MODERATE':
       return {
-        label: 'Moderado',
+        label: hud.specTierModerate,
         badgeClass: 'bg-sky-500/20 border-sky-500/60 text-sky-200',
         barClass: 'bg-sky-400',
         textClass: 'text-sky-300'
@@ -71,7 +74,7 @@ function getTierMeta(tier: SpeculatorDefenseTier): {
     case 'CONTAINED':
     default:
       return {
-        label: 'Contenido',
+        label: hud.specTierContained,
         badgeClass: 'bg-emerald-500/20 border-emerald-500/60 text-emerald-200',
         barClass: 'bg-emerald-400',
         textClass: 'text-emerald-300'
@@ -119,8 +122,8 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
           direction="right"
           onSwipeDismiss={onClose}
           role="dialog"
-          ariaLabel={t.hud.specDashboardTitle ?? 'Balance y Capacidad de Especuladores'}
-          className="pointer-events-auto fixed inset-x-0 bottom-0 top-auto md:inset-x-auto md:right-6 md:top-20 md:bottom-auto z-40 w-full md:w-[480px] max-h-[84dvh] md:max-h-[calc(100dvh-11rem)] flex flex-col bg-slate-950 border border-rose-700/75 rounded-t-3xl md:rounded-2xl shadow-2xl text-slate-100 overflow-hidden overscroll-contain-y pb-safe"
+          ariaLabel={t.hud.specDashboardTitle}
+          className="pointer-events-auto fixed inset-x-0 bottom-0 top-auto md:inset-x-auto md:end-6 md:top-20 md:bottom-auto z-40 w-full md:w-[480px] max-h-[84dvh] md:max-h-[calc(100dvh-11rem)] flex flex-col bg-slate-950 border border-rose-700/75 rounded-t-3xl md:rounded-2xl shadow-2xl text-slate-100 overflow-hidden overscroll-contain-y pb-safe"
         >
           {/* Cabecera */}
           <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-slate-800 bg-slate-900 shrink-0">
@@ -209,24 +212,24 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
           <button
             type="button"
             onClick={() => setSortMode('CAPACITY')}
-            className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-1 rounded-lg font-bold border transition-colors ${
+            className={`min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded-lg font-bold border transition-colors ${
               sortMode === 'CAPACITY'
                 ? 'bg-rose-500 text-white border-rose-400'
                 : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
             }`}
           >
-            {t.hud.specDashboardSortCap ?? 'Orden: Capacidad Vandalismo'}
+            {t.hud.specDashboardSortCap}
           </button>
           <button
             type="button"
             onClick={() => setSortMode('NAV')}
-            className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-1 rounded-lg font-bold border transition-colors ${
+            className={`min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded-lg font-bold border transition-colors ${
               sortMode === 'NAV'
                 ? 'bg-amber-500 text-slate-950 border-amber-400'
                 : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
             }`}
           >
-            {t.hud.specDashboardSortNav ?? 'Orden: Valor Neto'}
+            {t.hud.specDashboardSortNav}
           </button>
         </div>
 
@@ -234,7 +237,7 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
           <button
             type="button"
             onClick={onOpenEconomyDebug}
-            className="min-h-[38px] sm:min-h-[28px] px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold shrink-0"
+            className="min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold shrink-0"
           >
             {t.hud.economyDebug}
           </button>
@@ -244,7 +247,7 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
       {/* Lista de Especuladores */}
       <div className="p-4 overflow-y-auto space-y-3 text-xs tabular-nums flex-1">
         {sortedProfiles.map((profile: SpeculatorFinancialProfile) => {
-          const tierMeta = getTierMeta(profile.defenseTier);
+          const tierMeta = getTierMeta(profile.defenseTier, t.hud);
           const totalMix = Math.max(1, profile.netAssetValue);
           const assetSharePct = Math.round((profile.tileAssetValue / totalMix) * 100);
           const liquiditySharePct = 100 - assetSharePct;
@@ -269,10 +272,10 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectTile?.(profile.position)}
-                      className="text-[11px] text-slate-400 hover:text-amber-300 truncate text-left transition-colors"
-                      title={t.hud.specDashboardInspectBtn ?? 'Inspeccionar en 3D'}
+                      className="min-h-[44px] sm:min-h-0 flex items-center text-[11px] text-slate-400 hover:text-amber-300 truncate text-start transition-colors"
+                      title={t.hud.specDashboardInspectBtn}
                     >
-                      Casilla #{profile.position} · {profile.currentTileName} ({profile.boardSideLabel})
+                      {t.hud.specTilePrefix} #{profile.position} · {profile.currentTileName} ({profile.boardSideLabel})
                     </button>
                   </div>
                 </div>
@@ -289,7 +292,7 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-300 font-semibold flex items-center gap-1.5">
                     <TrendingUp className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                    <span>Valor Neto (NAV)</span>
+                    <span>{t.hud.specNavLabel}</span>
                   </span>
                   <span className="font-black text-white text-sm">
                     {profile.netAssetValue} pts
@@ -301,12 +304,12 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                   <div
                     className="h-full bg-rose-500 transition-all duration-300"
                     style={{ width: `${assetSharePct}%` }}
-                    title={`${t.hud.specDashboardAssetPortfolio ?? 'Activos Privatizados'}: ${profile.tileAssetValue} pts`}
+                    title={`${t.hud.specDashboardAssetPortfolio}: ${profile.tileAssetValue} pts`}
                   />
                   <div
                     className="h-full bg-amber-400 transition-all duration-300"
                     style={{ width: `${liquiditySharePct}%` }}
-                    title={`${t.hud.specDashboardLiquidity ?? 'Liquidez Operativa'}: ${profile.liquidCapital} pts`}
+                    title={`${t.hud.specDashboardLiquidity}: ${profile.liquidCapital} pts`}
                   />
                 </div>
 
@@ -314,14 +317,14 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                   <div className="flex items-center justify-between gap-1 text-slate-300">
                     <span className="flex items-center gap-1 truncate">
                       <Building2 className="w-3 h-3 text-rose-400 shrink-0" />
-                      <span>Activos ({profile.controlledPrivateTilesCount} cas.)</span>
+                      <span>{t.hud.specAssetsLabel} ({profile.controlledPrivateTilesCount} {t.hud.specTilesShort})</span>
                     </span>
                     <strong className="text-rose-300 shrink-0">{profile.tileAssetValue}p</strong>
                   </div>
                   <div className="flex items-center justify-between gap-1 text-slate-300">
                     <span className="flex items-center gap-1 truncate">
                       <Coins className="w-3 h-3 text-amber-400 shrink-0" />
-                      <span>Liquidez</span>
+                      <span>{t.hud.specLiquidityLabel}</span>
                     </span>
                     <strong className="text-amber-300 shrink-0">{profile.liquidCapital}p</strong>
                   </div>
@@ -333,7 +336,7 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-slate-200 font-bold flex items-center gap-1.5">
                     <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{t.hud.specDashboardVandalCap ?? 'Capacidad de vandalizar'}</span>
+                    <span>{t.hud.specDashboardVandalCap}</span>
                   </span>
                   <span className={`font-black ${tierMeta.textClass}`}>
                     {profile.vandalismCapacityPct}% · {profile.maxVandalismsAffordable}x
@@ -349,19 +352,19 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
 
                 <div className="grid grid-cols-3 gap-1.5 text-[10px] text-slate-300">
                   <div className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
-                    <div className="text-slate-400 truncate">Vandalismos</div>
+                    <div className="text-slate-400 truncate">{t.hud.specVandalismsLabel}</div>
                     <div className="font-bold text-amber-300">
-                      {profile.maxVandalismsAffordable} ({profile.vandalizeUnitCost}p/u)
+                      {profile.maxVandalismsAffordable} ({profile.vandalizeUnitCost}{t.hud.specUnitCostSuffix})
                     </div>
                   </div>
                   <div className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
-                    <div className="text-slate-400 truncate">Compras</div>
+                    <div className="text-slate-400 truncate">{t.hud.specBuysLabel}</div>
                     <div className="font-bold text-rose-300">
-                      {profile.maxBuyoutsAffordable} ({profile.buyoutUnitCost}p/u)
+                      {profile.maxBuyoutsAffordable} ({profile.buyoutUnitCost}{t.hud.specUnitCostSuffix})
                     </div>
                   </div>
                   <div className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800">
-                    <div className="text-slate-400 truncate">Presión/paso</div>
+                    <div className="text-slate-400 truncate">{t.hud.specPressureLabel}</div>
                     <div className="font-bold text-sky-300">{profile.landingPressurePct}%</div>
                   </div>
                 </div>
@@ -372,14 +375,14 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                 <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
                   <div className="text-[10px] font-semibold text-slate-400 flex items-center gap-1">
                     <Crosshair className="w-3 h-3 text-amber-400 shrink-0" />
-                    <span>{t.hud.specDashboardTargets1d6 ?? 'Objetivos inmediatos (+1..+6)'}</span>
+                    <span>{t.hud.specDashboardTargets1d6}</span>
                   </div>
 
                   <div className="flex flex-wrap gap-1">
                     <button
                       type="button"
                       onClick={() => onSelectTile?.(profile.threatDetail!.intendedTarget.tileId)}
-                      className="px-2 py-0.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200 transition-colors"
+                      className="min-h-[36px] sm:min-h-0 px-2 py-0.5 rounded-md bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[10px] font-semibold text-slate-200 transition-colors"
                     >
                       #{profile.threatDetail.intendedTarget.tileId}{' '}
                       {profile.threatDetail.intendedTarget.tileName} (+
@@ -391,14 +394,14 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                         key={risk.tileId}
                         type="button"
                         onClick={() => onSelectTile?.(risk.tileId)}
-                        className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold transition-colors ${
+                        className={`min-h-[36px] sm:min-h-0 px-2 py-0.5 rounded-md border text-[10px] font-semibold transition-colors ${
                           risk.riskAction === 'BUY'
                             ? 'bg-rose-950/60 hover:bg-rose-900/70 border-rose-700/60 text-rose-200'
                             : 'bg-amber-950/60 hover:bg-amber-900/70 border-amber-700/60 text-amber-200'
                         }`}
                       >
                         +{risk.distance} #{risk.tileId} ·{' '}
-                        {risk.riskAction === 'BUY' ? 'Compra' : 'Vandal.'} ({risk.actionChancePct}%)
+                        {risk.riskAction === 'BUY' ? t.hud.specBuyShort : t.hud.specVandalShort} ({risk.actionChancePct}%)
                       </button>
                     ))}
                   </div>
@@ -422,7 +425,7 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
                 )}
                 <div className="min-w-0">
                   <div className="text-[10px] font-bold uppercase tracking-wide opacity-80">
-                    {t.hud.specDashboardDefensePlan ?? 'Plan defensivo sugerido'}
+                    {t.hud.specDashboardDefensePlan}
                   </div>
                   <p>{profile.defensePlan}</p>
                 </div>
@@ -434,7 +437,7 @@ export const SpeculatorDashboardHUD: React.FC<SpeculatorDashboardHUDProps> = ({
         {sortedProfiles.length === 0 && (
           <div className="py-8 text-center text-slate-400 flex flex-col items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-slate-500" />
-            <span>No hay especuladores activos en esta partida.</span>
+            <span>{t.hud.specNoActive}</span>
           </div>
         )}
       </div>

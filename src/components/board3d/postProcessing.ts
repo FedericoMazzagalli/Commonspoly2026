@@ -134,9 +134,9 @@ export function createBoardPostProcessing(
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(safeWidth, safeHeight),
-    0.34, // strength calibrado para acentos dorados, Ágora y partículas sin saturar casillas
-    0.44, // radius
-    0.86  // threshold
+    0.14, // strength suave solo para destellos y núcleos emisivos intensos
+    0.24, // radius contenido para no velar el tablero ni la lámina
+    1.55  // threshold HDR por encima de la luminancia difusa del papel y casillas
   );
   composer.addPass(bloomPass);
 
@@ -163,9 +163,9 @@ export function createBoardPostProcessing(
   }) => {
     const isGameOver = phase === 'GAME_OVER';
 
-    let targetStrength = 0.34 + twilightFactor * 0.05 + nightFactor * 0.08;
-    let targetThreshold = 0.86 - nightFactor * 0.04;
-    let targetRadius = 0.44;
+    let targetStrength = 0.13 + twilightFactor * 0.02 + nightFactor * 0.03;
+    let targetThreshold = 1.55 - nightFactor * 0.08;
+    let targetRadius = 0.24;
     let targetContrast = 1.07;
     let targetSaturation = 1.08;
     let targetVignette = 0.24 + nightFactor * 0.05;
@@ -173,32 +173,32 @@ export function createBoardPostProcessing(
     if (weatherType === 'RAIN') {
       _targetTint.setRGB(0.94, 1.0, 1.06);
       _targetShadowTint.setRGB(0.88, 0.98, 1.08);
-      targetStrength += 0.03 + weatherIntensity * 0.05;
-      targetThreshold = Math.min(targetThreshold, 0.83);
+      targetStrength += 0.01 + weatherIntensity * 0.02;
+      targetThreshold = Math.min(targetThreshold, 1.5);
       targetContrast = 1.1;
       targetSaturation = 1.07;
       targetVignette += 0.04;
     } else if (weatherType === 'SNOW') {
       _targetTint.setRGB(0.96, 0.99, 1.06);
       _targetShadowTint.setRGB(0.9, 0.96, 1.08);
-      targetStrength += weatherIntensity * 0.04;
-      targetThreshold = 0.88;
+      targetStrength += weatherIntensity * 0.015;
+      targetThreshold = 1.62;
       targetContrast = 1.05;
       targetSaturation = 1.03;
       targetVignette = 0.22;
     } else if (weatherType === 'SUNNY') {
       _targetTint.setRGB(1.04, 1.01, 0.95);
       _targetShadowTint.setRGB(0.94, 1.0, 1.02);
-      targetStrength += 0.04 + weatherIntensity * 0.06;
-      targetThreshold = Math.min(targetThreshold, 0.84);
+      targetStrength += 0.01 + weatherIntensity * 0.02;
+      targetThreshold = Math.max(targetThreshold, 1.6);
       targetContrast = 1.08;
       targetSaturation = 1.12;
       targetVignette = 0.21;
     } else if (weatherType === 'DROUGHT') {
       _targetTint.setRGB(1.07, 0.97, 0.89);
       _targetShadowTint.setRGB(1.02, 0.94, 0.88);
-      targetStrength = 0.4;
-      targetThreshold = 0.82;
+      targetStrength = 0.15;
+      targetThreshold = 1.52;
       targetContrast = 1.11;
       targetSaturation = 1.09;
       targetVignette = 0.3;
@@ -215,16 +215,16 @@ export function createBoardPostProcessing(
     }
 
     if (hasCelebrationBurst) {
-      targetStrength += 0.12;
-      targetThreshold = Math.min(targetThreshold, 0.78);
-      targetRadius = 0.52;
+      targetStrength = Math.min(0.22, targetStrength + 0.06);
+      targetThreshold = Math.max(1.42, targetThreshold - 0.1);
+      targetRadius = 0.28;
     }
 
     if (isTragedyOfCommons && !isGameOver) {
       targetSaturation = Math.min(targetSaturation, 0.72);
       targetContrast = Math.max(targetContrast, 1.1);
       targetVignette = Math.min(0.42, targetVignette + 0.08);
-      targetStrength = Math.max(0.18, targetStrength - 0.1);
+      targetStrength = Math.max(0.08, targetStrength - 0.04);
     }
 
     if (isGameOver) {
@@ -234,8 +234,8 @@ export function createBoardPostProcessing(
       if (gameResult === 'VICTORY') {
         _targetTint.setRGB(0.98, 1.04, 1.0);
         _targetShadowTint.setRGB(0.9, 1.04, 1.0);
-        targetStrength = THREE.MathUtils.lerp(0.36, 0.48, cleanseT);
-        targetThreshold = 0.78;
+        targetStrength = THREE.MathUtils.lerp(0.15, 0.22, cleanseT);
+        targetThreshold = 1.42;
         targetSaturation = THREE.MathUtils.lerp(0.94, 1.06 + eff * 0.1, cleanseT);
         targetVignette = 0.22;
       } else if (gameResult === 'DEFEAT') {
@@ -249,15 +249,15 @@ export function createBoardPostProcessing(
           THREE.MathUtils.lerp(0.9, 0.98, eff * cleanseT),
           THREE.MathUtils.lerp(0.92, 1.0, eff * cleanseT)
         );
-        targetStrength = THREE.MathUtils.lerp(0.3, 0.38 + eff * 0.08, cleanseT);
+        targetStrength = THREE.MathUtils.lerp(0.12, 0.17 + eff * 0.04, cleanseT);
         targetContrast = 1.1;
         targetSaturation = THREE.MathUtils.lerp(0.76, 0.84 + eff * 0.26, cleanseT);
         targetVignette = THREE.MathUtils.lerp(0.34, 0.25, eff * cleanseT);
       } else {
         _targetTint.setRGB(0.96, 1.01, 1.05);
-        targetStrength = THREE.MathUtils.lerp(0.34, 0.44, cleanseT);
+        targetStrength = THREE.MathUtils.lerp(0.14, 0.2, cleanseT);
         targetSaturation = THREE.MathUtils.lerp(0.86, 0.96 + eff * 0.16, cleanseT);
-        targetThreshold = 0.8;
+        targetThreshold = 1.45;
       }
     }
 

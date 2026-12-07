@@ -20,6 +20,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { CooperativeAchievement } from '../../types/game';
 import { playSound } from '../../utils/audio';
+import { useI18n } from '../../i18n';
+import { getLocalizedAchievement } from '../../i18n/content';
 
 interface AchievementNotificationHUDProps {
   achievement: CooperativeAchievement | null | undefined;
@@ -59,7 +61,10 @@ export const AchievementNotificationHUD: React.FC<AchievementNotificationHUDProp
   onOpenAchievements
 }) => {
   const { t } = useTranslation();
+  const { language } = useI18n();
   const [isHovering, setIsHovering] = useState(false);
+
+  const localizedAch = achievement ? getLocalizedAchievement(achievement, language) : null;
 
   useEffect(() => {
     if (!achievement || isHovering) return;
@@ -108,9 +113,9 @@ export const AchievementNotificationHUD: React.FC<AchievementNotificationHUDProp
       className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 w-[90vw] max-w-sm"
     >
       <AnimatePresence mode="wait">
-        {achievement && (
+        {localizedAch && (
           <motion.div
-            key={achievement.id}
+            key={localizedAch.id}
             initial={{ opacity: 0, y: -14, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.96 }}
@@ -118,7 +123,7 @@ export const AchievementNotificationHUD: React.FC<AchievementNotificationHUDProp
             className={`pointer-events-auto bg-slate-900/95 border ${tierMeta.border} rounded-xl shadow-2xl px-3.5 py-2.5 text-slate-100 flex items-center gap-3`}
           >
             <div className={`p-2 rounded-lg shrink-0 ${tierMeta.iconWrap}`}>
-              {renderAchievementIcon(achievement.iconName, 'w-4 h-4')}
+              {renderAchievementIcon(localizedAch.iconName, 'w-4 h-4')}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -128,21 +133,21 @@ export const AchievementNotificationHUD: React.FC<AchievementNotificationHUDProp
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{tierMeta.label}</span>
-                {achievement.unlockedAtRound !== undefined && (
+                {localizedAch.unlockedAtRound !== undefined && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span>{t('common.round')} {achievement.unlockedAtRound}</span>
+                    <span>{t('common.round')} {localizedAch.unlockedAtRound}</span>
                   </>
                 )}
               </div>
 
               <div className="text-xs font-extrabold text-white leading-snug truncate mt-0.5">
-                {achievement.title}
+                {localizedAch.title}
               </div>
 
               <div className="flex items-center justify-between gap-2 mt-0.5">
                 <p className="text-[11px] text-slate-300 leading-snug truncate">
-                  {achievement.description}
+                  {localizedAch.description}
                 </p>
                 {onOpenAchievements && (
                   <button

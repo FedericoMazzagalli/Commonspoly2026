@@ -1,20 +1,22 @@
 /**
- * Casillas completas de Commonspoly (Edición Verde)
- * 40 casillas de perímetro + columnas radiales + Ágora Central
+ * Casillas completas de Commonspoly (Edición Original ZEMOS98 v3.0)
+ * 40 casillas de perímetro + 4 puentes radiales + 12 casillas del anillo interior + Ágora Central (57 nodos).
  */
 
 import { Tile, GoodState } from '../types/game';
 
 export const INITIAL_TILES: Tile[] = [
-  // --- LADO INFERIOR (Z = 10, X: -10 -> 10) ---
+  // --- LADO INFERIOR (Z = 8.67, X: -8.67 -> 8.67) ---
   {
     id: 0,
     code: 'SALIDA',
     name: 'SALIDA',
     category: 'CORNER',
     specialType: 'START',
-    x: -10,
-    z: 10,
+    x: -8.67,
+    z: 8.67,
+    width: 2.24,
+    depth: 2.24,
     description: 'Punto de partida de todos los Personajes y Especuladores.'
   },
   {
@@ -23,8 +25,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Costa',
     category: 'RESOURCE',
     goodType: 'ENVIRONMENT',
-    x: -8,
-    z: 10,
+    x: -6.16,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Espacio litoral común para disfrute libre y protección de la biodiversidad marina.'
   },
   {
@@ -33,8 +37,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Hospital',
     category: 'RESOURCE',
     goodType: 'HEALTH',
-    x: -6,
-    z: 10,
+    x: -4.62,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Infraestructura hospitalaria y de atención comunitaria integral.'
   },
   {
@@ -42,8 +48,10 @@ export const INITIAL_TILES: Tile[] = [
     code: 'SIT_1',
     name: 'Situación',
     category: 'SITUATION',
-    x: -4,
-    z: 10,
+    x: -3.08,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Toma una Carta de Situación y resuelve su impacto inmediato.'
   },
   {
@@ -52,8 +60,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Cooperativa',
     category: 'INALIENABLE_COMMON',
     state: 'COMMON',
-    x: -2,
-    z: 10,
+    x: -1.54,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Bien Común Inalienable. Otorga +2 Bienestar y +2 Legitimidad al visitarla.'
   },
   {
@@ -62,8 +72,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Tranvía',
     category: 'RESOURCE',
     goodType: 'URBAN',
-    x: 0,
-    z: 10,
+    x: 0.00,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Transporte público colectivo, accesible y descarbonizado.'
   },
   {
@@ -72,8 +84,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Museo',
     category: 'RESOURCE',
     goodType: 'KNOWLEDGE',
-    x: 2,
-    z: 10,
+    x: 1.54,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Acervo cultural, archivo vivo y memoria histórica libre.'
   },
   {
@@ -82,8 +96,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Jardín',
     category: 'RESOURCE',
     goodType: 'ENVIRONMENT',
-    x: 4,
-    z: 10,
+    x: 3.08,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Pulmón verde urbano y refugio climático de proximidad.'
   },
   {
@@ -92,8 +108,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Edificio Abandonado',
     category: 'RESOURCE',
     goodType: 'URBAN',
-    x: 6,
-    z: 10,
+    x: 4.62,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Inmueble vacío susceptible de ocupación vecinal o especulación inmobiliaria.'
   },
   {
@@ -102,8 +120,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Sauna',
     category: 'RESOURCE',
     goodType: 'HEALTH',
-    x: 8,
-    z: 10,
+    x: 6.16,
+    z: 8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Espacio de termalismo social, autocuidado y salud preventiva.'
   },
   {
@@ -112,20 +132,24 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Burocracia',
     category: 'CORNER',
     specialType: 'BUREAUCRACY',
-    x: 10,
-    z: 10,
+    x: 8.67,
+    z: 8.67,
+    width: 2.24,
+    depth: 2.24,
     description: 'Casilla Especial: Puedes pagar 6 Bienestar para convertir 1 Bien Privado en Público.'
   },
 
-  // --- LADO DERECHO (X = 10, Z: 8 -> -10) ---
+  // --- LADO DERECHO (X = 8.67, Z: 6.16 -> -6.16) ---
   {
     id: 11,
     code: 'GRANJA_ECO',
     name: 'Granja Eco',
     category: 'RESOURCE',
     goodType: 'ENVIRONMENT',
-    x: 10,
-    z: 8,
+    x: 8.67,
+    z: 6.16,
+    width: 3.36,
+    depth: 1.40,
     description: 'Agroecología campesina y soberanía alimentaria sin agrotóxicos.'
   },
   {
@@ -134,8 +158,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Biblioteca',
     category: 'RESOURCE',
     goodType: 'KNOWLEDGE',
-    x: 10,
-    z: 6,
+    x: 8.67,
+    z: 4.62,
+    width: 3.36,
+    depth: 1.40,
     description: 'Acceso universal al conocimiento, préstamo de libros y herramientas.'
   },
   {
@@ -143,8 +169,10 @@ export const INITIAL_TILES: Tile[] = [
     code: 'SIT_2',
     name: 'Situación',
     category: 'SITUATION',
-    x: 10,
-    z: 4,
+    x: 8.67,
+    z: 3.08,
+    width: 3.36,
+    depth: 1.40,
     description: 'Toma una Carta de Situación y resuelve su impacto inmediato.'
   },
   {
@@ -153,8 +181,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Red P2P',
     category: 'INALIENABLE_COMMON',
     state: 'COMMON',
-    x: 10,
-    z: 2,
+    x: 8.67,
+    z: 1.54,
+    width: 3.36,
+    depth: 1.40,
     description: 'Bien Común Inalienable. Infraestructura descentralizada: +2 Bienestar y +2 Legitimidad.'
   },
   {
@@ -163,8 +193,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Sala de Conciertos',
     category: 'RESOURCE',
     goodType: 'KNOWLEDGE',
-    x: 10,
-    z: 0,
+    x: 8.67,
+    z: 0.00,
+    width: 3.36,
+    depth: 1.40,
     description: 'Espacio escénico autogestionado para la cultura comunitaria.'
   },
   {
@@ -173,8 +205,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Parque Infantil',
     category: 'RESOURCE',
     goodType: 'URBAN',
-    x: 10,
-    z: -2,
+    x: 8.67,
+    z: -1.54,
+    width: 3.36,
+    depth: 1.40,
     description: 'Área lúdica comunitaria para la crianza colectiva y el juego libre.'
   },
   {
@@ -183,8 +217,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Huerto Urbano',
     category: 'INALIENABLE_COMMON',
     state: 'COMMON',
-    x: 10,
-    z: -4,
+    x: 8.67,
+    z: -3.08,
+    width: 3.36,
+    depth: 1.40,
     description: 'Bien Común Inalienable. Cultivo vecinal solidario: +2 Bienestar y +2 Legitimidad.'
   },
   {
@@ -193,8 +229,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Centro de Detención',
     category: 'SPECIAL',
     specialType: 'DETENTION_CENTER',
-    x: 10,
-    z: -6,
+    x: 8.67,
+    z: -4.62,
+    width: 3.36,
+    depth: 1.40,
     description: 'Retención administrativa represiva. Requiere rescate solidario para liberarse.'
   },
   {
@@ -203,8 +241,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Residencia de Mayores',
     category: 'RESOURCE',
     goodType: 'HEALTH',
-    x: 10,
-    z: -8,
+    x: 8.67,
+    z: -6.16,
+    width: 3.36,
+    depth: 1.40,
     description: 'Cuidados intergeneracionales dignos frente al abandono mercantil.'
   },
   {
@@ -213,20 +253,24 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Tragedia de los Comunes',
     category: 'CORNER',
     specialType: 'TRAGEDY_OF_COMMONS',
-    x: 10,
-    z: -10,
+    x: 8.67,
+    z: -8.67,
+    width: 2.24,
+    depth: 2.24,
     description: '¡Alarma! Obliga a privatizar de inmediato 3 Bienes Comunes (los inalienables no sufren).'
   },
 
-  // --- LADO SUPERIOR (Z = -10, X: 8 -> -10) ---
+  // --- LADO SUPERIOR (Z = -8.67, X: 6.16 -> -6.16) ---
   {
     id: 21,
     code: 'PARQUE',
     name: 'Parque',
     category: 'RESOURCE',
     goodType: 'ENVIRONMENT',
-    x: 8,
-    z: -10,
+    x: 6.16,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Gran parque metropolitano abierto a toda la ciudadanía.'
   },
   {
@@ -235,8 +279,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Colegio',
     category: 'RESOURCE',
     goodType: 'KNOWLEDGE',
-    x: 6,
-    z: -10,
+    x: 4.62,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Escuela pública inclusiva y laica orientada al pensamiento crítico.'
   },
   {
@@ -244,8 +290,10 @@ export const INITIAL_TILES: Tile[] = [
     code: 'SIT_3',
     name: 'Situación',
     category: 'SITUATION',
-    x: 4,
-    z: -10,
+    x: 3.08,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Toma una Carta de Situación y resuelve su impacto inmediato.'
   },
   {
@@ -254,8 +302,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Centro Social',
     category: 'INALIENABLE_COMMON',
     state: 'COMMON',
-    x: 2,
-    z: -10,
+    x: 1.54,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Bien Común Inalienable. Espacio liberado para reuniones: +2 Bienestar y +2 Legitimidad.'
   },
   {
@@ -264,8 +314,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Skate Park',
     category: 'RESOURCE',
     goodType: 'URBAN',
-    x: 0,
-    z: -10,
+    x: 0.00,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Pistas juveniles autogestionadas y apropiación del espacio público.'
   },
   {
@@ -274,8 +326,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Piscina Municipal',
     category: 'RESOURCE',
     goodType: 'HEALTH',
-    x: -2,
-    z: -10,
+    x: -1.54,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Instalaciones acuáticas públicas para ocio y terapia física comunitaria.'
   },
   {
@@ -284,8 +338,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Estación de Carga',
     category: 'RESOURCE',
     goodType: 'ENVIRONMENT',
-    x: -4,
-    z: -10,
+    x: -3.08,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Energía renovable comunitaria y puntos de recarga limpia.'
   },
   {
@@ -294,8 +350,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Banco Privado',
     category: 'SPECIAL',
     specialType: 'BANK',
-    x: -6,
-    z: -10,
+    x: -4.62,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: '¡Trampa financiera! Si caes aquí pierdes 6 Puntos de Bienestar.'
   },
   {
@@ -304,8 +362,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Ruta Ciclista',
     category: 'RESOURCE',
     goodType: 'URBAN',
-    x: -8,
-    z: -10,
+    x: -6.16,
+    z: -8.67,
+    width: 1.40,
+    depth: 3.36,
     description: 'Vía ciclista protegida conectando barrios periféricos con el centro.'
   },
   {
@@ -314,20 +374,24 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Asamblea',
     category: 'CORNER',
     specialType: 'ASSEMBLY',
-    x: -10,
-    z: -10,
+    x: -8.67,
+    z: -8.67,
+    width: 2.24,
+    depth: 2.24,
     description: 'Democracia directa: Pierdes 2 Puntos de Bienestar pero ganas 2 de Legitimidad.'
   },
 
-  // --- LADO IZQUIERDO (X = -10, Z: -8 -> 8) ---
+  // --- LADO IZQUIERDO (X = -8.67, Z: -6.16 -> 6.16) ---
   {
     id: 31,
     code: 'TIENDA_ECOLOGICA',
     name: 'Tienda Ecológica',
     category: 'INALIENABLE_COMMON',
     state: 'COMMON',
-    x: -10,
-    z: -8,
+    x: -8.67,
+    z: -6.16,
+    width: 3.36,
+    depth: 1.40,
     description: 'Bien Común Inalienable. Comercio justo cooperativo: +2 Bienestar y +2 Legitimidad.'
   },
   {
@@ -336,8 +400,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Universidad',
     category: 'RESOURCE',
     goodType: 'KNOWLEDGE',
-    x: -10,
-    z: -6,
+    x: -8.67,
+    z: -4.62,
+    width: 3.36,
+    depth: 1.40,
     description: 'Universidad pública libre, divulgación científica sin patentes abusivas.'
   },
   {
@@ -345,8 +411,10 @@ export const INITIAL_TILES: Tile[] = [
     code: 'SIT_4',
     name: 'Situación',
     category: 'SITUATION',
-    x: -10,
-    z: -4,
+    x: -8.67,
+    z: -3.08,
+    width: 3.36,
+    depth: 1.40,
     description: 'Toma una Carta de Situación y resuelve su impacto inmediato.'
   },
   {
@@ -355,8 +423,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Hacklab',
     category: 'INALIENABLE_COMMON',
     state: 'COMMON',
-    x: -10,
-    z: -2,
+    x: -8.67,
+    z: -1.54,
+    width: 3.36,
+    depth: 1.40,
     description: 'Bien Común Inalienable. Laboratorio de código y soberanía tecno: +2 Bienestar y +2 Legitimidad.'
   },
   {
@@ -365,8 +435,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Centro de Salud Mental',
     category: 'RESOURCE',
     goodType: 'HEALTH',
-    x: -10,
-    z: 0,
+    x: -8.67,
+    z: 0.00,
+    width: 3.36,
+    depth: 1.40,
     description: 'Acompañamiento psicosocial colectivo frente a la soledad e incertidumbre.'
   },
   {
@@ -375,8 +447,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Casino',
     category: 'SPECIAL',
     specialType: 'CASINO',
-    x: -10,
-    z: 2,
+    x: -8.67,
+    z: 1.54,
+    width: 3.36,
+    depth: 1.40,
     description: '¡Trampa especulativa! Si caes aquí pierdes 6 Puntos de Legitimidad.'
   },
   {
@@ -385,8 +459,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Antigua Cantera',
     category: 'RESOURCE',
     goodType: 'ENVIRONMENT',
-    x: -10,
-    z: 4,
+    x: -8.67,
+    z: 3.08,
+    width: 3.36,
+    depth: 1.40,
     description: 'Zona degradada en proceso de restauración ecológica comunitaria.'
   },
   {
@@ -395,8 +471,10 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Crowdfunding',
     category: 'SPECIAL',
     specialType: 'CROWDFUNDING',
-    x: -10,
-    z: 6,
+    x: -8.67,
+    z: 4.62,
+    width: 3.36,
+    depth: 1.40,
     description: 'Caja de resistencia: Cada 1 Bienestar que dones a otro te otorga 2 de Legitimidad.'
   },
   {
@@ -405,13 +483,14 @@ export const INITIAL_TILES: Tile[] = [
     name: 'Infraestructura Eléctrica',
     category: 'RESOURCE',
     goodType: 'URBAN',
-    x: -10,
-    z: 8,
+    x: -8.67,
+    z: 6.16,
+    width: 3.36,
+    depth: 1.40,
     description: 'Red comunitaria de autoconsumo solar distribuido.'
   },
 
-  // --- COLUMNAS DE ACCESO AL ÁGORA CENTRAL ---
-  // Columna Sur (Entrada desde Tranvía)
+  // --- PUENTES RADIALES (Conectores del perímetro al anillo interior) ---
   {
     id: 41,
     code: 'COL_RIO',
@@ -420,10 +499,56 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'ENVIRONMENT',
     columnId: 'BOTTOM',
     columnIndex: 1,
-    x: 0,
-    z: 7.5,
+    x: -4.62,
+    z: 5.45,
+    width: 1.40,
+    depth: 1.80,
     description: 'Cauce vivo del río urbano. Vía de acceso hacia el Ágora Central.'
   },
+  {
+    id: 45,
+    code: 'COL_TEATRO',
+    name: 'Teatro',
+    category: 'AGORA_ENTRY',
+    goodType: 'KNOWLEDGE',
+    columnId: 'RIGHT',
+    columnIndex: 1,
+    x: 5.45,
+    z: 4.62,
+    width: 1.80,
+    depth: 1.40,
+    description: 'Teatro de las oprimidas. Acceso este hacia el Ágora Central.'
+  },
+  {
+    id: 49,
+    code: 'COL_YOGA',
+    name: 'Centro de Yoga',
+    category: 'AGORA_ENTRY',
+    goodType: 'HEALTH',
+    columnId: 'TOP',
+    columnIndex: 1,
+    x: 4.62,
+    z: -5.45,
+    width: 1.40,
+    depth: 1.80,
+    description: 'Salud somática y respiración colectiva. Camino al Ágora.'
+  },
+  {
+    id: 53,
+    code: 'COL_MERCADO',
+    name: 'Mercado de Abastos',
+    category: 'AGORA_ENTRY',
+    goodType: 'URBAN',
+    columnId: 'LEFT',
+    columnIndex: 1,
+    x: -5.45,
+    z: -4.62,
+    width: 1.80,
+    depth: 1.40,
+    description: 'Comercio barrial de cercanía. ¡Tira el valor exacto para entrar al Ágora Central!'
+  },
+
+  // --- 12 CASILLAS DEL ANILLO INTERIOR (Espiral simétrica ZEMOS98 v3.0) ---
   {
     id: 42,
     code: 'COL_CITAS',
@@ -432,8 +557,10 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'HEALTH',
     columnId: 'BOTTOM',
     columnIndex: 2,
-    x: 0,
-    z: 5.2,
+    x: -3.82,
+    z: 2.41,
+    width: 1.45,
+    depth: 1.45,
     description: 'Espacio de afectos y vínculos libres. Segundo paso hacia el Ágora.'
   },
   {
@@ -444,23 +571,25 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'URBAN',
     columnId: 'BOTTOM',
     columnIndex: 3,
-    x: 0,
-    z: 3.0,
+    x: -1.93,
+    z: 3.33,
+    width: 1.45,
+    depth: 1.45,
     description: 'Nodal de cercanías. ¡Tira el valor exacto para entrar al Ágora Central!'
   },
-
-  // Columna Este (Entrada desde Sala de Conciertos)
   {
-    id: 45,
-    code: 'COL_TEATRO',
-    name: 'Teatro',
+    id: 44,
+    code: 'COL_PRIMERAS_DATES',
+    name: 'Primeras Citas',
     category: 'AGORA_ENTRY',
-    goodType: 'KNOWLEDGE',
-    columnId: 'RIGHT',
-    columnIndex: 1,
-    x: 7.5,
-    z: 0,
-    description: 'Teatro de las oprimidas. Acceso este hacia el Ágora Central.'
+    goodType: 'HEALTH',
+    columnId: 'BOTTOM',
+    columnIndex: 3,
+    x: 0.41,
+    z: 3.88,
+    width: 1.45,
+    depth: 1.45,
+    description: 'Centro de cuidados y encuentros comunitarios.'
   },
   {
     id: 46,
@@ -470,8 +599,10 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'KNOWLEDGE',
     columnId: 'RIGHT',
     columnIndex: 2,
-    x: 5.2,
-    z: 0,
+    x: 2.41,
+    z: 3.82,
+    width: 1.45,
+    depth: 1.45,
     description: 'Red comunitaria sin censura comercial. Camino al Ágora.'
   },
   {
@@ -482,12 +613,12 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'URBAN',
     columnId: 'RIGHT',
     columnIndex: 3,
-    x: 3.0,
-    z: 0,
+    x: 3.33,
+    z: 1.93,
+    width: 1.45,
+    depth: 1.45,
     description: 'Vía sin coches. ¡Tira el valor exacto para entrar al Ágora Central!'
   },
-
-  // Columna Norte (Entrada desde Skate Park)
   {
     id: 48,
     code: 'COL_BANOS',
@@ -496,21 +627,11 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'HEALTH',
     columnId: 'TOP',
     columnIndex: 1,
-    x: 0,
-    z: -7.5,
+    x: 3.88,
+    z: -0.41,
+    width: 1.45,
+    depth: 1.45,
     description: 'Higiene digna y agua gratuita. Acceso norte hacia el Ágora.'
-  },
-  {
-    id: 49,
-    code: 'COL_YOGA',
-    name: 'Centro de Yoga',
-    category: 'AGORA_ENTRY',
-    goodType: 'HEALTH',
-    columnId: 'TOP',
-    columnIndex: 2,
-    x: 0,
-    z: -5.2,
-    description: 'Salud somática y respiración colectiva. Camino al Ágora.'
   },
   {
     id: 50,
@@ -520,12 +641,12 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'ENVIRONMENT',
     columnId: 'TOP',
     columnIndex: 3,
-    x: 0,
-    z: -3.0,
+    x: 3.82,
+    z: -2.41,
+    width: 1.45,
+    depth: 1.45,
     description: 'Santuario de flora autóctona. ¡Tira el valor exacto para entrar al Ágora Central!'
   },
-
-  // Columna Oeste (Entrada desde Salud Mental)
   {
     id: 51,
     code: 'COL_POLI',
@@ -534,8 +655,10 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'HEALTH',
     columnId: 'LEFT',
     columnIndex: 1,
-    x: -7.5,
-    z: 0,
+    x: 1.93,
+    z: -3.33,
+    width: 1.45,
+    depth: 1.45,
     description: 'Deporte de base no competitivo. Acceso oeste hacia el Ágora.'
   },
   {
@@ -546,21 +669,53 @@ export const INITIAL_TILES: Tile[] = [
     goodType: 'ENVIRONMENT',
     columnId: 'LEFT',
     columnIndex: 2,
-    x: -5.2,
-    z: 0,
+    x: -0.41,
+    z: -3.88,
+    width: 1.45,
+    depth: 1.45,
     description: 'Derecho humano al agua potable universal. Camino al Ágora.'
   },
   {
-    id: 53,
-    code: 'COL_MERCADO',
-    name: 'Mercado de Abastos',
+    id: 54,
+    code: 'COL_TAP_WATER',
+    name: 'Agua Potable',
+    category: 'AGORA_ENTRY',
+    goodType: 'ENVIRONMENT',
+    columnId: 'LEFT',
+    columnIndex: 2,
+    x: -2.41,
+    z: -3.82,
+    width: 1.45,
+    depth: 1.45,
+    description: 'Gestión pública y comunitaria del agua.'
+  },
+  {
+    id: 55,
+    code: 'COL_MARKET',
+    name: 'Mercado',
     category: 'AGORA_ENTRY',
     goodType: 'URBAN',
     columnId: 'LEFT',
     columnIndex: 3,
-    x: -3.0,
-    z: 0,
-    description: 'Comercio barrial de cercanía. ¡Tira el valor exacto para entrar al Ágora Central!'
+    x: -3.33,
+    z: -1.93,
+    width: 1.45,
+    depth: 1.45,
+    description: 'Mercado de abastos local y cooperativo.'
+  },
+  {
+    id: 56,
+    code: 'COL_CASINO',
+    name: 'Casino Anillo',
+    category: 'AGORA_ENTRY',
+    goodType: 'KNOWLEDGE',
+    columnId: 'LEFT',
+    columnIndex: 3,
+    x: -3.88,
+    z: 0.41,
+    width: 1.45,
+    depth: 1.45,
+    description: 'Espacio de debate y resistencia económica.'
   },
 
   // --- ÁGORA CENTRAL ---
@@ -571,6 +726,8 @@ export const INITIAL_TILES: Tile[] = [
     category: 'AGORA_CENTER',
     x: 0,
     z: 0,
+    width: 4.20,
+    depth: 4.20,
     description: 'El corazón asambleario de Commonspoly. ¡Reunid a 3 personajes con suficiente Legitimidad colectiva para desprivatizar una categoría entera de bienes!'
   }
 ];

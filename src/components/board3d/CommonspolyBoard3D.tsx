@@ -30,6 +30,10 @@ import {
   DEFAULT_ACCESSIBILITY_SETTINGS,
   getAccessibilityPalette
 } from '../../utils/accessibility';
+import {
+  BoardOverlaySettings,
+  DEFAULT_BOARD_OVERLAY_SETTINGS
+} from '../../utils/boardOverlay';
 import { DEFAULT_WEATHER_ADVANCED_CONFIG } from '../../utils/weatherSettings';
 import { resolveWeather } from '../../utils/weather';
 import {
@@ -67,7 +71,7 @@ import {
 import type { BoardPerformanceTelemetry } from '../../utils/performanceTelemetry';
 import { useI18n } from '../../i18n';
 
-interface Board3DProps {
+export interface Board3DProps {
   tiles: Tile[];
   players: Character[];
   speculators: Speculator[];
@@ -94,7 +98,10 @@ interface Board3DProps {
   speculatorHeatmap?: Record<number, BoardDangerZoneEntry> | null;
   speculatorTrajectories?: SpeculatorTrajectory[] | null;
   accessibilitySettings?: AccessibilitySettings;
+  boardOverlaySettings?: BoardOverlaySettings;
   selectedTileId?: number | null;
+  onContextLost?: () => void;
+  onContextRestored?: () => void;
 }
 
 // Pre-allocated math helpers (zero per-frame GC allocations)
@@ -137,7 +144,10 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
   speculatorHeatmap = null,
   speculatorTrajectories = null,
   accessibilitySettings = DEFAULT_ACCESSIBILITY_SETTINGS,
-  selectedTileId = null
+  boardOverlaySettings = DEFAULT_BOARD_OVERLAY_SETTINGS,
+  selectedTileId = null,
+  onContextLost,
+  onContextRestored
 }) => {
   const { t } = useI18n();
   const mountRef = useRef<HTMLDivElement>(null);
@@ -188,7 +198,10 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     speculatorHeatmap,
     speculatorTrajectories,
     accessibilitySettings,
-    selectedTileId
+    boardOverlaySettings,
+    selectedTileId,
+    onContextLost,
+    onContextRestored
   });
   propsRef.current = {
     tiles,
@@ -217,7 +230,10 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     speculatorHeatmap,
     speculatorTrajectories,
     accessibilitySettings,
-    selectedTileId
+    boardOverlaySettings,
+    selectedTileId,
+    onContextLost,
+    onContextRestored
   };
 
   // Helper: map board tile ID to (x, y, z)
@@ -262,7 +278,8 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
-      powerPreference: 'high-performance'
+      powerPreference: 'high-performance',
+      alpha: true
     });
     rendererRef.current = renderer;
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -279,9 +296,11 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     const handleContextLost = (event: Event) => {
       event.preventDefault();
       setWebglLost(true);
+      propsRef.current.onContextLost?.();
     };
     const handleContextRestored = () => {
       setWebglLost(false);
+      propsRef.current.onContextRestored?.();
     };
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored);
@@ -345,8 +364,9 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     const tableGeo = new THREE.BoxGeometry(27, 1.0, 27);
     const tableMat = new THREE.MeshStandardMaterial({
       color: 0x092b25,
-      roughness: 0.6,
-      metalness: 0.1
+      roughness: 0.7,
+      metalness: 0.08,
+      envMapIntensity: 0.16
     });
     applyGlobalIlluminationShader(tableMat, giUniforms, {
       giWeight: 0.72,
@@ -362,8 +382,9 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     const feltGeo = new THREE.BoxGeometry(24.5, 0.15, 24.5);
     const feltMat = new THREE.MeshStandardMaterial({
       color: 0x0f4a3e,
-      roughness: 0.85,
-      metalness: 0.05
+      roughness: 0.9,
+      metalness: 0.02,
+      envMapIntensity: 0.12
     });
     applyGlobalIlluminationShader(feltMat, giUniforms, {
       giWeight: 1.0,
@@ -375,22 +396,85 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     feltMesh.receiveShadow = true;
     scene.add(feltMesh);
 
+    // --- 3B. ORIGINAL BOARD PRINT OVERLAY (Lámina oficial ZEMOS98 / PDF) ---
+    const initialOverlaySettings =
+      propsRef.current.boardOverlaySettings ?? DEFAULT_BOARD_OVERLAY_SETTINGS;
+    const overlayGeo = new THREE.PlaneGeometry(22.39, 22.39);
+    let isSceneDisposed = false;
+    let loadedOverlayUrl = initialOverlaySettings.imageUrl;
+    let activeOverlayTexture: THREE.Texture | null = null;
+    let overlayRequestToken = 0;
+
+    const overlayMat = new THREE.MeshStandardMaterial({
+      color: 0xd8dcd4,
+      transparent: true,
+      opacity: initialOverlaySettings.enabled ? initialOverlaySettings.opacity : 0.0,
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.08,
+      depthWrite: false
+    });
+
+    const overlayTextureLoader = new THREE.TextureLoader();
+    const loadBoardOverlayTexture = (url: string) => {
+      const token = ++overlayRequestToken;
+      overlayTextureLoader.load(
+        url,
+        (loadedTex) => {
+          if (isSceneDisposed || token !== overlayRequestToken) {
+            loadedTex.dispose();
+            return;
+          }
+          loadedTex.colorSpace = THREE.SRGBColorSpace;
+          loadedTex.generateMipmaps = true;
+          loadedTex.minFilter = THREE.LinearMipmapLinearFilter;
+          loadedTex.magFilter = THREE.LinearFilter;
+          loadedTex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
+          loadedTex.needsUpdate = true;
+
+          const prevMap = activeOverlayTexture;
+          activeOverlayTexture = loadedTex;
+          overlayMat.map = loadedTex;
+          overlayMat.needsUpdate = true;
+          if (prevMap && prevMap !== loadedTex) {
+            prevMap.dispose();
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn('[CommonspolyBoard3D] Error cargando textura original del tablero:', err);
+        }
+      );
+    };
+
+    loadBoardOverlayTexture(loadedOverlayUrl);
+
+    const overlayMesh = new THREE.Mesh(overlayGeo, overlayMat);
+    overlayMesh.rotation.x = -Math.PI / 2;
+    overlayMesh.rotation.z = (initialOverlaySettings.rotationZ * Math.PI) / 180;
+    const initialScale = initialOverlaySettings.scale || 1.0;
+    overlayMesh.scale.set(initialScale, initialScale, 1);
+    overlayMesh.position.y = 0.132;
+    overlayMesh.receiveShadow = true;
+    overlayMesh.renderOrder = 1;
+    scene.add(overlayMesh);
+
     // --- 4. BOARD TILES CREATION ---
     const tilePaletteConfig: Record<
       string,
       { color: number; roughness: number; metalness?: number }
     > = {
-      HEALTH: { color: 0x9333ea, roughness: 0.4 },        // Morado Salud
-      URBAN: { color: 0xea580c, roughness: 0.4 },         // Naranja Urbano
-      KNOWLEDGE: { color: 0xeab308, roughness: 0.4 },     // Amarillo Conocimiento
-      ENVIRONMENT: { color: 0x16a34a, roughness: 0.4 },   // Verde Medioambiental
-      INALIENABLE: { color: 0xec4899, roughness: 0.35 },  // Rosa Inalienable
-      SPECIAL: { color: 0x334155, roughness: 0.5 },      // Gris Pizarra Especial
-      CASINO: { color: 0x881337, roughness: 0.35, metalness: 0.25 }, // Casino Especulativo
-      SITUATION: { color: 0x0284c7, roughness: 0.4 },    // Azul Situación
-      CORNER: { color: 0x1e293b, roughness: 0.5 },       // Esquinas
+      HEALTH: { color: 0x934e8c, roughness: 0.4 },        // Morado Salud ZEMOS98
+      URBAN: { color: 0xeb5a46, roughness: 0.4 },         // Rojo/Naranja Urbano ZEMOS98
+      KNOWLEDGE: { color: 0xf4d03f, roughness: 0.4 },     // Amarillo Conocimiento ZEMOS98
+      ENVIRONMENT: { color: 0x009e6c, roughness: 0.4 },   // Verde Medioambiental ZEMOS98
+      INALIENABLE: { color: 0xe883ab, roughness: 0.35 },  // Rosa Inalienable ZEMOS98
+      SPECIAL: { color: 0x434244, roughness: 0.5 },      // Gris Pizarra Especial ZEMOS98
+      CASINO: { color: 0x434244, roughness: 0.35, metalness: 0.25 }, // Casino Especulativo
+      SITUATION: { color: 0x8dd0e2, roughness: 0.4 },    // Azul Situación ZEMOS98
+      CORNER: { color: 0x434244, roughness: 0.5 },       // Esquinas
       AGORA_ENTRY: { color: 0x0d9488, roughness: 0.4 },  // Columnas hacia el Ágora
-      AGORA_CENTER: { color: 0xd946ef, roughness: 0.25, metalness: 0.2 }
+      AGORA_CENTER: { color: 0x434244, roughness: 0.25, metalness: 0.2 }
     };
 
     const tileMaterialList: THREE.MeshStandardMaterial[] = [];
@@ -399,13 +483,21 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       propsRef.current.accessibilitySettings?.colorVisionMode ?? 'STANDARD';
     const tileSaturationEntries = new Map<number, TileSaturationEntry>();
 
-    const tileGeo = new THREE.BoxGeometry(1.7, 0.25, 1.7);
-    const cornerGeo = new THREE.BoxGeometry(2.3, 0.28, 2.3);
+    const tileGeo = new THREE.BoxGeometry(1.72, 0.36, 1.72);
+    const cornerGeo = new THREE.BoxGeometry(2.24, 0.40, 2.24);
+    const tileEdgeGeo = new THREE.EdgesGeometry(tileGeo);
+    const cornerEdgeGeo = new THREE.EdgesGeometry(cornerGeo);
+    const tileEdgeMat = new THREE.LineBasicMaterial({
+      color: 0x022c22,
+      transparent: true,
+      opacity: initialOverlaySettings.enabled ? 0.94 : 0.48,
+      depthWrite: false
+    });
     const chipGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.15, 10);
 
     // Pre-allocated 3D Speculator Danger-Zone Heatmap overlays (zero per-frame allocations)
-    const heatmapTileGeo = new THREE.PlaneGeometry(1.6, 1.6);
-    const heatmapCornerGeo = new THREE.PlaneGeometry(2.16, 2.16);
+    const heatmapTileGeo = new THREE.PlaneGeometry(1.62, 1.62);
+    const heatmapCornerGeo = new THREE.PlaneGeometry(2.12, 2.12);
     const heatmapRingGeo = new THREE.RingGeometry(0.66, 0.84, 24);
     const heatmapPadMeshes = new Map<number, THREE.Mesh>();
     const heatmapPadMaterials: THREE.MeshBasicMaterial[] = [];
@@ -426,8 +518,8 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       });
       const ringMesh = new THREE.Mesh(heatmapRingGeo, ringMat);
       ringMesh.rotation.x = -Math.PI / 2;
-      ringMesh.position.set(0, 0.34, 0);
-      ringMesh.renderOrder = 3;
+      ringMesh.position.set(0, 0.50, 0);
+      ringMesh.renderOrder = 4;
       ringMesh.visible = false;
       scene.add(ringMesh);
       intendedTargetRingPool.push(ringMesh);
@@ -553,7 +645,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       const pulseMat = new THREE.MeshStandardMaterial({
         color: 0xf43f5e,
         emissive: 0xf43f5e,
-        emissiveIntensity: 0.95,
+        emissiveIntensity: 1.45,
         roughness: 0.2,
         metalness: 0.2
       });
@@ -608,10 +700,14 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
 
       const cfg = tilePaletteConfig[matKey] ?? tilePaletteConfig.SPECIAL;
       const satUniform = { value: 1.0 };
+      const initialTileTransparent = initialOverlaySettings.enabled && initialOverlaySettings.opacity > 0.02;
       const mat = new THREE.MeshStandardMaterial({
         color: cfg.color,
-        roughness: cfg.roughness,
-        metalness: cfg.metalness ?? 0.05
+        roughness: Math.max(0.45, cfg.roughness),
+        metalness: cfg.metalness ?? 0.06,
+        envMapIntensity: 0.24,
+        transparent: initialTileTransparent,
+        opacity: initialTileTransparent ? Math.max(0.70, 1.0 - initialOverlaySettings.opacity * 0.28) : 1.0
       });
       applyGlobalIlluminationShader(mat, giUniforms, {
         giWeight: 0.78,
@@ -620,15 +716,27 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       });
       tileMaterialList.push(mat);
       tileMatKeyEntries.push({ mat, matKey });
-      tileSaturationEntries.set(tile.id, { uniform: satUniform, baseY: 0.2 });
+      tileSaturationEntries.set(tile.id, { uniform: satUniform, baseY: 0.31 });
 
       const isCorner = tile.category === 'CORNER';
-      const geometry = isCorner ? cornerGeo : tileGeo;
+      const isAgoraCenter = tile.category === 'AGORA_CENTER';
+      const w = tile.width ?? (isCorner ? 2.24 : isAgoraCenter ? 4.2 : 1.72);
+      const d = tile.depth ?? (isCorner ? 2.24 : isAgoraCenter ? 4.2 : 1.72);
+      const h = isCorner ? 0.40 : isAgoraCenter ? 0.38 : 0.36;
+      const geometry = new THREE.BoxGeometry(w, h, d);
       const mesh = new THREE.Mesh(geometry, mat);
-      mesh.position.set(tile.x, 0.2, tile.z);
+      mesh.position.set(tile.x, 0.31, tile.z);
       mesh.receiveShadow = true;
       mesh.castShadow = true;
+      mesh.renderOrder = 2;
       mesh.userData = { tileId: tile.id };
+
+      // Aristas nítidas 3D de alto contraste para que cada casilla destaque siempre sobre la lámina
+      const edgeGeo = new THREE.EdgesGeometry(geometry);
+      const edgeSegments = new THREE.LineSegments(edgeGeo, tileEdgeMat);
+      edgeSegments.renderOrder = 3;
+      mesh.add(edgeSegments);
+
       scene.add(mesh);
       tileMeshesRef.current.set(tile.id, mesh);
 
@@ -646,8 +754,8 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         });
         const padMesh = new THREE.Mesh(isCorner ? heatmapCornerGeo : heatmapTileGeo, padMat);
         padMesh.rotation.x = -Math.PI / 2;
-        padMesh.position.set(tile.x, isCorner ? 0.346 : 0.332, tile.z);
-        padMesh.renderOrder = 2;
+        padMesh.position.set(tile.x, isCorner ? 0.514 : 0.494, tile.z);
+        padMesh.renderOrder = 3;
         padMesh.visible = false;
         scene.add(padMesh);
         heatmapPadMeshes.set(tile.id, padMesh);
@@ -657,12 +765,13 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       // Status chip (Cylinder) on resource tiles showing PRIVATE (white), PUBLIC (grey), COMMON (black)
       if (tile.category === 'RESOURCE' || tile.category === 'AGORA_ENTRY') {
         const chipMat = new THREE.MeshStandardMaterial({
-          color: tile.state === 'COMMON' ? 0x111111 : tile.state === 'PUBLIC' ? 0x888888 : 0xffffff,
-          roughness: 0.3,
-          metalness: 0.1
+          color: tile.state === 'COMMON' ? 0x111111 : tile.state === 'PUBLIC' ? 0x888888 : 0xe2e8f0,
+          roughness: 0.45,
+          metalness: 0.08,
+          envMapIntensity: 0.2
         });
         const chipMesh = new THREE.Mesh(chipGeo, chipMat);
-        chipMesh.position.set(tile.x, 0.42, tile.z);
+        chipMesh.position.set(tile.x, 0.565, tile.z);
         chipMesh.castShadow = false;
         scene.add(chipMesh);
         chipMeshesRef.current.set(tile.id, chipMesh);
@@ -676,12 +785,15 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     const daisMat = new THREE.MeshStandardMaterial({
       color: 0x0f766e,
       roughness: 0.3,
-      metalness: 0.25
+      metalness: 0.25,
+      transparent: initialOverlaySettings.enabled && initialOverlaySettings.opacity > 0.02,
+      opacity: initialOverlaySettings.enabled && initialOverlaySettings.opacity > 0.02 ? 0.78 : 1.0
     });
     const daisMesh = new THREE.Mesh(daisGeo, daisMat);
-    daisMesh.position.y = 0.25;
+    daisMesh.position.y = 0.34;
     daisMesh.receiveShadow = true;
     daisMesh.castShadow = true;
+    daisMesh.renderOrder = 2;
     agoraGroup.add(daisMesh);
 
     // Inner diaphragm ring (poligonaje reducido)
@@ -695,7 +807,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     });
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.rotation.x = Math.PI / 2;
-    ringMesh.position.y = 0.48;
+    ringMesh.position.y = 0.57;
     agoraGroup.add(ringMesh);
 
     // Inner core (poligonaje reducido)
@@ -708,7 +820,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       metalness: 0.3
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    coreMesh.position.y = 0.46;
+    coreMesh.position.y = 0.55;
     agoraGroup.add(coreMesh);
     scene.add(agoraGroup);
     agoraGroupRef.current = agoraGroup;
@@ -717,9 +829,10 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     const diceGroup = new THREE.Group();
     const diceGeo = new THREE.BoxGeometry(0.85, 0.85, 0.85);
     const diceMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.2,
-      metalness: 0.1
+      color: 0xe2e8f0,
+      roughness: 0.36,
+      metalness: 0.06,
+      envMapIntensity: 0.22
     });
     const diceMesh = new THREE.Mesh(diceGeo, diceMat);
     diceMesh.castShadow = true;
@@ -743,7 +856,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       diceGroup.add(p);
     });
 
-    diceGroup.position.set(4.5, 0.9, 4.5);
+    diceGroup.position.set(11.8, 0.9, 4.5);
     scene.add(diceGroup);
     diceGroupRef.current = diceGroup;
 
@@ -753,7 +866,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         detail: 'board'
       });
       const coords = getTileCoords(player.position);
-      pawnGroup.position.set(coords.x, 0.35, coords.z);
+      pawnGroup.position.set(coords.x, player.inAgora ? 0.70 : 0.50, coords.z);
       scene.add(pawnGroup);
       playerMeshesRef.current.set(player.id, pawnGroup);
     });
@@ -764,7 +877,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         detail: 'board'
       });
       const coords = getTileCoords(speculator.position);
-      specGroup.position.set(coords.x + 0.3, 0.35, coords.z + 0.3);
+      specGroup.position.set(coords.x + 0.3, 0.50, coords.z + 0.3);
       scene.add(specGroup);
       speculatorMeshesRef.current.set(speculator.id, specGroup);
     });
@@ -1136,7 +1249,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     });
     const auraMesh = new THREE.Mesh(auraGeo, auraMat);
     auraMesh.rotation.x = -Math.PI / 2;
-    auraMesh.position.set(0, 0.34, 0);
+    auraMesh.position.set(0, 0.50, 0);
     auraMesh.visible = false;
     scene.add(auraMesh);
 
@@ -1152,7 +1265,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     });
     const tutorialRingMesh = new THREE.Mesh(tutorialRingGeo, tutorialRingMat);
     tutorialRingMesh.rotation.x = -Math.PI / 2;
-    tutorialRingMesh.position.set(0, 0.38, 0);
+    tutorialRingMesh.position.set(0, 0.51, 0);
     tutorialRingMesh.visible = false;
     scene.add(tutorialRingMesh);
 
@@ -1179,10 +1292,10 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       commonsBurstCenterX = targetX;
       commonsBurstCenterZ = targetZ;
       setExplicitBoundingSphere(commonsGeo, targetX, 3.0, targetZ, 8.0);
-      auraMesh.position.set(targetX, 0.34, targetZ);
+      auraMesh.position.set(targetX, 0.50, targetZ);
       auraMesh.scale.set(1, 1, 1);
       auraMat.color.setHex(palette[0] || 0x10b981);
-      auraMat.opacity = 0.85;
+      auraMat.opacity = 0.55;
       auraLife = auraDuration;
       auraMesh.visible = true;
 
@@ -1195,7 +1308,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         // Ligero desplazamiento radial en la base de la casilla
         const ang = Math.random() * Math.PI * 2;
         const rad = Math.random() * 0.45;
-        posAttr.setXYZ(i, targetX + Math.cos(ang) * rad, 0.35, targetZ + Math.sin(ang) * rad);
+        posAttr.setXYZ(i, targetX + Math.cos(ang) * rad, 0.51, targetZ + Math.sin(ang) * rad);
 
         // Vector de expulsión vertical cónica con dispersión radial
         const speed = 1.2 + Math.random() * 2.8;
@@ -1537,8 +1650,8 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
               : 0;
           const targetY =
             currPhase === 'GAME_OVER' && currResult === 'VICTORY'
-              ? (player.inAgora ? 0.65 : 0.35) + (isReducedMotion ? 0 : Math.abs(Math.sin(elapsed * 3.5 + idx)) * 0.35)
-              : (player.inAgora ? 0.65 : 0.35) + hopY;
+              ? (player.inAgora ? 0.70 : 0.50) + (isReducedMotion ? 0 : Math.abs(Math.sin(elapsed * 3.5 + idx)) * 0.35)
+              : (player.inAgora ? 0.70 : 0.50) + hopY;
 
           const pawnDamp = hasQueuedWaypoints ? 14 : 10;
           mesh.position.x = THREE.MathUtils.damp(mesh.position.x, targetX, pawnDamp, delta);
@@ -1583,13 +1696,47 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
 
           mesh.position.x = THREE.MathUtils.damp(mesh.position.x, targetX, 8, delta);
           mesh.position.z = THREE.MathUtils.damp(mesh.position.z, targetZ, 8, delta);
-          mesh.position.y = THREE.MathUtils.damp(mesh.position.y, 0.35 + specHopY, 10, delta);
+          mesh.position.y = THREE.MathUtils.damp(mesh.position.y, 0.50 + specHopY, 10, delta);
 
           const isSpecVisible = applyGroupFrustumAndDetailLOD(mesh, camera.position, 2.2, 0.65, 760);
           totalCullableObjects += 1;
           if (!isSpecVisible) culledObjects += 1;
         }
       });
+
+      // Actualización reactiva de la superposición del tablero original (PDF / lámina ZEMOS98)
+      const overlayCfg =
+        propsRef.current.boardOverlaySettings ?? DEFAULT_BOARD_OVERLAY_SETTINGS;
+      if (overlayCfg.imageUrl !== loadedOverlayUrl) {
+        loadedOverlayUrl = overlayCfg.imageUrl;
+        loadBoardOverlayTexture(loadedOverlayUrl);
+      }
+      const targetOverlayOpacity = overlayCfg.enabled ? overlayCfg.opacity : 0.0;
+      overlayMat.opacity = THREE.MathUtils.damp(overlayMat.opacity, targetOverlayOpacity, 10, delta);
+      overlayMesh.visible = overlayMat.opacity > 0.005;
+      const targetOverlayScale = overlayCfg.scale || 1.0;
+      overlayMesh.scale.set(targetOverlayScale, targetOverlayScale, 1);
+      overlayMesh.rotation.z = (overlayCfg.rotationZ * Math.PI) / 180;
+
+      // Sincronizar transparencia acrílica de las casillas 3D para mostrar lámina + relieve simultáneamente
+      const overlayVisibleNow = overlayCfg.enabled && overlayMat.opacity > 0.02;
+      const targetTileOpacity = overlayVisibleNow
+        ? Math.max(0.70, 1.0 - overlayMat.opacity * 0.28)
+        : 1.0;
+      tileEdgeMat.opacity = overlayVisibleNow ? 0.94 : 0.48;
+      if (daisMat.transparent !== overlayVisibleNow) {
+        daisMat.transparent = overlayVisibleNow;
+        daisMat.needsUpdate = true;
+      }
+      daisMat.opacity = overlayVisibleNow ? 0.78 : 1.0;
+      for (let i = 0; i < tileMaterialList.length; i++) {
+        const tm = tileMaterialList[i];
+        if (tm.transparent !== overlayVisibleNow) {
+          tm.transparent = overlayVisibleNow;
+          tm.needsUpdate = true;
+        }
+        tm.opacity = targetTileOpacity;
+      }
 
       // Frustum culling de casillas y fichas + actualización selectiva de emisivos + Mapa de Calor 3D + Accesibilidad
       const a11ySettings = propsRef.current.accessibilitySettings ?? DEFAULT_ACCESSIBILITY_SETTINGS;
@@ -1622,7 +1769,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         const chip = chipMeshesRef.current.get(tile.id);
         const padMesh = heatmapPadMeshes.get(tile.id);
         const cullRadius = tile.category === 'CORNER' ? 2.1 : 1.65;
-        const isInView = isWorldSphereInFrustum(tile.x, 0.25, tile.z, cullRadius);
+        const isInView = isWorldSphereInFrustum(tile.x, 0.31, tile.z, cullRadius);
         const dangerEntry = currHeatmap ? currHeatmap[tile.id] : undefined;
         const isSelectedTile = currSelectedTileId !== null && tile.id === currSelectedTileId;
         const isHoveredTile = currPhase !== 'GAME_OVER' && hoveredTileId !== null && tile.id === hoveredTileId;
@@ -1630,17 +1777,17 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         if (tileMesh && currPhase !== 'GAME_OVER') {
           const targetTileY = isSelectedTile
             ? isReducedMotion
-              ? 0.26
-              : 0.3
+              ? 0.37
+              : 0.42
             : isHoveredTile
             ? isReducedMotion
-              ? 0.2
-              : 0.26
-            : 0.2;
+              ? 0.31
+              : 0.37
+            : 0.31;
           tileMesh.position.y = THREE.MathUtils.damp(tileMesh.position.y, targetTileY, 12, delta);
         }
 
-        const currentTileLift = tileMesh ? tileMesh.position.y - 0.2 : 0;
+        const currentTileLift = tileMesh ? tileMesh.position.y - 0.31 : 0;
 
         if (padMesh) {
           const showPad = isInView && Boolean(dangerEntry && dangerEntry.tier !== 'NONE');
@@ -1648,7 +1795,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
             padMesh.visible = showPad;
           }
           if (showPad && dangerEntry && dangerEntry.tier !== 'NONE') {
-            padMesh.position.y = (tile.category === 'CORNER' ? 0.346 : 0.332) + currentTileLift;
+            padMesh.position.y = (tile.category === 'CORNER' ? 0.514 : 0.494) + currentTileLift;
             const padMat = padMesh.material as THREE.MeshBasicMaterial;
             const tierVis = a11yPalette.heatmapTiers[dangerEntry.tier];
             padMat.color.setHex(tierVis.hex);
@@ -1664,7 +1811,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           selectedRingMesh.visible = true;
           selectedRingMesh.position.set(
             tile.x,
-            (tile.category === 'CORNER' ? 0.356 : 0.34) + currentTileLift,
+            (tile.category === 'CORNER' ? 0.522 : 0.502) + currentTileLift,
             tile.z
           );
           selectedRingMesh.scale.setScalar(tile.category === 'CORNER' ? 1.32 : 1.0);
@@ -1674,7 +1821,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           hoverRingMesh.visible = true;
           hoverRingMesh.position.set(
             tile.x,
-            (tile.category === 'CORNER' ? 0.352 : 0.336) + currentTileLift,
+            (tile.category === 'CORNER' ? 0.518 : 0.498) + currentTileLift,
             tile.z
           );
           hoverRingMesh.scale.setScalar(tile.category === 'CORNER' ? 1.32 : 1.0);
@@ -1689,7 +1836,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           const ringMesh = intendedTargetRingPool[activeIntendedRings];
           const ringMat = intendedTargetRingMaterials[activeIntendedRings];
           const tierVis = a11yPalette.heatmapTiers[dangerEntry.tier];
-          ringMesh.position.set(tile.x, (tile.category === 'CORNER' ? 0.354 : 0.338) + currentTileLift, tile.z);
+          ringMesh.position.set(tile.x, (tile.category === 'CORNER' ? 0.520 : 0.500) + currentTileLift, tile.z);
           ringMat.color.setHex(tierVis.ringHex);
           ringMat.opacity = 0.72 + heatPulse * 0.24;
           ringMesh.scale.setScalar(
@@ -1711,17 +1858,17 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
               if (activeDecision && activeDecision.targetTileIds.includes(tile.id)) {
                 const pulse = isReducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(elapsed * 6);
                 tileMat.emissive.setHex(0x14b8a6);
-                tileMat.emissiveIntensity = 0.4 + pulse * 0.6;
+                tileMat.emissiveIntensity = 0.24 + pulse * 0.28;
               } else if (currTutorialFocus === 'GOODS_STATES' && (tile.category === 'RESOURCE' || tile.category === 'AGORA_ENTRY')) {
                 if (tile.state === 'COMMON') {
                   tileMat.emissive.setHex(a11yPalette.tileStateAccentHex.COMMON);
-                  tileMat.emissiveIntensity = 0.26 + tutPulse * 0.44;
+                  tileMat.emissiveIntensity = 0.18 + tutPulse * 0.24;
                 } else if (tile.state === 'PUBLIC') {
                   tileMat.emissive.setHex(a11yPalette.tileStateAccentHex.PUBLIC);
-                  tileMat.emissiveIntensity = 0.22 + tutPulse * 0.38;
+                  tileMat.emissiveIntensity = 0.15 + tutPulse * 0.22;
                 } else {
                   tileMat.emissive.setHex(a11yPalette.tileStateAccentHex.PRIVATE);
-                  tileMat.emissiveIntensity = 0.22 + tutPulse * 0.38;
+                  tileMat.emissiveIntensity = 0.15 + tutPulse * 0.22;
                 }
               } else if (
                 (currTutorialFocus === 'ACTIVE_PLAYER_PAWN' || currTutorialFocus === 'TURN_DICE_AND_TILE') &&
@@ -1729,32 +1876,32 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
                 tile.id === activePlayer.position
               ) {
                 tileMat.emissive.setHex(0x2dd4bf);
-                tileMat.emissiveIntensity = 0.35 + tutPulse * 0.55;
+                tileMat.emissiveIntensity = 0.22 + tutPulse * 0.28;
               } else if (
                 currTutorialFocus === 'SPECULATORS_THREAT' &&
                 (propsRef.current.speculators.some(s => s.position === tile.id) || tile.id === 20)
               ) {
                 tileMat.emissive.setHex(a11yPalette.heatmapTiers.HIGH.hex);
-                tileMat.emissiveIntensity = 0.35 + tutPulse * 0.55;
+                tileMat.emissiveIntensity = 0.22 + tutPulse * 0.28;
               } else if (
                 (currTutorialFocus === 'AGORA_CENTRAL' || currTutorialFocus === 'LEGITIMACY_AND_GOAL') &&
                 (tile.category === 'AGORA_ENTRY' || (currTutorialFocus === 'LEGITIMACY_AND_GOAL' && tile.state === 'COMMON'))
               ) {
                 tileMat.emissive.setHex(0xec4899);
-                tileMat.emissiveIntensity = 0.28 + tutPulse * 0.48;
+                tileMat.emissiveIntensity = 0.2 + tutPulse * 0.24;
               } else if (dangerEntry && dangerEntry.tier !== 'NONE') {
                 const tierVis = a11yPalette.heatmapTiers[dangerEntry.tier];
                 tileMat.emissive.setHex(tierVis.hex);
                 if (dangerEntry.tier === 'CRITICAL') {
                   tileMat.emissiveIntensity =
-                    0.22 + dangerEntry.intensity * 0.36 + (dangerEntry.isIntendedTarget ? heatPulse * 0.18 : 0);
+                    0.16 + dangerEntry.intensity * 0.24 + (dangerEntry.isIntendedTarget ? heatPulse * 0.12 : 0);
                 } else if (dangerEntry.tier === 'HIGH') {
                   tileMat.emissiveIntensity =
-                    0.16 + dangerEntry.intensity * 0.28 + (dangerEntry.isIntendedTarget ? heatPulse * 0.12 : 0);
+                    0.12 + dangerEntry.intensity * 0.18 + (dangerEntry.isIntendedTarget ? heatPulse * 0.08 : 0);
                 } else if (dangerEntry.tier === 'PROTECTED') {
-                  tileMat.emissiveIntensity = 0.16 + dangerEntry.intensity * 0.22;
+                  tileMat.emissiveIntensity = 0.12 + dangerEntry.intensity * 0.16;
                 } else {
-                  tileMat.emissiveIntensity = 0.1 + dangerEntry.intensity * 0.22;
+                  tileMat.emissiveIntensity = 0.08 + dangerEntry.intensity * 0.14;
                 }
               } else if (
                 currPhase !== 'GAME_OVER' &&
@@ -1764,10 +1911,10 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
                   propsRef.current.players.length * 10
               ) {
                 tileMat.emissive.setHex(0x14b8a6);
-                tileMat.emissiveIntensity = 0.12 + tutPulse * 0.14;
+                tileMat.emissiveIntensity = 0.1 + tutPulse * 0.1;
               } else if (currPhase !== 'GAME_OVER' && tile.specialType === 'CASINO') {
                 tileMat.emissive.setHex(0xbe123c);
-                tileMat.emissiveIntensity = 0.12;
+                tileMat.emissiveIntensity = 0.1;
               } else if (tileMat.emissiveIntensity !== 0) {
                 tileMat.emissive.setHex(0x000000);
                 tileMat.emissiveIntensity = 0;
@@ -1784,19 +1931,19 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           }
           if (isInView && (chip.material as THREE.MeshStandardMaterial)) {
             const mat = chip.material as THREE.MeshStandardMaterial;
-            const targetColor = tile.state === 'COMMON' ? 0x111111 : tile.state === 'PUBLIC' ? 0x888888 : 0xffffff;
+            const targetColor = tile.state === 'COMMON' ? 0x111111 : tile.state === 'PUBLIC' ? 0x888888 : 0xe2e8f0;
             mat.color.setHex(targetColor);
 
             if (currPhase === 'GAME_OVER') {
               const wave = isReducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(elapsed * 4 - idx * 0.25);
               const localCleanse = cleanseState.tileCleanseProgress.get(tile.id) ?? 0;
-              const tileMeshY = tileMesh?.position.y ?? 0.2;
-              const tileLiftOffset = tileMeshY - 0.2;
+              const tileMeshY = tileMesh?.position.y ?? 0.31;
+              const tileLiftOffset = tileMeshY - 0.31;
 
               if (tile.state === 'COMMON') {
                 mat.emissive.setHex(a11yPalette.tileStateAccentHex.COMMON);
                 mat.emissiveIntensity = 0.45 + wave * 0.65 + localCleanse * 0.25;
-                chip.position.y = 0.48 + wave * 0.24 + tileLiftOffset;
+                chip.position.y = 0.625 + wave * 0.24 + tileLiftOffset;
                 chip.scale.setScalar(1.08 + wave * 0.14);
               } else if (tile.state === 'PUBLIC') {
                 _tempColor
@@ -1804,7 +1951,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
                   .lerp(giUniforms.uCleanseWaveColor.value, localCleanse * effectiveEfficiency * 0.65);
                 mat.emissive.copy(_tempColor);
                 mat.emissiveIntensity = 0.25 + wave * 0.35 + localCleanse * effectiveEfficiency * 0.25;
-                chip.position.y = 0.44 + wave * 0.1 + tileLiftOffset;
+                chip.position.y = 0.585 + wave * 0.1 + tileLiftOffset;
                 chip.scale.setScalar(1.04 + localCleanse * effectiveEfficiency * 0.06);
               } else {
                 _tempColor
@@ -1812,14 +1959,14 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
                   .lerp(giUniforms.uCleanseWaveColor.value, localCleanse * effectiveEfficiency * 0.85);
                 mat.emissive.copy(_tempColor);
                 mat.emissiveIntensity = 0.2 + wave * 0.3;
-                chip.position.y = 0.42 + tileLiftOffset;
+                chip.position.y = 0.565 + tileLiftOffset;
                 chip.scale.setScalar(1.0 + localCleanse * effectiveEfficiency * 0.06);
               }
             } else {
               mat.emissive.setHex(0x000000);
               mat.emissiveIntensity = 0;
-              const tileLiftOffset = tileMesh ? tileMesh.position.y - 0.2 : 0;
-              chip.position.y = 0.42 + tileLiftOffset;
+              const tileLiftOffset = tileMesh ? tileMesh.position.y - 0.31 : 0;
+              chip.position.y = 0.565 + tileLiftOffset;
               chip.scale.setScalar(1.0);
             }
           }
@@ -1875,7 +2022,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         const targetCoords = getTileCoords(traj.toTileId);
 
         // Anillo de inicio en la casilla del especulador
-        slot.startRing.position.set(startCoords.x, 0.345, startCoords.z);
+        slot.startRing.position.set(startCoords.x, 0.502, startCoords.z);
 
         // 1. Trazado del recorrido terrestre sobre las casillas
         const pathIds = traj.pathTileIds;
@@ -1884,7 +2031,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         for (let p = 0; p < pathCount; p++) {
           const c = getTileCoords(pathIds[p]);
           perimPos[p * 3] = c.x;
-          perimPos[p * 3 + 1] = 0.418;
+          perimPos[p * 3 + 1] = 0.535;
           perimPos[p * 3 + 2] = c.z;
         }
         slot.perimeterGeo.setDrawRange(0, pathCount);
@@ -1894,8 +2041,8 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         const arcPos = slot.arcGeo.attributes.position.array as Float32Array;
         const arcDist = Math.hypot(targetCoords.x - startCoords.x, targetCoords.z - startCoords.z);
         const peakHeight = Math.max(0.85, Math.min(2.8, 0.65 + arcDist * 0.14));
-        const startY = 0.55;
-        const targetY = 0.43;
+        const startY = 0.68;
+        const targetY = 0.56;
 
         for (let a = 0; a < TRAJECTORY_ARC_STEPS; a++) {
           const t = a / (TRAJECTORY_ARC_STEPS - 1);
@@ -1910,7 +2057,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         slot.arcGeo.attributes.position.needsUpdate = true;
 
         // 3. Cono / flecha orientada en la casilla destino
-        slot.arrowCone.position.set(targetCoords.x, 0.46, targetCoords.z);
+        slot.arrowCone.position.set(targetCoords.x, 0.59, targetCoords.z);
         let dirX = targetCoords.x - startCoords.x;
         let dirZ = targetCoords.z - startCoords.z;
         if (pathIds.length >= 2) {
@@ -1950,21 +2097,21 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       // Baliza 3D del Tutorial Interactivo sobre Ágora, peón activo, dado o especuladores
       if (currTutorialFocus === 'AGORA_CENTRAL' || currTutorialFocus === 'LEGITIMACY_AND_GOAL') {
         tutorialRingMesh.visible = true;
-        tutorialRingMesh.position.set(0, 0.52, 0);
+        tutorialRingMesh.position.set(0, 0.60, 0);
         tutorialRingMesh.scale.setScalar(2.45 + tutPulse * 0.22);
         tutorialRingMat.color.setHex(currTutorialFocus === 'AGORA_CENTRAL' ? 0xec4899 : 0xfacc15);
-        tutorialRingMat.opacity = 0.48 + tutPulse * 0.36;
-        ringMat.emissiveIntensity = 0.55 + tutPulse * 0.5;
-        coreMat.emissiveIntensity = 0.45 + tutPulse * 0.55;
+        tutorialRingMat.opacity = 0.38 + tutPulse * 0.24;
+        ringMat.emissiveIntensity = 0.35 + tutPulse * 0.3;
+        coreMat.emissiveIntensity = 0.3 + tutPulse * 0.3;
       } else {
-        ringMat.emissiveIntensity = THREE.MathUtils.damp(ringMat.emissiveIntensity, 0.28, 6, delta);
-        coreMat.emissiveIntensity = THREE.MathUtils.damp(coreMat.emissiveIntensity, 0.2, 6, delta);
+        ringMat.emissiveIntensity = THREE.MathUtils.damp(ringMat.emissiveIntensity, 0.22, 6, delta);
+        coreMat.emissiveIntensity = THREE.MathUtils.damp(coreMat.emissiveIntensity, 0.16, 6, delta);
 
         if (currTutorialFocus === 'ACTIVE_PLAYER_PAWN' && activePlayer) {
           const pawn = playerMeshesRef.current.get(activePlayer.id);
           if (pawn) {
             tutorialRingMesh.visible = true;
-            tutorialRingMesh.position.set(pawn.position.x, 0.38, pawn.position.z);
+            tutorialRingMesh.position.set(pawn.position.x, 0.51, pawn.position.z);
             tutorialRingMesh.scale.setScalar(0.92 + tutPulse * 0.16);
             tutorialRingMat.color.setHex(0x2dd4bf);
             tutorialRingMat.opacity = 0.55 + tutPulse * 0.35;
@@ -1975,7 +2122,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           tutorialRingMesh.visible = true;
           tutorialRingMesh.position.set(
             diceGroupRef.current.position.x,
-            0.38,
+            0.51,
             diceGroupRef.current.position.z
           );
           tutorialRingMesh.scale.setScalar(0.95 + tutPulse * 0.18);
@@ -1985,7 +2132,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           const specMesh = speculatorMeshesRef.current.get(propsRef.current.speculators[0].id);
           if (specMesh) {
             tutorialRingMesh.visible = true;
-            tutorialRingMesh.position.set(specMesh.position.x, 0.38, specMesh.position.z);
+            tutorialRingMesh.position.set(specMesh.position.x, 0.51, specMesh.position.z);
             tutorialRingMesh.scale.setScalar(1.0 + tutPulse * 0.18);
             tutorialRingMat.color.setHex(0xf97316);
             tutorialRingMat.opacity = 0.58 + tutPulse * 0.35;
@@ -2280,13 +2427,13 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       coreMat.emissive.lerp(_atmosphereTargets.giAgoraGlowColor, atmosAlpha);
       coreMat.emissiveIntensity = THREE.MathUtils.damp(
         coreMat.emissiveIntensity,
-        0.18 + _atmosphereTargets.giAgoraGlowStrength * 0.55,
+        0.15 + _atmosphereTargets.giAgoraGlowStrength * 0.4,
         2.0,
         delta
       );
       ringMat.emissiveIntensity = THREE.MathUtils.damp(
         ringMat.emissiveIntensity,
-        0.24 + _atmosphereTargets.nightFactor * 0.25 + _atmosphereTargets.giAgoraGlowStrength * 0.3,
+        0.2 + _atmosphereTargets.nightFactor * 0.18 + _atmosphereTargets.giAgoraGlowStrength * 0.22,
         2.0,
         delta
       );
@@ -2384,7 +2531,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
         const progress = 1 - Math.max(0, auraLife / auraDuration);
         const currentScale = 1.0 + progress * 4.2;
         auraMesh.scale.set(currentScale, currentScale, 1);
-        auraMat.opacity = Math.sin((1 - progress) * Math.PI) * 0.85;
+        auraMat.opacity = Math.sin((1 - progress) * Math.PI) * 0.55;
       } else {
         auraMesh.visible = false;
       }
@@ -2560,6 +2707,13 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     };
 
     window.addEventListener('resize', handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            handleResize();
+          })
+        : null;
+    resizeObserver?.observe(container);
 
     const disposeObjectGroup = (group: THREE.Group) => {
       scene.remove(group);
@@ -2577,9 +2731,11 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
     };
 
     return () => {
+      isSceneDisposed = true;
       cancelAnimationFrame(animationFrameId);
       clearTimeout(animationFrameId);
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
@@ -2614,8 +2770,15 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
       tableMat.dispose();
       feltGeo.dispose();
       feltMat.dispose();
+      overlayGeo.dispose();
+      overlayMat.dispose();
+      activeOverlayTexture?.dispose();
+      activeOverlayTexture = null;
       tileGeo.dispose();
       cornerGeo.dispose();
+      tileEdgeGeo.dispose();
+      cornerEdgeGeo.dispose();
+      tileEdgeMat.dispose();
       chipGeo.dispose();
       heatmapTileGeo.dispose();
       heatmapCornerGeo.dispose();
@@ -2716,7 +2879,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           detail: 'board'
         });
         const coords = getTileCoords(player.position);
-        pawnGroup.position.set(coords.x, player.inAgora ? 0.65 : 0.35, coords.z);
+        pawnGroup.position.set(coords.x, player.inAgora ? 0.70 : 0.50, coords.z);
         scene.add(pawnGroup);
         playerMeshesRef.current.set(player.id, pawnGroup);
       }
@@ -2736,7 +2899,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
           detail: 'board'
         });
         const coords = getTileCoords(speculator.position);
-        specGroup.position.set(coords.x + 0.3, 0.35, coords.z + 0.3);
+        specGroup.position.set(coords.x + 0.3, 0.50, coords.z + 0.3);
         scene.add(specGroup);
         speculatorMeshesRef.current.set(speculator.id, specGroup);
       }
@@ -2778,7 +2941,7 @@ export const CommonspolyBoard3D: React.FC<Board3DProps> = ({
   }, [currentDiceRoll]);
 
   return (
-    <div className="relative w-full h-full select-none overflow-hidden bg-slate-950">
+    <div className="relative w-full h-full select-none overflow-hidden bg-transparent">
       <div ref={mountRef} className="w-full h-full" />
       {webglLost && (
         <div className="absolute inset-0 flex items-center justify-center bg-slate-950/90 text-slate-200 p-6 text-center z-0">

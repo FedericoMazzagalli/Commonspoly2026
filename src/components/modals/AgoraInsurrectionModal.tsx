@@ -85,6 +85,7 @@ export const AgoraInsurrectionModal: React.FC<AgoraInsurrectionModalProps> = ({
   return (
     <ModalFrame
       ariaLabel={t.modals.agoraInsurrectionTitle}
+      disableEscapeKey
       className="w-full max-w-2xl bg-slate-900 border-2 border-pink-500 rounded-2xl shadow-2xl p-6 md:p-8 text-slate-100 my-auto"
     >
         {/* Header */}

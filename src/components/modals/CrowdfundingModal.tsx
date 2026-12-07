@@ -35,9 +35,16 @@ export const CrowdfundingModal: React.FC<CrowdfundingModalProps> = ({
 
   const canDonate = maxDonation >= 1 && recipients.length > 0;
 
+  const handleDismiss = () => {
+    playSound.modalClose();
+    onPass();
+  };
+
   return (
     <ModalFrame
       ariaLabel={t.modals.crowdfundingTitle}
+      onBackdropClick={handleDismiss}
+      onEscape={handleDismiss}
       className="w-full max-w-lg bg-slate-900 border border-teal-500/60 rounded-2xl shadow-2xl p-6 text-slate-100 my-auto"
     >
         {/* Header */}
@@ -62,7 +69,7 @@ export const CrowdfundingModal: React.FC<CrowdfundingModalProps> = ({
               playSound.modalClose();
               onPass();
             }}
-            className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
@@ -93,7 +100,7 @@ export const CrowdfundingModal: React.FC<CrowdfundingModalProps> = ({
                           playSound.uiClick();
                           setAmount(val);
                         }}
-                        className={`flex-1 min-h-[44px] sm:min-h-[36px] py-2 px-3 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
+                        className={`flex-1 min-h-[44px] py-2 px-3 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
                           amount === val && !disabled
                             ? 'border-teal-400 bg-teal-950/60 text-teal-200'
                             : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-800 disabled:opacity-35 disabled:pointer-events-none'
@@ -119,7 +126,7 @@ export const CrowdfundingModal: React.FC<CrowdfundingModalProps> = ({
                           playSound.uiClick();
                           setTargetId(player.id);
                         }}
-                        className={`w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between text-xs transition-colors ${
+                        className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between text-xs transition-colors ${
                           isSelected
                             ? 'border-teal-400 bg-teal-950/50 text-white'
                             : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-800'
@@ -157,7 +164,7 @@ export const CrowdfundingModal: React.FC<CrowdfundingModalProps> = ({
               playSound.uiClick();
               onPass();
             }}
-            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             {t.hud.passTurn}
           </button>
@@ -166,7 +173,7 @@ export const CrowdfundingModal: React.FC<CrowdfundingModalProps> = ({
             <button
               type="button"
               onClick={() => onDonate(targetId, amount)}
-              className="min-h-[44px] sm:min-h-[38px] px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums"
             >
               <HeartHandshake className="w-4 h-4" />
               <span>{t.modals.donate} {amount} (+{amount * 2})</span>

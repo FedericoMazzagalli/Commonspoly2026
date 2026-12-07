@@ -7,6 +7,7 @@
 import React, { useEffect, useRef } from 'react';
 import { AmbientSoundscape, WeatherType } from '../../types/game';
 import { audioManager } from '../../utils/audio';
+import { useI18n } from '../../i18n';
 
 interface AudioVisualizerProps {
   soundEnabled: boolean;
@@ -67,6 +68,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
   canvasClassName = 'w-14 md:w-16 h-5',
   className = ''
 }) => {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
   const soundscapeRef = useRef(soundscape);
@@ -239,12 +241,12 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({
   }, []);
 
   const statusText = !soundEnabled
-    ? 'Audio silenciado'
+    ? t.visualizer.muted
     : soundscape === 'AGORA'
-    ? 'Audio en vivo · Ágora'
+    ? t.visualizer.liveAgora
     : soundscape === 'URBAN'
-    ? 'Audio en vivo · Urbano'
-    : 'Audio en vivo · Naturaleza';
+    ? t.visualizer.liveUrban
+    : t.visualizer.liveNature;
 
   return (
     <div

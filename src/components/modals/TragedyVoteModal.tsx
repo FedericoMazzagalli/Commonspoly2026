@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { Skull, AlertTriangle, Check } from 'lucide-react';
 import { Tile } from '../../types/game';
 import { useI18n } from '../../i18n';
+import { getLocalizedTileName } from '../../i18n/content';
 import { ModalFrame } from '../ui/MotionPrimitives';
 
 interface TragedyVoteModalProps {
@@ -16,7 +17,13 @@ interface TragedyVoteModalProps {
 }
 
 export const TragedyVoteModal: React.FC<TragedyVoteModalProps> = ({ tiles, onConfirmPrivatization }) => {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const sectorLabel: Record<string, string> = {
+    HEALTH: t.common.health,
+    URBAN: t.common.urban,
+    KNOWLEDGE: t.common.knowledge,
+    ENVIRONMENT: t.common.environment
+  };
   // Solo los que sean comunes y no inalienables
   const commonTiles = tiles.filter(
     t => t.state === 'COMMON' && t.category !== 'INALIENABLE_COMMON'
@@ -45,6 +52,7 @@ export const TragedyVoteModal: React.FC<TragedyVoteModalProps> = ({ tiles, onCon
   return (
     <ModalFrame
       ariaLabel={t.modals.tragedyVoteTitle}
+      disableEscapeKey
       className="w-full max-w-lg bg-slate-900 border-2 border-red-600 rounded-2xl shadow-2xl p-6 md:p-8 text-slate-100 my-auto"
     >
         {/* Header */}
@@ -81,6 +89,7 @@ export const TragedyVoteModal: React.FC<TragedyVoteModalProps> = ({ tiles, onCon
                 return (
                   <button
                     key={tile.id}
+                    type="button"
                     onClick={() => toggleSelect(tile.id)}
                     className={`w-full min-h-[44px] p-2.5 rounded-xl border text-left flex items-center justify-between text-xs transition-all ${
                       isSelected
@@ -88,7 +97,10 @@ export const TragedyVoteModal: React.FC<TragedyVoteModalProps> = ({ tiles, onCon
                         : 'border-slate-800 bg-slate-800/50 text-slate-300 hover:bg-slate-800'
                     }`}
                   >
-                    <div className="font-bold">{tile.name} ({tile.goodType || t.common.common})</div>
+                    <div className="font-bold">
+                      {getLocalizedTileName(tile.id, tile.name, language)} (
+                      {tile.goodType ? (sectorLabel[tile.goodType] ?? tile.goodType) : t.common.common})
+                    </div>
                     {isSelected && <Check className="w-4 h-4 text-red-400" />}
                   </button>
                 );
@@ -107,7 +119,7 @@ export const TragedyVoteModal: React.FC<TragedyVoteModalProps> = ({ tiles, onCon
             type="button"
             disabled={selectedIds.length < needed && commonTiles.length >= needed}
             onClick={handleConfirm}
-            className="min-h-[44px] sm:min-h-[38px] px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-2 transition-all shadow-lg active:scale-95"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs flex items-center gap-2 transition-all shadow-lg active:scale-95"
           >
             <span>{t.modals.confirmPrivatization}</span>
           </button>

@@ -30,8 +30,8 @@ import {
   loadSavedLeaderboardAlias,
   LocalBestRecord,
   saveLeaderboardAlias
-} from '../../utils/leaderboard';
-import { DailyChallengeConfig, DailyChallengeEntry } from '../../utils/dailyChallenge';
+} from '../../utils/leaderboardLocal';
+import { DailyChallengeConfig, DailyChallengeEntry } from '../../utils/dailyChallengeConfig';
 import { OFFICIAL_CHARACTERS } from '../../data/characters';
 import { useI18n } from '../../i18n';
 import { ModalFrame } from '../ui/MotionPrimitives';
@@ -148,6 +148,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           backdropClassName="fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 overflow-y-auto pointer-events-auto"
           className="w-full max-w-4xl bg-slate-900 border border-teal-500/50 rounded-2xl shadow-2xl p-5 sm:p-6 text-slate-100 my-auto"
           onBackdropClick={onClose}
+          onEscape={onClose}
         >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-800">
@@ -189,7 +190,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 }
               }}
               disabled={activeBoardTab === 'DAILY' ? isDailyLoading : isLoading}
-              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 disabled:opacity-50 transition-colors"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 disabled:opacity-50 transition-colors"
               title={t.leaderboard.refresh}
               aria-label={t.leaderboard.refresh}
             >
@@ -202,7 +203,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
               aria-label={t.common.close}
               title={t.common.close}
             >
@@ -217,7 +218,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveBoardTab('GLOBAL')}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+              className={`min-h-[44px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
                 activeBoardTab === 'GLOBAL'
                   ? 'bg-teal-500 text-slate-950'
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -229,7 +230,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <button
               type="button"
               onClick={() => setActiveBoardTab('DAILY')}
-              className={`min-h-[36px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+              className={`min-h-[44px] px-3 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
                 activeBoardTab === 'DAILY'
                   ? 'bg-amber-400 text-slate-950'
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -335,7 +336,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                     onSyncPendingRecord();
                   }}
                   disabled={isAuthBusy}
-                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                 >
                   <UploadCloud className="w-3.5 h-3.5" />
                   <span>{t.leaderboard.syncRecord} ({localBest.efficiencyPct}%)</span>
@@ -350,7 +351,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                     onSignOut();
                   }}
                   disabled={isAuthBusy}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>{t.leaderboard.signOut}</span>
@@ -363,7 +364,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                     onSignInGoogle();
                   }}
                   disabled={isAuthBusy}
-                  className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-colors shadow-lg whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-colors shadow-lg whitespace-nowrap shrink-0"
                 >
                   <LogIn className="w-3.5 h-3.5" />
                   <span>{isAuthBusy ? t.multiplayer.connecting : t.leaderboard.signInGoogle}</span>
@@ -657,7 +658,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] sm:min-h-[38px] px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs transition-colors whitespace-nowrap shrink-0"
             >
               {t.common.close}
             </button>

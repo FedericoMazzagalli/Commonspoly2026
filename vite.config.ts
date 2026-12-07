@@ -10,8 +10,8 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png', 'icon.svg'],
+        registerType: 'prompt',
+        includeAssets: ['apple-touch-icon.png', 'icon.svg', 'og-image.jpg'],
         manifest: {
           id: '/',
           name: 'Commonspoly Edición Verde',
@@ -43,10 +43,30 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Partida Rápida',
+              short_name: 'Jugar',
+              url: '/?action=quick-start',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Reto Diario',
+              short_name: 'Reto Diario',
+              url: '/?action=daily-challenge',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+            {
+              name: 'Manual de Reglas',
+              short_name: 'Reglas',
+              url: '/?action=rules',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mp3,wav,ogg}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2,mp3,wav,ogg}'],
           runtimeCaching: [
             {
               urlPattern: /\.(?:mp3|wav|ogg)$/i,
@@ -121,6 +141,28 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id: string) {
+            if (id.includes('/src/i18n/locales/')) {
+              const file = id.split('/').pop()?.replace(/\.[tj]s$/, '') ?? 'locale';
+              if (file !== 'es' && file !== 'en') return `locale-${file}`;
+            }
+            if (id.includes('/src/i18n/content/')) {
+              const file = id.split('/').pop()?.replace(/\.[tj]s$/, '') ?? 'content';
+              if (file !== 'es' && file !== 'en' && file !== 'index' && file !== 'types') {
+                return `locale-content-${file}`;
+              }
+            }
+            if (id.includes('/node_modules/react/') || id.includes('/node_modules/react-dom/') || id.includes('/node_modules/scheduler/')) {
+              return 'react-vendor';
+            }
+            if (id.includes('/node_modules/gsap/')) {
+              return 'gsap';
+            }
+            if (id.includes('/src/data/')) {
+              return 'game-data';
+            }
+            if (id.includes('/src/store/')) {
+              return 'game-store';
+            }
             if (!id.includes('node_modules')) return undefined;
             if (id.includes('/three/')) return 'three';
             if (id.includes('/recharts/') || id.includes('/d3-') || id.includes('/d3/')) return 'charts';
@@ -128,6 +170,7 @@ export default defineConfig(() => {
             if (id.includes('/motion/') || id.includes('/framer-motion/') || id.includes('/lucide-react/') || id.includes('/canvas-confetti/')) {
               return 'ui';
             }
+            if (id.includes('/i18next')) return 'i18n-core';
             return undefined;
           },
         },

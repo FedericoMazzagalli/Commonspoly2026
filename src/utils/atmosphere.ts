@@ -356,10 +356,10 @@ export function computeAtmosphereTargets(
   out.skySunGlowColor.copy(twilightKeyTarget).lerp(_dayKey, daylightFactor * 0.7);
 
   // Intensidades equilibradas para mantener legibilidad táctica incluso de noche
-  out.keyIntensity = THREE.MathUtils.lerp(1.25, 2.38, daylightFactor) + twilightFactor * 0.25;
-  out.hemiIntensity = THREE.MathUtils.lerp(0.95, 1.32, daylightFactor) + twilightFactor * 0.12;
-  out.rimIntensity = THREE.MathUtils.lerp(0.92, 0.78, daylightFactor) + twilightFactor * 0.22;
-  out.exposure = THREE.MathUtils.lerp(1.06, 1.18, daylightFactor) + twilightFactor * 0.04;
+  out.keyIntensity = THREE.MathUtils.lerp(1.25, 2.2, daylightFactor) + twilightFactor * 0.2;
+  out.hemiIntensity = THREE.MathUtils.lerp(0.9, 1.18, daylightFactor) + twilightFactor * 0.1;
+  out.rimIntensity = THREE.MathUtils.lerp(0.85, 0.7, daylightFactor) + twilightFactor * 0.18;
+  out.exposure = THREE.MathUtils.lerp(1.02, 1.1, daylightFactor) + twilightFactor * 0.03;
 
   out.fogColor.copy(out.skyHorizonColor).multiplyScalar(0.45);
   out.fogDensity = THREE.MathUtils.lerp(0.022, 0.015, daylightFactor) + twilightFactor * 0.002;
@@ -375,8 +375,8 @@ export function computeAtmosphereTargets(
   out.giGroundBounceColor.copy(out.hemiGroundColor).lerp(_tmpColor.setHex(0x124538), daylightFactor * 0.5);
   out.giSunBounceColor.copy(out.keyColor);
   out.giAgoraGlowColor.setHex(0xec4899);
-  out.giAgoraGlowStrength = 0.22 + nightFactor * 0.28 + twilightFactor * 0.1;
-  out.giStrength = 0.30 + nightFactor * 0.1 + twilightFactor * 0.08;
+  out.giAgoraGlowStrength = 0.14 + nightFactor * 0.16 + twilightFactor * 0.06;
+  out.giStrength = 0.24 + nightFactor * 0.08 + twilightFactor * 0.06;
   out.giWetness = 0;
   out.cloudCover = 0.2 + nightFactor * 0.15;
   out.overcast = 0.12;
@@ -534,11 +534,11 @@ export function computeAtmosphereTargets(
 
     case 'AGORA_RADIANCE':
       out.giAgoraGlowColor.setHex(0xf472b6);
-      out.giAgoraGlowStrength = 0.85;
-      out.giSunBounceColor.lerp(_tmpColor.setHex(0xfacc15), 0.55);
-      out.rimColor.lerp(_tmpColor.setHex(0xf472b6), 0.6);
-      out.rimIntensity += 0.45;
-      out.giStrength += 0.18;
+      out.giAgoraGlowStrength = 0.42;
+      out.giSunBounceColor.lerp(_tmpColor.setHex(0xfacc15), 0.45);
+      out.rimColor.lerp(_tmpColor.setHex(0xf472b6), 0.45);
+      out.rimIntensity += 0.25;
+      out.giStrength += 0.1;
       break;
 
     case 'NONE':
@@ -550,12 +550,12 @@ export function computeAtmosphereTargets(
   if (phase === 'GAME_OVER') {
     if (gameResult === 'VICTORY') {
       out.giAgoraGlowColor.setHex(0x34d399);
-      out.giAgoraGlowStrength = 0.72;
+      out.giAgoraGlowStrength = 0.38;
       out.fogColor.lerp(_tmpColor.setHex(0x082620), 0.55);
       out.skyHorizonColor.lerp(_tmpColor.setHex(0x10b981), 0.38);
     } else if (gameResult === 'DEFEAT') {
       out.giAgoraGlowColor.setHex(0xf43f5e);
-      out.giAgoraGlowStrength = 0.45;
+      out.giAgoraGlowStrength = 0.28;
       out.fogColor.lerp(_tmpColor.setHex(0x1e0d14), 0.6);
       out.skyHorizonColor.lerp(_tmpColor.setHex(0x881337), 0.4);
     }

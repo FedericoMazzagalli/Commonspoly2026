@@ -15,21 +15,7 @@ import {
 
 import { es } from './locales/es';
 import { en } from './locales/en';
-import { fr } from './locales/fr';
-import { pt } from './locales/pt';
-import { it } from './locales/it';
-import { de } from './locales/de';
-import { ca } from './locales/ca';
-import { gl } from './locales/gl';
-import { eu } from './locales/eu';
-import { nl } from './locales/nl';
-import { pl } from './locales/pl';
-import { ru } from './locales/ru';
-import { ja } from './locales/ja';
-import { ko } from './locales/ko';
-import { zh } from './locales/zh';
-import { ar } from './locales/ar';
-import { hi } from './locales/hi';
+import { LOCALE_CONTENTS, loadLocaleContent } from './content';
 
 import i18n from 'i18next';
 
@@ -38,25 +24,83 @@ export { SUPPORTED_LANGUAGES, LANGUAGE_META_MAP, isSupportedLanguage, detectBrow
 
 const STORAGE_KEY = 'commonspoly_language_v1';
 
-export const LOCALE_DICTIONARIES: Record<LanguageCode, TranslationDict> = {
+export const LOCALE_DICTIONARIES: Partial<Record<LanguageCode, TranslationDict>> = {
   es,
-  en,
-  fr,
-  pt,
-  it,
-  de,
-  ca,
-  gl,
-  eu,
-  nl,
-  pl,
-  ru,
-  ja,
-  ko,
-  zh,
-  ar,
-  hi
+  en
 };
+
+const pendingLocaleLoads = new Map<LanguageCode, Promise<TranslationDict>>();
+
+export async function loadLocaleDictionary(code: LanguageCode): Promise<TranslationDict> {
+  const cached = LOCALE_DICTIONARIES[code];
+  const contentCached = LOCALE_CONTENTS[code];
+  if (cached && contentCached) return cached;
+
+  const existingPromise = pendingLocaleLoads.get(code);
+  if (existingPromise) return existingPromise;
+
+  const loadPromise = (async (): Promise<TranslationDict> => {
+    const loadDict = async (): Promise<TranslationDict> => {
+      if (cached) return cached;
+      switch (code) {
+        case 'es':
+          return es;
+        case 'en':
+          return en;
+        case 'fr':
+          return (await import('./locales/fr')).fr;
+        case 'pt':
+          return (await import('./locales/pt')).pt;
+        case 'it':
+          return (await import('./locales/it')).it;
+        case 'de':
+          return (await import('./locales/de')).de;
+        case 'ca':
+          return (await import('./locales/ca')).ca;
+        case 'gl':
+          return (await import('./locales/gl')).gl;
+        case 'eu':
+          return (await import('./locales/eu')).eu;
+        case 'nl':
+          return (await import('./locales/nl')).nl;
+        case 'pl':
+          return (await import('./locales/pl')).pl;
+        case 'ru':
+          return (await import('./locales/ru')).ru;
+        case 'ja':
+          return (await import('./locales/ja')).ja;
+        case 'ko':
+          return (await import('./locales/ko')).ko;
+        case 'zh':
+          return (await import('./locales/zh')).zh;
+        case 'ar':
+          return (await import('./locales/ar')).ar;
+        case 'hi':
+          return (await import('./locales/hi')).hi;
+        default:
+          return es;
+      }
+    };
+
+    const [loaded] = await Promise.all([loadDict(), loadLocaleContent(code)]);
+
+    LOCALE_DICTIONARIES[code] = loaded;
+    if (i18n.isInitialized && !i18n.hasResourceBundle(code, 'translation')) {
+      i18n.addResourceBundle(code, 'translation', loaded, true, true);
+    }
+    return loaded;
+  })().finally(() => {
+    pendingLocaleLoads.delete(code);
+  });
+
+  pendingLocaleLoads.set(code, loadPromise);
+  return loadPromise;
+}
+
+export async function loadAllLocaleDictionaries(): Promise<Record<LanguageCode, TranslationDict>> {
+  await Promise.all(SUPPORTED_LANGUAGES.map((meta) => loadLocaleDictionary(meta.code)));
+  return LOCALE_DICTIONARIES as Record<LanguageCode, TranslationDict>;
+}
 
 function readInitialLanguage(): LanguageCode {
   try {
@@ -80,7 +124,9 @@ function syncDocumentLanguage(code: LanguageCode): void {
   document.documentElement.lang = meta.bcp47;
   document.documentElement.dir = meta.dir;
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent('commonspoly:language-changed', { detail: { code, bcp47: meta.bcp47 } }));
+    window.dispatchEvent(
+      new CustomEvent('commonspoly:language-changed', { detail: { code, bcp47: meta.bcp47 } })
+    );
   }
 }
 
@@ -116,13 +162,31 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     syncDocumentLanguage(initial);
     return initial;
   });
+  const [loadedRevision, setLoadedRevision] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     activeGlobalLanguage = language;
     syncDocumentLanguage(language);
-    if (i18n.isInitialized && i18n.language !== language) {
-      void i18n.changeLanguage(language);
+
+    const applyLocaleSync = () => {
+      if (cancelled) return;
+      if (i18n.isInitialized && i18n.language !== language) {
+        void i18n.changeLanguage(language);
+      }
+    };
+
+    if (!LOCALE_DICTIONARIES[language] || !LOCALE_CONTENTS[language]) {
+      void loadLocaleDictionary(language).then(() => {
+        if (!cancelled) {
+          setLoadedRevision((rev) => rev + 1);
+          applyLocaleSync();
+        }
+      });
+    } else {
+      applyLocaleSync();
     }
+
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(STORAGE_KEY, language);
@@ -130,17 +194,32 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch {
       // Ignore storage write errors
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [language]);
 
   const setLanguage = useCallback((code: LanguageCode) => {
     if (!isSupportedLanguage(code)) return;
     activeGlobalLanguage = code;
     syncDocumentLanguage(code);
+    if (!LOCALE_DICTIONARIES[code] || !LOCALE_CONTENTS[code]) {
+      void loadLocaleDictionary(code).then(() => {
+        setLoadedRevision((rev) => rev + 1);
+        if (i18n.isInitialized) {
+          void i18n.changeLanguage(code);
+        }
+      });
+    }
     setLanguageState(code);
   }, []);
 
   const languageMeta = LANGUAGE_META_MAP[language] ?? LANGUAGE_META_MAP.es;
-  const dict = LOCALE_DICTIONARIES[language] ?? es;
+  const dict = useMemo(
+    () => LOCALE_DICTIONARIES[language] ?? en ?? es,
+    [language, loadedRevision]
+  );
 
   const formatNumber = useCallback(
     (value: number, options?: Intl.NumberFormatOptions) => {
@@ -196,6 +275,9 @@ export function useI18n(): I18nContextValue {
     setLanguage: (code: LanguageCode) => {
       activeGlobalLanguage = code;
       syncDocumentLanguage(code);
+      if (!LOCALE_DICTIONARIES[code]) {
+        void loadLocaleDictionary(code);
+      }
     },
     t: fallbackDict,
     dict: fallbackDict,

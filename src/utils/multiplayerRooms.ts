@@ -1,8 +1,8 @@
 /**
  * multiplayerRooms.ts
  * Servicio de Salas Multijugador Cooperativas Online en Firebase Firestore.
- * Arquitectura host-autoritativa con mapas/listas nativas de Firestore (cero blobs JSON.stringify)
- * alineada estrictamente con firebase-blueprint.json y firestore.rules.
+ * Arquitectura host-autoritativa con latido (heartbeat), migración automática de anfitrión,
+ * respaldo por bot ante desconexión y listas/mapas nativos alineados con firebase-blueprint.json y firestore.rules.
  */
 
 import {
@@ -12,7 +12,6 @@ import {
   getDocs,
   limit,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -26,17 +25,22 @@ import { OFFICIAL_CHARACTERS, createInitialCharacter } from '../data/characters'
 import { INITIAL_TILES, applyInitialDifficultyToTiles } from '../data/tiles';
 import {
   Character,
+  CharacterSkills,
+  CooperativeChatMessage,
   DifficultyLevel,
   GameEngineState,
   GamePhase,
   GoodState,
   RulesetMode,
   SetupInitialRolls,
-  Speculator
+  Speculator,
+  WeatherMode
 } from '../types/game';
 
 export const ROOMS_COLLECTION = 'rooms';
 export const ROOM_ACTIONS_SUBCOLLECTION = 'actions';
+export const HOST_HEARTBEAT_STALE_MS = 25000;
+export const HOST_HEARTBEAT_INTERVAL_MS = 10000;
 
 export type RoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';
 export type CompactTileState = 'PRIVATE' | 'PUBLIC' | 'COMMON' | 'NONE';
@@ -59,6 +63,7 @@ export type MultiplayerActionType =
   | 'NEIGHBORHOOD_VOTE'
   | 'CLOSE_MODAL'
   | 'RESCUE_PLAYER'
+  | 'RECLAIM_SEAT'
   | 'CHAT';
 
 export interface MultiplayerMember {
@@ -81,6 +86,8 @@ export interface CompactRoomPlayer {
   detentionRoundsLeft: number;
   inAgora: boolean;
   roundsInAgora: number;
+  skills?: CharacterSkills;
+  neighborhoodReputation?: number;
 }
 
 export interface CompactRoomSpeculator {
@@ -94,6 +101,7 @@ export interface MultiplayerRoom {
   roomId: string;
   roomCode: string;
   hostUid: string;
+  hostHeartbeatAtMs?: number;
   status: RoomStatus;
   isPublic: boolean;
   difficulty: DifficultyLevel;
@@ -101,6 +109,7 @@ export interface MultiplayerRoom {
   maxPlayers: number;
   memberUids: string[];
   members: MultiplayerMember[];
+  disconnectedUids: string[];
   stateVersion: number;
   phase: GamePhase;
   round: number;
@@ -109,6 +118,12 @@ export interface MultiplayerRoom {
   activeModal: string;
   currentGlobalCardId: string;
   currentSituationCardId: string;
+  weatherMode: WeatherMode;
+  weatherIntensityPct: number;
+  activeCrisisId: string;
+  activeCrisisTurns: number;
+  activeDecisionId: string;
+  activeDecisionVotesCount: number;
   recentChats: string[];
   playersSummary: CompactRoomPlayer[];
   speculatorsSummary: CompactRoomSpeculator[];
@@ -146,6 +161,10 @@ function sanitizeCharId(raw: string | undefined): string {
   return OFFICIAL_CHARACTERS.some(c => c.id === cleaned) ? cleaned : 'carolina';
 }
 
+function normalizeWeatherMode(raw: unknown): WeatherMode {
+  return raw === 'RAIN' || raw === 'SNOW' || raw === 'SUNNY' ? raw : 'AUTO';
+}
+
 function generateRoomCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -161,6 +180,58 @@ function toMillis(ts: unknown): number | undefined {
     return (ts as { toMillis: () => number }).toMillis();
   }
   return undefined;
+}
+
+export function serializeRoomChatLine(msg: CooperativeChatMessage): string {
+  const cleanId = (msg.id || `c_${Date.now()}`).replace(/[|\n\r[\]]/g, '').slice(0, 28);
+  const cleanTs = (msg.timestamp || '').replace(/[|\n\r[\]]/g, '').slice(0, 10);
+  const cleanSender = (msg.senderName || 'Comunidad').replace(/[|\n\r:[\]]/g, '').trim().slice(0, 24) || 'Comunidad';
+  const cleanText = (msg.text || '').replace(/[\n\r]+/g, ' ').trim();
+  if (!cleanText) return '';
+  return `[${cleanId}|${cleanTs}] ${cleanSender}: ${cleanText}`.slice(0, 180);
+}
+
+export function parseRoomChatLines(
+  recentChats: string[],
+  players: Character[],
+  round: number
+): CooperativeChatMessage[] {
+  const parsed: CooperativeChatMessage[] = [];
+  recentChats.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    const structuredMatch = /^\[([^|\]]+)\|([^\]]*)\]\s*([^:]+):\s*(.*)$/.exec(line);
+    if (structuredMatch) {
+      const [, id, ts, senderRaw, text] = structuredMatch;
+      const senderName = senderRaw.trim() || 'Comunidad';
+      const matched = players.find(p => p.name === senderName);
+      parsed.push({
+        id: id.trim(),
+        senderName,
+        senderColor: matched?.color ?? '#14b8a6',
+        controller: matched?.controller ?? 'HUMAN',
+        text: text.trim(),
+        round,
+        timestamp: ts.trim()
+      });
+      return;
+    }
+
+    const colonIdx = line.indexOf(':');
+    const senderName = colonIdx > 0 ? line.slice(0, colonIdx).trim() : 'Comunidad';
+    const text = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line;
+    const matched = players.find(p => p.name === senderName);
+    parsed.push({
+      id: `remote_chat_${round}_${idx}_${senderName}`,
+      senderName,
+      senderColor: matched?.color ?? '#14b8a6',
+      controller: matched?.controller ?? 'HUMAN',
+      text,
+      round,
+      timestamp: ''
+    });
+  });
+  return parsed;
 }
 
 export function buildSetupRollsForDifficulty(
@@ -239,7 +310,14 @@ export function serializePlayersSummary(players: Character[]): CompactRoomPlayer
     isDetained: Boolean(p.isDetained),
     detentionRoundsLeft: clampInt(p.detentionRoundsLeft, 0, 10),
     inAgora: Boolean(p.inAgora),
-    roundsInAgora: clampInt(p.roundsInAgora, 0, 10)
+    roundsInAgora: clampInt(p.roundsInAgora, 0, 10),
+    skills: {
+      care: clampInt(p.skills.care, 0, 6),
+      occupy: clampInt(p.skills.occupy, 0, 6),
+      share: clampInt(p.skills.share, 0, 6),
+      regenerate: clampInt(p.skills.regenerate, 0, 6)
+    },
+    neighborhoodReputation: clampInt(p.neighborhoodReputation ?? 0, -20, 20)
   }));
 }
 
@@ -255,7 +333,9 @@ export function rehydrateCharactersFromRoom(playersSummary: CompactRoomPlayer[])
       isDetained: ps.isDetained,
       detentionRoundsLeft: ps.detentionRoundsLeft,
       inAgora: ps.inAgora,
-      roundsInAgora: ps.roundsInAgora
+      roundsInAgora: ps.roundsInAgora,
+      skills: ps.skills ? { ...ps.skills } : hydrated.skills,
+      neighborhoodReputation: ps.neighborhoodReputation ?? hydrated.neighborhoodReputation
     };
   });
 }
@@ -269,7 +349,7 @@ export function serializeSpeculatorsSummary(speculators: Speculator[]): CompactR
   }));
 }
 
-function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
+export function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
   const rawMembers = Array.isArray(data.members) ? data.members : [];
   const members: MultiplayerMember[] = rawMembers
     .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === 'object'))
@@ -284,19 +364,36 @@ function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
   const rawPlayers = Array.isArray(data.playersSummary) ? data.playersSummary : [];
   const playersSummary: CompactRoomPlayer[] = rawPlayers
     .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
-    .map(p => ({
-      id: sanitizeCharId(typeof p.id === 'string' ? p.id : undefined),
-      name: (typeof p.name === 'string' ? p.name : 'Activista').slice(0, 40),
-      color: (typeof p.color === 'string' ? p.color : '#14b8a6').slice(0, 16),
-      controller: p.controller === 'BOT' ? 'BOT' : 'HUMAN',
-      wellness: clampInt(Number(p.wellness ?? 5), 0, 99),
-      legitimacy: clampInt(Number(p.legitimacy ?? 5), 0, 99),
-      position: clampInt(Number(p.position ?? 0), 0, 100),
-      isDetained: Boolean(p.isDetained),
-      detentionRoundsLeft: clampInt(Number(p.detentionRoundsLeft ?? 0), 0, 10),
-      inAgora: Boolean(p.inAgora),
-      roundsInAgora: clampInt(Number(p.roundsInAgora ?? 0), 0, 10)
-    }));
+    .map(p => {
+      const rawSkills = p.skills && typeof p.skills === 'object'
+        ? (p.skills as Record<string, unknown>)
+        : undefined;
+      return {
+        id: sanitizeCharId(typeof p.id === 'string' ? p.id : undefined),
+        name: (typeof p.name === 'string' ? p.name : 'Activista').slice(0, 40),
+        color: (typeof p.color === 'string' ? p.color : '#14b8a6').slice(0, 16),
+        controller: p.controller === 'BOT' ? 'BOT' : 'HUMAN',
+        wellness: clampInt(Number(p.wellness ?? 5), 0, 99),
+        legitimacy: clampInt(Number(p.legitimacy ?? 5), 0, 99),
+        position: clampInt(Number(p.position ?? 0), 0, 100),
+        isDetained: Boolean(p.isDetained),
+        detentionRoundsLeft: clampInt(Number(p.detentionRoundsLeft ?? 0), 0, 10),
+        inAgora: Boolean(p.inAgora),
+        roundsInAgora: clampInt(Number(p.roundsInAgora ?? 0), 0, 10),
+        skills: rawSkills
+          ? {
+              care: clampInt(Number(rawSkills.care ?? 2), 0, 6),
+              occupy: clampInt(Number(rawSkills.occupy ?? 2), 0, 6),
+              share: clampInt(Number(rawSkills.share ?? 2), 0, 6),
+              regenerate: clampInt(Number(rawSkills.regenerate ?? 2), 0, 6)
+            }
+          : undefined,
+        neighborhoodReputation:
+          typeof p.neighborhoodReputation === 'number'
+            ? clampInt(p.neighborhoodReputation, -20, 20)
+            : 0
+      };
+    });
 
   const rawSpecs = Array.isArray(data.speculatorsSummary) ? data.speculatorsSummary : [];
   const speculatorsSummary: CompactRoomSpeculator[] = rawSpecs
@@ -325,13 +422,18 @@ function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
   const rawChats = Array.isArray(data.recentChats) ? data.recentChats : [];
   const recentChats = rawChats
     .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
-    .slice(-8)
-    .map(entry => entry.slice(0, 140));
+    .slice(-12)
+    .map(entry => entry.slice(0, 180));
+
+  const disconnectedUids = Array.isArray(data.disconnectedUids)
+    ? data.disconnectedUids.filter((u): u is string => typeof u === 'string').slice(0, 4)
+    : [];
 
   return {
     roomId: id,
     roomCode: typeof data.roomCode === 'string' ? data.roomCode : id.slice(0, 6).toUpperCase(),
     hostUid: typeof data.hostUid === 'string' ? data.hostUid : '',
+    hostHeartbeatAtMs: toMillis(data.hostHeartbeatAt),
     status: validStatus,
     isPublic: Boolean(data.isPublic),
     difficulty: validDifficulty,
@@ -341,6 +443,7 @@ function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
       ? data.memberUids.filter((u): u is string => typeof u === 'string')
       : [],
     members,
+    disconnectedUids,
     stateVersion: clampInt(Number(data.stateVersion ?? 0), 0, 999999),
     phase: (typeof data.phase === 'string' ? data.phase : 'PLAYER_TURN_READY') as GamePhase,
     round: clampInt(Number(data.round ?? 1), 1, 20),
@@ -349,6 +452,12 @@ function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
     activeModal: typeof data.activeModal === 'string' && data.activeModal.length > 0 ? data.activeModal.slice(0, 32) : 'NONE',
     currentGlobalCardId: typeof data.currentGlobalCardId === 'string' ? data.currentGlobalCardId.slice(0, 64) : '',
     currentSituationCardId: typeof data.currentSituationCardId === 'string' ? data.currentSituationCardId.slice(0, 64) : '',
+    weatherMode: normalizeWeatherMode(data.weatherMode),
+    weatherIntensityPct: clampInt(Number(data.weatherIntensityPct ?? 85), 20, 100),
+    activeCrisisId: typeof data.activeCrisisId === 'string' ? data.activeCrisisId.slice(0, 64) : '',
+    activeCrisisTurns: clampInt(Number(data.activeCrisisTurns ?? 0), 0, 20),
+    activeDecisionId: typeof data.activeDecisionId === 'string' ? data.activeDecisionId.slice(0, 64) : '',
+    activeDecisionVotesCount: clampInt(Number(data.activeDecisionVotesCount ?? 0), 0, 8),
     recentChats,
     playersSummary,
     speculatorsSummary,
@@ -362,6 +471,24 @@ function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
     createdAtMs: toMillis(data.createdAt),
     updatedAtMs: toMillis(data.updatedAt)
   };
+}
+
+export function isHostHeartbeatStale(room: MultiplayerRoom, nowMs = Date.now()): boolean {
+  if (!room.memberUids.includes(room.hostUid)) return true;
+  if (!room.hostHeartbeatAtMs) return false;
+  return nowMs - room.hostHeartbeatAtMs > HOST_HEARTBEAT_STALE_MS;
+}
+
+export function electNextHostUid(room: MultiplayerRoom): string | null {
+  const disconnected = new Set(room.disconnectedUids ?? []);
+  const connectedCandidates = room.memberUids.filter(
+    uid => uid !== room.hostUid && !disconnected.has(uid)
+  );
+  if (connectedCandidates.length > 0) {
+    return connectedCandidates[0];
+  }
+  const anyRemaining = room.memberUids.filter(uid => uid !== room.hostUid);
+  return anyRemaining[0] ?? null;
 }
 
 export async function createMultiplayerRoom(
@@ -410,6 +537,7 @@ export async function createMultiplayerRoom(
   const payload = {
     roomCode,
     hostUid: user.uid,
+    hostHeartbeatAt: serverTimestamp(),
     status: 'WAITING' as RoomStatus,
     isPublic: Boolean(isPublic),
     difficulty,
@@ -417,6 +545,7 @@ export async function createMultiplayerRoom(
     maxPlayers: clampInt(maxPlayers, 2, 4),
     memberUids: [user.uid],
     members: [member],
+    disconnectedUids: [] as string[],
     stateVersion: 1,
     phase: 'PLAYER_TURN_READY' as GamePhase,
     round: 1,
@@ -425,6 +554,12 @@ export async function createMultiplayerRoom(
     activeModal: 'NONE',
     currentGlobalCardId: '',
     currentSituationCardId: '',
+    weatherMode: 'AUTO' as WeatherMode,
+    weatherIntensityPct: 85,
+    activeCrisisId: '',
+    activeCrisisTurns: 0,
+    activeDecisionId: '',
+    activeDecisionVotesCount: 0,
     recentChats: [] as string[],
     playersSummary: serializePlayersSummary([initialPlayer]),
     speculatorsSummary: serializeSpeculatorsSummary(initialSpeculators),
@@ -443,6 +578,7 @@ export async function createMultiplayerRoom(
 
   return docToRoom(roomId, {
     ...payload,
+    hostHeartbeatAt: Timestamp.now(),
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now()
   });
@@ -567,19 +703,104 @@ export async function leaveMultiplayerRoom(room: MultiplayerRoom, uid: string): 
   const roomRef = doc(db, ROOMS_COLLECTION, room.roomId);
 
   const nextMemberUids = room.memberUids.filter(id => id !== uid);
-  const nextMembers = room.members.filter(m => m.uid !== uid);
+  const nextDisconnectedUids = (room.disconnectedUids ?? []).filter(id => id !== uid);
+  const remainingMembers = room.members.filter(m => m.uid !== uid);
+
+  const wasHost = room.hostUid === uid;
+  const nextHostUid = wasHost && nextMemberUids.length > 0 ? nextMemberUids[0] : room.hostUid;
+  const nextMembers = remainingMembers.map(m => ({
+    ...m,
+    isHost: m.uid === nextHostUid
+  }));
   const nextStatus: RoomStatus = nextMemberUids.length === 0 ? 'FINISHED' : room.status;
 
+  const updatePayload: Record<string, unknown> = {
+    memberUids: nextMemberUids,
+    members: nextMembers,
+    hostUid: nextHostUid,
+    status: nextStatus,
+    disconnectedUids: nextDisconnectedUids,
+    updatedAt: serverTimestamp()
+  };
+
+  if (wasHost && nextMemberUids.length > 0) {
+    updatePayload.hostHeartbeatAt = serverTimestamp();
+  }
+
+  try {
+    await updateDoc(roomRef, updatePayload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function sendRoomHostHeartbeat(roomId: string): Promise<void> {
+  const path = `${ROOMS_COLLECTION}/${roomId}`;
+  const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   try {
     await updateDoc(roomRef, {
-      memberUids: nextMemberUids,
-      members: nextMembers,
-      status: nextStatus,
+      hostHeartbeatAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+export async function claimRoomHostTakeover(
+  room: MultiplayerRoom,
+  newHostUid: string
+): Promise<MultiplayerRoom> {
+  const path = `${ROOMS_COLLECTION}/${room.roomId}`;
+  const roomRef = doc(db, ROOMS_COLLECTION, room.roomId);
+
+  const previousHostUid = room.hostUid;
+  const nextMembers = room.members.map(m => ({
+    ...m,
+    isHost: m.uid === newHostUid
+  }));
+
+  const prevHostMember = room.members.find(m => m.uid === previousHostUid);
+  const nextDisconnectedSet = new Set(
+    (room.disconnectedUids ?? []).filter(uid => uid !== newHostUid)
+  );
+  if (previousHostUid && previousHostUid !== newHostUid) {
+    nextDisconnectedSet.add(previousHostUid);
+  }
+  const nextDisconnectedUids = Array.from(nextDisconnectedSet).slice(0, 4);
+
+  const nextPlayersSummary = room.playersSummary.map(p => {
+    if (prevHostMember && p.id === prevHostMember.characterId) {
+      return { ...p, controller: 'BOT' as const };
+    }
+    return p;
+  });
+
+  const nextStateVersion = clampInt(room.stateVersion + 1, 1, 999999);
+
+  try {
+    await updateDoc(roomRef, {
+      hostUid: newHostUid,
+      hostHeartbeatAt: serverTimestamp(),
+      members: nextMembers,
+      disconnectedUids: nextDisconnectedUids,
+      playersSummary: nextPlayersSummary,
+      stateVersion: nextStateVersion,
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+
+  return {
+    ...room,
+    hostUid: newHostUid,
+    hostHeartbeatAtMs: Date.now(),
+    members: nextMembers,
+    disconnectedUids: nextDisconnectedUids,
+    playersSummary: nextPlayersSummary,
+    stateVersion: nextStateVersion
+  };
 }
 
 export async function fetchPublicWaitingRooms(maxRows = 15): Promise<MultiplayerRoom[]> {
@@ -651,6 +872,8 @@ export async function launchRoomMatchByHost(
   try {
     await updateDoc(roomRef, {
       status: 'PLAYING' as RoomStatus,
+      hostHeartbeatAt: serverTimestamp(),
+      disconnectedUids: [] as string[],
       stateVersion: room.stateVersion + 1,
       phase: 'PLAYER_TURN_READY' as GamePhase,
       round: 1,
@@ -659,6 +882,12 @@ export async function launchRoomMatchByHost(
       activeModal: 'NONE',
       currentGlobalCardId: '',
       currentSituationCardId: '',
+      weatherMode: 'AUTO' as WeatherMode,
+      weatherIntensityPct: 85,
+      activeCrisisId: '',
+      activeCrisisTurns: 0,
+      activeDecisionId: '',
+      activeDecisionVotesCount: 0,
       recentChats: [] as string[],
       playersSummary: serializePlayersSummary(players),
       speculatorsSummary: serializeSpeculatorsSummary(speculators),
@@ -675,19 +904,21 @@ export async function launchRoomMatchByHost(
 export async function syncHostGameStateToRoom(
   roomId: string,
   state: GameEngineState,
-  nextVersion: number
+  nextVersion: number,
+  disconnectedUids: string[] = []
 ): Promise<void> {
   const path = `${ROOMS_COLLECTION}/${roomId}`;
   const roomRef = doc(db, ROOMS_COLLECTION, roomId);
   const status: RoomStatus = state.phase === 'GAME_OVER' ? 'FINISHED' : 'PLAYING';
   const recentChats = (state.chatMessages ?? [])
-    .slice(-8)
-    .map(m => `${m.senderName}: ${m.text}`.trim().slice(0, 140))
+    .slice(-12)
+    .map(serializeRoomChatLine)
     .filter(Boolean);
 
   try {
     await updateDoc(roomRef, {
       status,
+      hostHeartbeatAt: serverTimestamp(),
       stateVersion: clampInt(nextVersion, 1, 999999),
       phase: state.phase,
       round: clampInt(state.round, 1, 20),
@@ -696,6 +927,13 @@ export async function syncHostGameStateToRoom(
       activeModal: (state.activeModal ?? 'NONE').slice(0, 32),
       currentGlobalCardId: (state.currentGlobalCard?.id ?? '').slice(0, 64),
       currentSituationCardId: (state.currentSituationCard?.id ?? '').slice(0, 64),
+      weatherMode: normalizeWeatherMode(state.weatherMode),
+      weatherIntensityPct: clampInt(Math.round((state.weatherIntensity ?? 0.85) * 100), 20, 100),
+      activeCrisisId: (state.activeCrisis?.id ?? '').slice(0, 64),
+      activeCrisisTurns: clampInt(state.activeCrisis?.turnsRemaining ?? 0, 0, 20),
+      activeDecisionId: (state.neighborhoodDecision?.id ?? '').slice(0, 64),
+      activeDecisionVotesCount: clampInt(state.neighborhoodDecision?.votesCast.length ?? 0, 0, 8),
+      disconnectedUids: disconnectedUids.slice(0, 4),
       recentChats,
       playersSummary: serializePlayersSummary(state.players),
       speculatorsSummary: serializeSpeculatorsSummary(state.speculators),

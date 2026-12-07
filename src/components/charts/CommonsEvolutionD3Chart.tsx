@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { TurnCommonsSnapshot } from '../../types/game';
 import { playSound } from '../../utils/audio';
+import { useI18n } from '../../i18n';
 
 interface CommonsEvolutionD3ChartProps {
   data: TurnCommonsSnapshot[];
@@ -23,8 +24,11 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
   data,
   height = 265,
   compact = false,
-  title = 'Evolución Histórica: Bienes Comunes vs Privatizados'
+  title
 }) => {
+  const { t } = useI18n();
+  const c = t.d3Chart;
+  const resolvedTitle = title ?? c.defaultTitle;
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const uidRef = useRef(`d3_${Math.random().toString(36).slice(2, 9)}`);
@@ -214,13 +218,13 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
             .attr('fill', '#6ee7b7')
             .attr('fill-opacity', 0.65)
             .attr('font-size', '9.5px')
-            .text(d => `Base inicio: ${d}`),
+            .text(d => `${c.baseStart} ${d}`),
         update =>
           update
             .transition(t)
             .attr('x', innerWidth - 4)
             .attr('y', d => yScale(d) - 4)
-            .text(d => `Base inicio: ${d}`),
+            .text(d => `${c.baseStart} ${d}`),
         exit => exit.remove()
       );
 
@@ -419,7 +423,7 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
       .ticks(desiredXTicks)
       .tickFormat(domainVal => {
         const num = Math.round(Number(domainVal));
-        if (num === 0) return 'Inicio';
+        if (num === 0) return c.startLbl;
         return `T${num}`;
       });
 
@@ -480,7 +484,9 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
     showPrivate,
     showPublic,
     baselineCommon,
-    totalTiles
+    totalTiles,
+    c.baseStart,
+    c.startLbl
   ]);
 
   // Crosshair SVG sincronizado con hoveredPoint
@@ -548,30 +554,30 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
   };
 
   return (
-    <div className="space-y-2.5 text-left">
+    <div className="space-y-2.5 text-start">
       {/* Cabecera de métricas y controles interactivos de series */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs font-bold text-slate-100 truncate">
-            {title}
+            {resolvedTitle}
           </div>
           {latest && (
             <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums mt-0.5">
               <span>
-                Comunes:{' '}
+                {c.commonsLbl}:{' '}
                 <strong className="text-emerald-400">{latest.commonCount}</strong>
-                <span className="text-emerald-300/80 ml-1">
-                  ({latest.recoveredDelta >= 0 ? `+${latest.recoveredDelta}` : latest.recoveredDelta} recuperados)
+                <span className="text-emerald-300/80 ms-1">
+                  ({latest.recoveredDelta >= 0 ? `+${latest.recoveredDelta}` : latest.recoveredDelta} {c.recoveredSuffix})
                 </span>
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                Privatizados:{' '}
+                {c.privatesLbl}:{' '}
                 <strong className="text-rose-400">{latest.privateCount}</strong>
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                {latest.turn === 0 ? 'Inicio' : `Turno ${latest.turn} (R${latest.round})`}
+                {latest.turn === 0 ? c.startLbl : `${c.turnLabel} ${latest.turn} (R${latest.round})`}
               </span>
             </div>
           )}
@@ -590,7 +596,7 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
             }`}
           >
             <span className="w-2 h-0.5 bg-emerald-400 inline-block" />
-            <span>Comunes</span>
+            <span>{c.commonsLbl}</span>
           </button>
 
           <button
@@ -604,7 +610,7 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
             }`}
           >
             <span className="w-2 h-0.5 bg-rose-400 inline-block" />
-            <span>Privatizados</span>
+            <span>{c.privatesLbl}</span>
           </button>
 
           <button
@@ -618,7 +624,7 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
             }`}
           >
             <span className="w-2 h-0.5 bg-sky-400 inline-block" />
-            <span>Públicos</span>
+            <span>{c.publicsLbl}</span>
           </button>
 
           {data.length > 12 && (
@@ -629,9 +635,9 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
                 setWindowMode(prev => (prev === 'ALL' ? 'RECENT' : 'ALL'));
               }}
               className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-700 bg-slate-900 text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
-              title="Alternar entre toda la partida y los últimos 12 turnos"
+              title={c.windowTitle}
             >
-              {windowMode === 'ALL' ? 'Todos' : 'Últimos 12'}
+              {windowMode === 'ALL' ? c.allWindow : c.recentWindow}
             </button>
           )}
         </div>
@@ -645,7 +651,7 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
         <svg
           ref={svgRef}
           role="img"
-          aria-label="Gráfico de líneas D3 de bienes comunes recuperados frente a bienes privatizados por turno"
+          aria-label={c.ariaLabel}
           className="block w-full select-none"
         />
 
@@ -663,8 +669,8 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
             <div className="font-bold text-white border-b border-slate-800 pb-1 mb-1 tabular-nums flex items-center justify-between gap-2">
               <span>
                 {hoveredPoint.snapshot.turn === 0
-                  ? 'Inicio (T0)'
-                  : `Turno ${hoveredPoint.snapshot.turn} · R${hoveredPoint.snapshot.round}`}
+                  ? c.tooltipStart
+                  : `${c.turnLabel} ${hoveredPoint.snapshot.turn} · R${hoveredPoint.snapshot.round}`}
               </span>
             </div>
             <div className="text-[10px] text-slate-400 truncate mb-1.5 flex items-center gap-1.5">
@@ -676,23 +682,23 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
             </div>
             <div className="space-y-0.5 tabular-nums">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-emerald-300">Comunes</span>
+                <span className="text-emerald-300">{c.commonsLbl}</span>
                 <span className="font-bold text-white">
                   {hoveredPoint.snapshot.commonCount}
-                  <span className="text-emerald-400/80 text-[10px] ml-1">
+                  <span className="text-emerald-400/80 text-[10px] ms-1">
                     ({hoveredPoint.snapshot.recoveredDelta >= 0 ? '+' : ''}
                     {hoveredPoint.snapshot.recoveredDelta})
                   </span>
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-rose-300">Privatizados</span>
+                <span className="text-rose-300">{c.privatesLbl}</span>
                 <span className="font-bold text-white">
                   {hoveredPoint.snapshot.privateCount}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sky-300">Públicos</span>
+                <span className="text-sky-300">{c.publicsLbl}</span>
                 <span className="font-bold text-white">
                   {hoveredPoint.snapshot.publicCount}
                 </span>
@@ -703,7 +709,7 @@ export const CommonsEvolutionD3Chart: React.FC<CommonsEvolutionD3ChartProps> = (
 
         {data.length <= 1 && (
           <div className="px-3 pb-2 text-[10px] text-slate-500">
-            El gráfico se actualiza automáticamente al completarse cada turno de la partida.
+            {c.emptyNote}
           </div>
         )}
       </div>
