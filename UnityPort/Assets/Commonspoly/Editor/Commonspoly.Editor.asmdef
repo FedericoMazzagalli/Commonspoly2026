@@ -1,0 +1,19 @@
+{
+  "name": "Commonspoly.Editor",
+  "rootNamespace": "Commonspoly.Editor",
+  "references": [
+    "Commonspoly.Core",
+    "Commonspoly.Presentation"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
