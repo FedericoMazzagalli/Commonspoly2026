@@ -141,7 +141,7 @@ namespace Commonspoly.Core.Rules
                     player.Wellness += reward.Wellness;
                     player.Legitimacy += reward.Legitimacy;
                     return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                        "Disfruta del bien común "" + tile.DisplayName + "" (+" +
+                        "Disfruta del bien común \"" + tile.DisplayName + "\" (+" +
                         reward.Wellness + " Bienestar, +" + reward.Legitimacy + " Legitimidad).");
                 }
                 return Decision(next, tile.Id, LandingResolutionKind.NeedsResourceDecision,
