@@ -62,7 +62,6 @@ namespace Commonspoly.Core.Rules
             return state.Players
                 .Where(p => p.Id != activeId)
                 .OrderBy(p => p.Wellness)
-                .ThenBy(p => p.Legitimacy)
                 .Select(p => p.Id)
                 .FirstOrDefault();
         }
@@ -74,7 +73,7 @@ namespace Commonspoly.Core.Rules
                 .Distinct()
                 .Where(id => state.Tiles.Any(t =>
                     t.Id == id && t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon))
-                .OrderBy(id => id)
+                .OrderBy(id => state.Tiles.FindIndex(t => t.Id == id))
                 .Take(3)
                 .ToList();
         }
