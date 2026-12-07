@@ -158,15 +158,16 @@ namespace Commonspoly.Tests
         }
 
         [Test]
-        public void TragedyVote_WithNoEligibleCommonsAcceptsAnEmptySelection()
+        public void TragedyVote_IsNotOfferedWhenNoEligibleCommonsRemain()
         {
             var state = StateAtTragedy();
             SetTransformableGoods(state, GoodState.Private);
 
             var result = TileLandingRules.ResolveTragedy(state, new int[0]);
 
-            Assert.IsTrue(result.Success, result.ErrorCode);
-            Assert.AreEqual(0, result.State.Tiles.Count(t => t.TransformedById == "tragedy"));
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("NO_TRAGEDY_TARGETS", result.ErrorCode);
+            Assert.AreEqual(GoodState.Private, state.Tiles.Single(t => t.Id == 1).State);
         }
     }
 }
