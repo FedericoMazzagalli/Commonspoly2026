@@ -460,6 +460,8 @@ namespace Commonspoly.Presentation
             GUILayout.BeginArea(new Rect(14f, 14f, 380f, Screen.height - 28f), GUI.skin.box);
             _scroll = GUILayout.BeginScrollView(_scroll);
             GUILayout.Label("COMMONSPOLY · PROTOTIPO UNITY", TitleStyle());
+            GUILayout.Label("Cámara: botón derecho rota · botón central desplaza · rueda acerca/aleja · INICIO restablece.",
+                WordWrapStyle());
             GUILayout.Label("Ronda " + State.Round + " / 20   ·   " + State.Difficulty + "   ·   " + State.Ruleset);
             if (State.ActiveCrisis != null)
                 GUILayout.Label("CRISIS: " + State.ActiveCrisis.Title + " · " + State.ActiveCrisis.TurnsRemaining + " turnos");
