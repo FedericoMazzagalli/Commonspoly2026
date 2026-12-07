@@ -80,18 +80,18 @@ namespace Commonspoly.Presentation.Board
             renderer.receiveShadows = true;
 
             if (showTileLabels && tile.Category != TileCategory.Resource)
-                CreateLabel(tileObject.transform, tile.DisplayName);
+                CreateLabel(tile);
         }
 
-        private void CreateLabel(Transform parent, string label)
+        private void CreateLabel(BoardTile tile)
         {
-            var labelObject = new GameObject("Label");
-            labelObject.transform.SetParent(parent, false);
-            labelObject.transform.localPosition = new Vector3(0f, 0.57f, 0f);
-            labelObject.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            labelObject.transform.localScale = Vector3.one * 0.08f;
+            var labelObject = new GameObject("Label_" + tile.Id);
+            labelObject.transform.SetParent(_tileRoot, false);
+            labelObject.transform.localPosition = new Vector3(tile.X, boardHeight + 0.10f, tile.Z);
+            labelObject.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
+            labelObject.transform.localScale = Vector3.one * 0.14f;
             var text = labelObject.AddComponent<TextMesh>();
-            text.text = label;
+            text.text = tile.DisplayName;
             text.anchor = TextAnchor.MiddleCenter;
             text.alignment = TextAlignment.Center;
             text.fontSize = 48;
