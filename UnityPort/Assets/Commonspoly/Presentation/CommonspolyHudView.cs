@@ -30,6 +30,7 @@ namespace Commonspoly.Presentation
         private VisualElement _mobileTabs;
         private bool _compactLayout;
         private int _mobileTab;
+        private int _nextTabIndex;
 
         public bool IsAvailable => _root != null;
 
@@ -99,6 +100,7 @@ namespace Commonspoly.Presentation
 
             _compactLayout = Screen.width < 900 || Screen.width < Screen.height;
             _root.Clear();
+            _nextTabIndex = 0;
             _root.style.backgroundColor = Color.clear;
 
             BuildTopBar(state);
@@ -547,12 +549,14 @@ namespace Commonspoly.Presentation
         private void BuildCameraHint()
         {
             if (_compactLayout) return;
-            var hint = MakeLabel(
-                "CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer",
-                9, false, MutedColor);
+            var hintText = _compactLayout
+                ? "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER o ESPACIO: activar"
+                : "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar     CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer";
+            var hint = MakeLabel(hintText, 9, false, MutedColor);
             hint.style.position = Position.Absolute;
             hint.style.left = 14;
-            hint.style.bottom = 10;
+            hint.style.right = 14;
+            hint.style.bottom = _compactLayout ? 64 : 10;
             _root.Add(hint);
         }
 
@@ -644,6 +648,28 @@ namespace Commonspoly.Presentation
         private static Button MakeButton(string text, Action callback, bool primary, bool enabled)
         {
             var button = new Button(callback) { text = text };
+            button.name = "CommonspolyAction_" + _nextTabIndex;
+            button.tooltip = text;
+            button.focusable = true;
+            button.tabIndex = _nextTabIndex++;
+            button.RegisterCallback<FocusInEvent>(_ =>
+            {
+                button.style.borderTopWidth = 3;
+                button.style.borderRightWidth = 3;
+                button.style.borderBottomWidth = 3;
+                button.style.borderLeftWidth = 3;
+                button.style.borderTopColor = new Color(1f, 0.86f, 0.30f, 1f);
+                button.style.borderRightColor = new Color(1f, 0.86f, 0.30f, 1f);
+                button.style.borderBottomColor = new Color(1f, 0.86f, 0.30f, 1f);
+                button.style.borderLeftColor = new Color(1f, 0.86f, 0.30f, 1f);
+            });
+            button.RegisterCallback<FocusOutEvent>(_ =>
+            {
+                button.style.borderTopWidth = 0;
+                button.style.borderRightWidth = 0;
+                button.style.borderBottomWidth = 0;
+                button.style.borderLeftWidth = 0;
+            });
             button.style.minHeight = primary ? 40 : 32;
             button.style.marginTop = 4;
             button.style.marginBottom = 4;
