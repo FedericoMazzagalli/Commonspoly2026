@@ -120,6 +120,7 @@ namespace Commonspoly.Tests
             var players = OfficialCharacterCatalog.CreateCharacters();
             return new GameState
             {
+                Phase = GamePhase.PlayerTurnReady,
                 Round = 1,
                 Players = players.Take(4).ToList(),
                 ActivePlayerIndex = 0,
@@ -583,6 +584,7 @@ namespace Commonspoly.Tests
         public void AgoraArrival_WaitsForThreeParticipantsBeforeCallingAssembly()
         {
             var state = CreateCardTestState();
+            state.Phase = GamePhase.AgoraCouncil;
             state.Players.ForEach(p => p.Legitimacy = 10);
             state.ActivePlayer.Position = 100;
             state.ActivePlayer.InAgora = true;
@@ -600,6 +602,7 @@ namespace Commonspoly.Tests
         public void AgoraArrival_ThreeCharactersTriggerWholeAssemblyAndVote()
         {
             var state = CreateCardTestState();
+            state.Phase = GamePhase.AgoraCouncil;
             state.Players.ForEach(p => p.Legitimacy = 10);
             state.Players[1].Position = 100;
             state.Players[1].InAgora = true;
