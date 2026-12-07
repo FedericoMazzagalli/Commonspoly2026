@@ -1,0 +1,16 @@
+{
+  "name": "Commonspoly.Presentation",
+  "rootNamespace": "Commonspoly.Presentation",
+  "references": [
+    "Commonspoly.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
