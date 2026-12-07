@@ -77,8 +77,6 @@ namespace Commonspoly.Core.Networking
                 return Reject("HOST_EPOCH_MISMATCH", out rejection);
             if (action.TargetRound != Room.Round)
                 return Reject("ROUND_MISMATCH", out rejection);
-            if (action.ExpectedStateVersion != Room.StateVersion)
-                return Reject("STALE_STATE_VERSION", out rejection);
 
             _transport.SendAction(action);
             return true;
