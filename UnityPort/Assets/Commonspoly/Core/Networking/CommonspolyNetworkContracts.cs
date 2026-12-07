@@ -86,6 +86,7 @@ namespace Commonspoly.Core.Networking
         public int Round;
         public int ActivePlayerIndex;
         public string Phase;
+        public int CurrentDiceRoll;
         public string ActiveModal;
         public string CurrentGlobalCardId;
         public string CurrentSituationCardId;
@@ -108,11 +109,20 @@ namespace Commonspoly.Core.Networking
     {
         public string Id;
         public string Name;
+        public string Color;
+        public string Controller;
+        public int Care;
+        public int Occupy;
+        public int Share;
+        public int Regenerate;
+        public int NeighborhoodReputation;
         public int Wellness;
         public int Legitimacy;
         public int Position;
         public bool IsDetained;
         public bool InAgora;
+        public int DetentionRoundsLeft;
+        public int RoundsInAgora;
     }
 
     [Serializable]
@@ -120,6 +130,8 @@ namespace Commonspoly.Core.Networking
     {
         public int Id;
         public int Position;
+        public string Name;
+        public string Color;
     }
 
     [Serializable]
