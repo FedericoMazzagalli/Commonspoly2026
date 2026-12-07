@@ -57,6 +57,30 @@ namespace Commonspoly.Core.Rules
         }
 
 
+        /// <summary>Allows any active participant in the Agora to sustain the assembly instead of exiting.</summary>
+        public static RuleResult StayInAgora(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.PlayerTurnReady)
+                return RuleResult.Fail("INVALID_PHASE", "No corresponde permanecer en el Ágora durante esta fase.", source);
+            var active = source.ActivePlayer;
+            if (active == null || !active.InAgora || active.Position != 100)
+                return RuleResult.Fail("ACTIVE_PLAYER_NOT_IN_AGORA", "La persona activa no está en el Ágora Central.", source);
+
+            var next = source.DeepClone();
+            var player = next.ActivePlayer;
+            player.Wellness = System.Math.Max(1, player.Wellness - 1);
+            player.RoundsInAgora += 1;
+            ReputationRules.ApplyDelta(player, 1, "Sostuvo el Ágora esperando refuerzos", next.Round);
+
+            var advance = TurnCycleRules.AdvancePlayer(next);
+            if (!advance.Success) return advance;
+            return RuleResult.Ok(
+                player.Name + " mantiene la asamblea en el Ágora (-1 Bienestar, +1 Reputación Vecinal, ronda " +
+                player.RoundsInAgora + ").",
+                advance.State);
+        }
+
         /// <summary>
         /// Applies the original bot shortcut check before its die roll. Official mode only
         /// permits it from an Agora access column; Expanded mode permits any board position.
