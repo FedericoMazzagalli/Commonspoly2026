@@ -56,6 +56,41 @@ namespace Commonspoly.Core.Rules
             return TurnCycleRules.AdvancePlayer(next);
         }
 
+
+        /// <summary>
+        /// Applies the original bot shortcut check before its die roll. Official mode only
+        /// permits it from an Agora access column; Expanded mode permits any board position.
+        /// </summary>
+        public static RuleResult TryBotShortcut(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.PlayerTurnReady || source.ActivePlayer == null ||
+                source.ActivePlayer.Controller != ControllerType.Bot)
+                return RuleResult.Fail("INVALID_BOT_TURN", "No hay un turno de bot activo.", source);
+
+            var player = source.ActivePlayer;
+            var totalLegitimacy = source.Players.Sum(p => p.Legitimacy);
+            var requiredLegitimacy = source.Players.Count * 10;
+            var nonCommonRemaining = source.Tiles.Any(t =>
+                (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
+                t.State != GoodState.Common);
+            var someoneAlreadyInAgora = source.Players.Any(p => p.InAgora);
+            var canShortcutAgora = source.Ruleset != RulesetMode.Official ||
+                                   BoardInitializationRules.IsAgoraEntryOrColumnTile(player.Position);
+
+            if (!canShortcutAgora || player.InAgora || player.IsDetained ||
+                !nonCommonRemaining || totalLegitimacy < requiredLegitimacy ||
+                (!someoneAlreadyInAgora && source.Round < 4))
+                return RuleResult.Fail("BOT_SHORTCUT_NOT_AVAILABLE", "El bot todavía no cumple las condiciones para entrar al Ágora.", source);
+
+            var next = source.DeepClone();
+            next.ActivePlayer.Position = 100;
+            next.ActivePlayer.InAgora = true;
+            next.ActivePlayer.RoundsInAgora = 1;
+            next.Phase = GamePhase.AgoraCouncil;
+            return ResolveArrival(next);
+        }
+
         /// <summary>Chooses the category with the most not-yet-common goods; ties keep the first source order.</summary>
         public static GoodType ChooseBestCategory(GameState state)
         {
