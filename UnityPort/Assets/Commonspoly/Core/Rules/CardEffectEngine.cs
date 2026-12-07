@@ -10,7 +10,7 @@ namespace Commonspoly.Core.Rules
         public string CardId;
         public string Message;
         public string OutcomeKey = "default";
-        public Dictionary<string, string> OutcomeParams = new Dictionary<string, string>();
+        public Dictionary<string, object> OutcomeParams = new Dictionary<string, object>();
         public bool Applied;
     }
 
@@ -343,7 +343,7 @@ namespace Commonspoly.Core.Rules
             result.OutcomeKey = outcomeKey;
             result.Message = message;
             foreach (var pair in values)
-                result.OutcomeParams[pair.Key] = Convert.ToString(pair.Value, System.Globalization.CultureInfo.InvariantCulture);
+                result.OutcomeParams[pair.Key] = pair.Value;
         }
     }
 }
