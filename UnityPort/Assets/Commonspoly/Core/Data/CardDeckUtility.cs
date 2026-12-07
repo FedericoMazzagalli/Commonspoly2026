@@ -41,8 +41,7 @@ namespace Commonspoly.Core.Data
             if (random == null) throw new ArgumentNullException(nameof(random));
             var validIds = new HashSet<string>(cards.Select(c => c.Id));
             var validQueue = queueIds != null && queueIds.Count == cards.Count &&
-                             queueIds.All(id => validIds.Contains(id)) &&
-                             queueIds.Distinct().Count() == cards.Count;
+                             queueIds.All(id => validIds.Contains(id));
             var activeQueue = validQueue ? new List<string>(queueIds) : CreateShuffledIds(cards, random);
             var activeCursor = cursor >= 0 ? cursor : 0;
             if (activeCursor >= activeQueue.Count)
