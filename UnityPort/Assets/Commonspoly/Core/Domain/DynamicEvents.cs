@@ -6,6 +6,7 @@ namespace Commonspoly.Core.Domain
     public enum DynamicWeatherEventKind { Drought, TorrentialRain, Heatwave, FrostWave, SolarBloom }
     public enum DynamicWeatherSeverity { Hazard, Warning, Beneficial }
     public enum WeatherType { Rain, Snow, Sunny, Drought, Temperate }
+    public enum WeatherMode { Auto, Rain, Snow, Sunny, Drought, Temperate }
 
     [System.Serializable]
     public sealed class UnexpectedCrisisEvent
