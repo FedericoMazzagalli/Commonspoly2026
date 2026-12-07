@@ -17,7 +17,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes, entrada al Ágora, avance de turno, rescates, fin de ronda y carta global; expuesto a través de `IGameRules` / `BasicGameRules`.
 - `CommonspolyGameSession`: el HUD de prototipo resuelve aterrizajes y decisiones a través de la fachada; la selección de Tragedia exige los objetivos exactos, maneja turnos detenidos sin movimiento y permite a personas y bots sostener el Ágora.
 - Interfaz runtime con UI Toolkit (`CommonspolyHudView`): barra superior, panel comunitario y centro de decisiones, con métricas, barras de progreso, cartas y controles para votaciones, rescates y acciones.
-- La interfaz se adapta a pantallas compactas mediante pestañas Comunidad/Decisiones y se conecta a la sesión sin alterar las reglas del núcleo. `UIDocument` y `PanelSettings` se inicializan en tiempo de ejecución; el HUD IMGUI queda como fallback.
+- La interfaz se adapta a pantallas compactas y verticales mediante pestañas Comunidad/Decisiones y se conecta a la sesión sin alterar las reglas del núcleo. El generador de escena crea `CommonspolyPanelSettings.asset` con escalado por resolución y enlaza un `UIDocument`; el HUD IMGUI queda como fallback de seguridad.
 - Renderer 3D procedural con casillas en capas y bordes oscuros, peones de participantes con base/cuerpo/cabeza y emblema, figuras diferenciadas de especuladores y un marco luminoso para la casilla activa. Los modelos son geometría provisional generada por código, no arte final.
 - Cámara de tablero interactiva para escritorio: rotación con botón derecho, desplazamiento con botón central o WASD/flechas, zoom con rueda y restablecimiento con INICIO.
 - Movimiento visual de fichas de participantes con interpolación suave, pequeño arco y pulso de escala al cambiar de casilla; la animación no altera el estado ni las reglas de dominio.
@@ -39,7 +39,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 2. Instalar **Unity 6.3 LTS, versión 6000.3.30f1**. Se eligió LTS para fijar una base soportada para producción; Unity indica soporte de 6.3 LTS hasta diciembre de 2027.
 3. En Unity Hub, seleccionar **Add / Open project** y elegir esta carpeta `UnityPort` (la que contiene `Assets`, `Packages` y `ProjectSettings`).
 4. Esperar la resolución de los paquetes declarados en `Packages/manifest.json`.
-5. En el menú del Editor, ejecutar **Commonspoly → Prototype → Create 3D Board Scene**.
+5. En el menú del Editor, ejecutar **Commonspoly → Prototype → Create 3D Board Scene**. El generador crea también `Assets/Commonspoly/Settings/CommonspolyPanelSettings.asset` para la interfaz adaptable.
 6. Abrir `Assets/Scenes/CommonspolyPrototype.unity` si no queda abierta automáticamente y pulsar Play.
 
 El menú de prototipo genera la escena y registra la escena en Build Settings. El renderer usa geometría procedural temporal; no pretende ser el arte final.
