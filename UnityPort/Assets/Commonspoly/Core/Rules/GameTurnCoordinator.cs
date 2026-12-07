@@ -1,0 +1,207 @@
+using System.Collections.Generic;
+using Commonspoly.Core.Domain;
+
+namespace Commonspoly.Core.Rules
+{
+    public enum TurnFlowStage
+    {
+        PlayerTurnReady,
+        AwaitingResourceDecision,
+        AwaitingSituationCard,
+        AwaitingBureaucracyDecision,
+        AwaitingCrowdfundingDecision,
+        AwaitingTragedyVote,
+        AwaitingAgoraCouncil,
+        AwaitingDetentionRescue,
+        RoundTransition,
+        GameOver
+    }
+
+    /// <summary>
+    /// Application-facing orchestration for a single player action.
+    /// Pure rule classes remain independently callable; this coordinator joins
+    /// movement, automatic landing effects, explicit decisions and turn advance.
+    /// </summary>
+    public sealed class TurnFlowResult
+    {
+        public bool Success;
+        public string ErrorCode;
+        public string Message;
+        public GameState State;
+        public TurnFlowStage Stage;
+        public MovementResolution Movement;
+        public LandingResolution Landing;
+
+        public static TurnFlowResult Fail(string code, string message, GameState state)
+        {
+            return new TurnFlowResult
+            {
+                Success = false,
+                ErrorCode = code,
+                Message = message,
+                State = state,
+                Stage = StageFor(state)
+            };
+        }
+    }
+
+    public static class GameTurnCoordinator
+    {
+        /// <summary>
+        /// Rolls, moves and resolves automatic effects. The method stops at any
+        /// human-facing choice instead of advancing past a pending decision.
+        /// </summary>
+        public static TurnFlowResult RollMoveAndResolve(GameState source, int diceValue)
+        {
+            var movement = MovementRules.TryRollAndMove(source, diceValue);
+            if (!movement.Success)
+                return TurnFlowResult.Fail(movement.ErrorCode, movement.Message, movement.State);
+
+            // A detained player can lose the turn without moving. AdvancePlayer
+            // already produced the correct next phase in this branch.
+            if (movement.Movement == null)
+                return FromState(movement.State, movement.Message);
+
+            if (movement.State.Phase == GamePhase.AgoraCouncil)
+            {
+                var agora = AgoraRules.ResolveArrival(movement.State);
+                if (!agora.Success)
+                    return TurnFlowResult.Fail(agora.ErrorCode, agora.Message, agora.State);
+                return FromState(agora.State, agora.Message, movement.Movement);
+            }
+
+            var landing = TileLandingRules.Resolve(movement.State);
+            if (!landing.Success)
+                return TurnFlowResult.Fail(landing.ErrorCode, landing.Message, landing.State);
+
+            if (landing.Kind == LandingResolutionKind.TurnCanAdvance ||
+                landing.Kind == LandingResolutionKind.NoLandingTile)
+            {
+                var advanced = TurnCycleRules.AdvancePlayer(landing.State);
+                if (!advanced.Success)
+                    return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
+                return FromState(advanced.State, landing.Message, movement.Movement, landing);
+            }
+
+            return new TurnFlowResult
+            {
+                Success = true,
+                Message = landing.Message,
+                State = landing.State,
+                Stage = StageForLanding(landing.Kind),
+                Movement = movement.Movement,
+                Landing = landing
+            };
+        }
+
+        public static TurnFlowResult ResolveResourceDecision(GameState source, bool unlock)
+        {
+            var result = unlock
+                ? ResourceActionRules.UnlockCurrentTile(source)
+                : ResourceActionRules.PassCurrentTile(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            if (result.GameOver)
+                return FromState(result.State, result.Message);
+            return AdvanceAfterDecision(result.State, result.Message);
+        }
+
+        public static TurnFlowResult ResolveBureaucracy(GameState source, int targetTileId)
+        {
+            var result = TileLandingRules.ResolveBureaucracy(source, targetTileId);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return AdvanceAfterDecision(result.State, result.Message);
+        }
+
+        public static TurnFlowResult ResolveCrowdfunding(GameState source, string recipientId, int amount)
+        {
+            var result = TileLandingRules.ResolveCrowdfunding(source, recipientId, amount);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return AdvanceAfterDecision(result.State, result.Message);
+        }
+
+        public static TurnFlowResult ResolveTragedyVote(GameState source, IReadOnlyCollection<int> selectedTileIds)
+        {
+            var result = TileLandingRules.ResolveTragedy(source, selectedTileIds);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return AdvanceAfterDecision(result.State, result.Message);
+        }
+
+        public static TurnFlowResult ResolveSituationCard(GameState source)
+        {
+            var result = CardRuntimeRules.ApplyCurrentSituationCard(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return AdvanceAfterDecision(result.State, result.Message);
+        }
+
+        public static TurnFlowResult ResolveAgoraVote(GameState source, GoodType category)
+        {
+            var result = AgoraRules.ExecuteInsurrection(source, category);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
+        private static TurnFlowResult AdvanceAfterDecision(GameState state, string decisionMessage)
+        {
+            if (state == null)
+                return TurnFlowResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (state.Phase == GamePhase.GameOver)
+                return FromState(state, decisionMessage);
+            var advanced = TurnCycleRules.AdvancePlayer(state);
+            if (!advanced.Success)
+                return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
+            return FromState(advanced.State, decisionMessage);
+        }
+
+        private static TurnFlowResult FromState(
+            GameState state,
+            string message,
+            MovementResolution movement = null,
+            LandingResolution landing = null)
+        {
+            return new TurnFlowResult
+            {
+                Success = true,
+                Message = message,
+                State = state,
+                Stage = StageFor(state),
+                Movement = movement,
+                Landing = landing
+            };
+        }
+
+        private static TurnFlowStage StageForLanding(LandingResolutionKind kind)
+        {
+            switch (kind)
+            {
+                case LandingResolutionKind.NeedsResourceDecision: return TurnFlowStage.AwaitingResourceDecision;
+                case LandingResolutionKind.NeedsSituationCard: return TurnFlowStage.AwaitingSituationCard;
+                case LandingResolutionKind.NeedsBureaucracyDecision: return TurnFlowStage.AwaitingBureaucracyDecision;
+                case LandingResolutionKind.NeedsCrowdfundingDecision: return TurnFlowStage.AwaitingCrowdfundingDecision;
+                case LandingResolutionKind.NeedsTragedyDecision: return TurnFlowStage.AwaitingTragedyVote;
+                default: return TurnFlowStage.PlayerTurnReady;
+            }
+        }
+
+        private static TurnFlowStage StageFor(GameState state)
+        {
+            if (state == null) return TurnFlowStage.GameOver;
+            switch (state.Phase)
+            {
+                case GamePhase.GameOver: return TurnFlowStage.GameOver;
+                case GamePhase.AgoraCouncil: return TurnFlowStage.AwaitingAgoraCouncil;
+                case GamePhase.SpeculatorTurn when state.PendingDetentionRescue:
+                    return TurnFlowStage.AwaitingDetentionRescue;
+                case GamePhase.RoundTransition:
+                    return TurnFlowStage.RoundTransition;
+                default:
+                    return TurnFlowStage.PlayerTurnReady;
+            }
+        }
+    }
+}
