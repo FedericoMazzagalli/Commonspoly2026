@@ -75,23 +75,33 @@ namespace Commonspoly.Presentation.Board
 
         private void CreateTile(BoardTile tile)
         {
-            var tileObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tileObject.name = tile.Id.ToString("00") + "_" + tile.Code;
-            tileObject.transform.SetParent(_tileRoot, false);
-            tileObject.transform.localPosition = new Vector3(tile.X, 0f, tile.Z);
-            tileObject.transform.localRotation = Quaternion.Euler(0f, tile.Rotation, 0f);
-            tileObject.transform.localScale = new Vector3(
-                Mathf.Max(0.2f, tile.Width),
-                boardHeight,
-                Mathf.Max(0.2f, tile.Depth));
+            var tileWidth = Mathf.Max(0.2f, tile.Width);
+            var tileDepth = Mathf.Max(0.2f, tile.Depth);
+            var tileRoot = new GameObject(tile.Id.ToString("00") + "_" + tile.Code);
+            tileRoot.transform.SetParent(_tileRoot, false);
+            tileRoot.transform.localPosition = new Vector3(tile.X, 0f, tile.Z);
+            tileRoot.transform.localRotation = Quaternion.Euler(0f, tile.Rotation, 0f);
+
+            // A dark, slightly oversized lower slab creates a visible edge around each tile.
+            CreateTokenPart(tileRoot.transform, PrimitiveType.Cube, "Tile_Edge",
+                new Vector3(0f, -boardHeight * 0.20f, 0f),
+                new Vector3(tileWidth + 0.10f, boardHeight * 0.56f, tileDepth + 0.10f),
+                GetMaterial("tile_edge", new Color(0.045f, 0.075f, 0.08f)), false);
+
+            var surface = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            surface.name = "Tile_Surface";
+            surface.transform.SetParent(tileRoot.transform, false);
+            surface.transform.localPosition = new Vector3(0f, boardHeight * 0.035f, 0f);
+            surface.transform.localScale = new Vector3(
+                tileWidth, boardHeight * 0.90f, tileDepth);
 
             if (!generateColliders)
             {
-                var collider = tileObject.GetComponent<Collider>();
+                var collider = surface.GetComponent<Collider>();
                 if (collider != null) Destroy(collider);
             }
 
-            var renderer = tileObject.GetComponent<Renderer>();
+            var renderer = surface.GetComponent<Renderer>();
             renderer.sharedMaterial = GetTileMaterial(tile);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = true;
@@ -181,7 +191,7 @@ namespace Commonspoly.Presentation.Board
             var angle = sameTileIndex * Mathf.PI * 2f / Mathf.Max(1, state.Players.Count);
             var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * tokenRadius * 0.72f;
             var targetPosition = new Vector3(
-                tile.X, tokenHeight * 0.5f + boardHeight, tile.Z) + offset;
+                tile.X, boardHeight * 0.5f + 0.015f, tile.Z) + offset;
             var startPosition = targetPosition;
             var shouldAnimate = false;
 
@@ -194,25 +204,44 @@ namespace Commonspoly.Presentation.Board
                     if (previousTile != null)
                     {
                         startPosition = new Vector3(
-                            previousTile.X, tokenHeight * 0.5f + boardHeight, previousTile.Z) + offset;
+                            previousTile.X, boardHeight * 0.5f + 0.015f, previousTile.Z) + offset;
                         shouldAnimate = true;
                     }
                 }
             }
 
-            var token = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            token.name = "Token_" + player.Id;
+            var token = new GameObject("Token_" + player.Id);
             token.transform.SetParent(_tokenRoot, false);
             token.transform.localPosition = startPosition;
-            token.transform.localScale = new Vector3(tokenRadius, tokenHeight * 0.5f, tokenRadius);
 
-            var collider = token.GetComponent<Collider>();
-            if (collider != null) Destroy(collider);
+            var playerColor = ParseColor(player.Color, Color.cyan);
+            var baseMaterial = GetMaterial("token_base", new Color(0.055f, 0.075f, 0.08f));
+            var bodyMaterial = GetMaterial("player_" + player.Id, playerColor);
+            var trimMaterial = GetMaterial(
+                "player_trim_" + player.Id, Color.Lerp(playerColor, Color.white, 0.38f));
+            var headMaterial = GetMaterial(
+                "player_head_" + player.Id, Color.Lerp(playerColor, Color.white, 0.62f));
 
-            var renderer = token.GetComponent<Renderer>();
-            renderer.sharedMaterial = GetMaterial("player_" + player.Id, ParseColor(player.Color, Color.cyan));
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            renderer.receiveShadows = true;
+            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Pawn_Base",
+                new Vector3(0f, 0.055f, 0f),
+                new Vector3(tokenRadius * 1.30f, 0.055f, tokenRadius * 1.30f), baseMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Pawn_Base_Rim",
+                new Vector3(0f, 0.112f, 0f),
+                new Vector3(tokenRadius * 1.12f, 0.020f, tokenRadius * 1.12f), trimMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Capsule, "Pawn_Body",
+                new Vector3(0f, tokenHeight * 0.43f, 0f),
+                new Vector3(tokenRadius * 0.78f, tokenHeight * 0.30f, tokenRadius * 0.78f),
+                bodyMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Pawn_Collar",
+                new Vector3(0f, tokenHeight * 0.69f, 0f),
+                new Vector3(tokenRadius * 0.42f, 0.035f, tokenRadius * 0.42f),
+                trimMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Sphere, "Pawn_Head",
+                new Vector3(0f, tokenHeight * 0.88f, 0f),
+                Vector3.one * (tokenRadius * 0.72f), headMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Sphere, "Pawn_Front_Emblem",
+                new Vector3(0f, tokenHeight * 0.44f, tokenRadius * 0.305f),
+                Vector3.one * (tokenRadius * 0.20f), trimMaterial, true);
 
             if (shouldAnimate)
             {
@@ -230,28 +259,71 @@ namespace Commonspoly.Presentation.Board
                         Mathf.Max(1, state.Speculators.Count);
             var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.78f;
 
-            var token = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            token.name = "Speculator_" + speculator.Id;
-            token.transform.SetParent(_speculatorRoot, false);
-            token.transform.localPosition = new Vector3(tile.X, boardHeight + 0.34f, tile.Z) + offset;
-            token.transform.localScale = Vector3.one * 0.46f;
-
-            var collider = token.GetComponent<Collider>();
-            if (collider != null) Destroy(collider);
-
             var fallback = speculatorIndex % 2 == 0
                 ? new Color(0.88f, 0.20f, 0.12f)
                 : new Color(0.36f, 0.12f, 0.48f);
             var visualColor = ParseColor(speculator.Color, fallback);
             // The source catalog uses neutral white placeholder colors for speculators.
-            // Give those placeholders a clear antagonist color in the Unity board view.
             if (visualColor.grayscale > 0.82f)
                 visualColor = fallback;
 
-            var renderer = token.GetComponent<Renderer>();
-            renderer.sharedMaterial = GetMaterial("speculator_" + speculator.Id, visualColor);
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            renderer.receiveShadows = true;
+            var token = new GameObject("Speculator_" + speculator.Id);
+            token.transform.SetParent(_speculatorRoot, false);
+            token.transform.localPosition = new Vector3(
+                tile.X, boardHeight * 0.5f + 0.015f, tile.Z) + offset;
+
+            var darkMaterial = GetMaterial("speculator_base", new Color(0.035f, 0.025f, 0.04f));
+            var bodyMaterial = GetMaterial("speculator_" + speculator.Id, visualColor);
+            var accentMaterial = GetMaterial(
+                "speculator_accent_" + speculator.Id,
+                Color.Lerp(visualColor, new Color(1f, 0.22f, 0.12f), 0.45f));
+
+            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Speculator_Base",
+                new Vector3(0f, 0.055f, 0f),
+                new Vector3(0.34f, 0.055f, 0.34f), darkMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Speculator_Red_Ring",
+                new Vector3(0f, 0.115f, 0f),
+                new Vector3(0.29f, 0.025f, 0.29f), accentMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Capsule, "Speculator_Body",
+                new Vector3(0f, 0.34f, 0f),
+                new Vector3(0.20f, 0.25f, 0.20f), bodyMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Sphere, "Speculator_Head",
+                new Vector3(0f, 0.62f, 0f),
+                Vector3.one * 0.26f, darkMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Cube, "Speculator_Visor",
+                new Vector3(0f, 0.64f, 0.115f),
+                new Vector3(0.19f, 0.045f, 0.035f), accentMaterial, false);
+            CreateTokenPart(token.transform, PrimitiveType.Cube, "Speculator_Shoulder_Left",
+                new Vector3(-0.19f, 0.43f, 0f),
+                new Vector3(0.10f, 0.11f, 0.12f), accentMaterial, true);
+            CreateTokenPart(token.transform, PrimitiveType.Cube, "Speculator_Shoulder_Right",
+                new Vector3(0.19f, 0.43f, 0f),
+                new Vector3(0.10f, 0.11f, 0.12f), accentMaterial, true);
+        }
+
+        private static void CreateTokenPart(
+            Transform parent, PrimitiveType primitive, string objectName,
+            Vector3 localPosition, Vector3 localScale, Material material, bool castShadows)
+        {
+            var part = GameObject.CreatePrimitive(primitive);
+            part.name = objectName;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPosition;
+            part.transform.localScale = localScale;
+
+            var collider = part.GetComponent<Collider>();
+            if (collider != null)
+            {
+                if (Application.isPlaying) Destroy(collider);
+                else DestroyImmediate(collider);
+            }
+
+            var renderer = part.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = castShadows
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = castShadows;
         }
 
         private void CreateCenterDecoration()
