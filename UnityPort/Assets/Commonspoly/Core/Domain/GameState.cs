@@ -38,6 +38,8 @@ namespace Commonspoly.Core.Domain
         public int TurnsSinceLastWeatherEvent;
         public DynamicWeatherEventKind? LastWeatherKind;
         public WeatherAdvancedConfig WeatherAdvancedConfig = new WeatherAdvancedConfig();
+        public WeatherMode WeatherMode = WeatherMode.Auto;
+        public double WeatherIntensity = 0.85;
 
         public PlayerState ActivePlayer
         {
@@ -79,7 +81,9 @@ namespace Commonspoly.Core.Domain
                 ActiveWeatherEvent = ActiveWeatherEvent?.Clone(),
                 TurnsSinceLastWeatherEvent = TurnsSinceLastWeatherEvent,
                 LastWeatherKind = LastWeatherKind,
-                WeatherAdvancedConfig = WeatherAdvancedConfig?.Clone()
+                WeatherAdvancedConfig = WeatherAdvancedConfig?.Clone(),
+                WeatherMode = WeatherMode,
+                WeatherIntensity = WeatherIntensity
             };
             if (Players != null) foreach (var player in Players) copy.Players.Add(player.Clone());
             if (Speculators != null)
