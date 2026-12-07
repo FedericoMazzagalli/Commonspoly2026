@@ -95,6 +95,39 @@ namespace Commonspoly.Core.Rules
             };
         }
 
+        public static TurnFlowResult ResolvePlayerLanding(GameState source)
+        {
+            var landing = TileLandingRules.Resolve(source);
+            if (!landing.Success)
+                return TurnFlowResult.Fail(landing.ErrorCode, landing.Message, landing.State);
+
+            if (landing.Kind == LandingResolutionKind.TurnCanAdvance ||
+                landing.Kind == LandingResolutionKind.NoLandingTile)
+            {
+                var advanced = TurnCycleRules.AdvancePlayer(landing.State);
+                if (!advanced.Success)
+                    return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
+                return FromState(advanced.State, landing.Message, null, landing);
+            }
+
+            return new TurnFlowResult
+            {
+                Success = true,
+                Message = landing.Message,
+                State = landing.State,
+                Stage = StageForLanding(landing.Kind),
+                Landing = landing
+            };
+        }
+
+        public static TurnFlowResult ResolveAgoraArrival(GameState source)
+        {
+            var result = AgoraRules.ResolveArrival(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
         public static TurnFlowResult ResolveResourceDecision(GameState source, bool unlock)
         {
             var result = unlock
