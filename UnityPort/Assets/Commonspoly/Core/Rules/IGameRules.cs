@@ -17,6 +17,7 @@ namespace Commonspoly.Core.Rules
     public sealed class NewGameConfig
     {
         public uint Seed;
+        public GameMode Mode = GameMode.Solo;
         public DifficultyLevel Difficulty = DifficultyLevel.InTransition;
         public RulesetMode Ruleset = RulesetMode.Official;
         public int PlayerCount = 4;
