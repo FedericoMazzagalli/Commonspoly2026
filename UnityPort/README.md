@@ -19,6 +19,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Panel comunitario con recursos y estado de los participantes, posiciones de especuladores, legitimidad colectiva y progreso de comunalización.
 - Renderer 3D procedural con casillas, fichas de personajes, marcadores de especuladores y un marco luminoso que identifica la casilla de la persona activa.
 - Cámara de tablero interactiva para escritorio: rotación con botón derecho, desplazamiento con botón central o WASD/flechas, zoom con rueda y restablecimiento con INICIO.
+- Movimiento visual de fichas de participantes con interpolación suave, pequeño arco y pulso de escala al cambiar de casilla; la animación no altera el estado ni las reglas de dominio.
 - Pruebas EditMode para datos y transiciones centrales, más casos de movimiento: paso por SALIDA, llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
 
 ### Aún pendiente
