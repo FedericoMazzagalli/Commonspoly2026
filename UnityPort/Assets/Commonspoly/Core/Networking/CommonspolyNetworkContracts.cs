@@ -50,6 +50,8 @@ namespace Commonspoly.Core.Networking
         public string CharacterId;
         public bool Ready;
         public bool IsHost;
+        public bool Connected;
+        public long LastSeenAtUnixMilliseconds;
     }
 
     [Serializable]
@@ -63,6 +65,12 @@ namespace Commonspoly.Core.Networking
         public int Round;
         public int ActivePlayerIndex;
         public int MaxPlayers;
+        public bool IsPublic;
+        public string Difficulty;
+        public string RulesetMode;
+        public long HostHeartbeatAtUnixMilliseconds;
+        public List<string> DisconnectedUids = new List<string>();
+        public List<string> RecentChats = new List<string>();
         public List<string> MemberUids = new List<string>();
         public List<NetworkMemberInfo> Members = new List<NetworkMemberInfo>();
     }
@@ -81,7 +89,15 @@ namespace Commonspoly.Core.Networking
         public string ActiveModal;
         public string CurrentGlobalCardId;
         public string CurrentSituationCardId;
+        public string WeatherMode;
+        public int WeatherIntensityPercent;
+        public string ActiveCrisisId;
+        public int ActiveCrisisTurns;
+        public string ActiveDecisionId;
+        public int ActiveDecisionVotesCount;
+        public List<string> RecentChats = new List<string>();
         public string GameResult;
+        public string GameResultDetails;
         public List<string> TileStates = new List<string>();
         public List<NetworkPlayerSummary> Players = new List<NetworkPlayerSummary>();
         public List<NetworkSpeculatorSummary> Speculators = new List<NetworkSpeculatorSummary>();
@@ -117,6 +133,33 @@ namespace Commonspoly.Core.Networking
         public int ExpectedStateVersion;
         public NetworkActionKind Kind;
         public string PayloadJson;
+    }
+
+    [Serializable]
+    public sealed class NetworkRoomAction
+    {
+        public string ActionId;
+        public string Uid;
+        public string HostUid;
+        public string DisplayAlias;
+        public NetworkActionKind Kind;
+        public string PayloadText;
+        public int TargetRound;
+        public bool Processed;
+        public long CreatedAtUnixMilliseconds;
+    }
+
+    public interface ICommonspolyRoomTransport : ICommonspolyTransport
+    {
+        void CreateRoom(NetworkRoomDescriptor room);
+        void JoinRoomByCode(string roomCode);
+        void UpdateMemberSelection(string characterId, bool ready);
+        void SendHostHeartbeat();
+        void ClaimHost(string newHostUid);
+        void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed);
+        void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions);
+        void MarkActionProcessed(string actionId);
+        void UpdateDisconnectedMembers(IList<string> disconnectedUids);
     }
 
     public interface ICommonspolyTransport
