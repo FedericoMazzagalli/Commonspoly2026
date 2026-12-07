@@ -91,6 +91,18 @@ namespace Commonspoly.Core.Rules
             };
         }
 
+        public static UnlockCostBreakdown GetEffectiveUnlockCost(
+            BoardTile tile, PlayerState player, GameState state)
+        {
+            if (state == null)
+                return GetEffectiveUnlockCost(tile, player, RulesetMode.Official);
+            var crisisDelta = CrisisRules.AffectsTile(tile, state.ActiveCrisis)
+                ? state.ActiveCrisis.UnlockCostDelta : 0;
+            var weatherDelta = DynamicWeatherRules.AffectsTile(tile, state.ActiveWeatherEvent)
+                ? state.ActiveWeatherEvent.UnlockCostDelta : 0;
+            return GetEffectiveUnlockCost(tile, player, state.Ruleset, crisisDelta, weatherDelta);
+        }
+
         public static ResourceActionResult UnlockCurrentTile(GameState source)
         {
             if (source == null) return Fail("STATE_NULL", "No hay partida cargada.", null);
@@ -106,7 +118,7 @@ namespace Commonspoly.Core.Rules
             if (sourceTile.State != GoodState.Private && sourceTile.State != GoodState.Public)
                 return Fail("ALREADY_COMMON", "El bien ya está en estado Común.", source);
 
-            var cost = GetEffectiveUnlockCost(sourceTile, active, source.Ruleset);
+            var cost = GetEffectiveUnlockCost(sourceTile, active, source);
             if (active.Wellness < cost.EffectiveCost)
                 return Fail("INSUFFICIENT_WELLNESS", "No hay suficiente Bienestar para desprivatizar este bien.", source);
 
@@ -194,7 +206,7 @@ namespace Commonspoly.Core.Rules
 
             if (tile != null && tile.State == GoodState.Public)
             {
-                var reward = GetEffectiveResourceReward(tile, player, 1, 1, next.Ruleset);
+                var reward = GetEffectiveResourceReward(tile, player, 1, 1, next);
                 wellnessReward = reward.Wellness;
                 legitimacyReward = reward.Legitimacy;
                 player.Wellness += wellnessReward;
@@ -238,6 +250,19 @@ namespace Commonspoly.Core.Rules
                 Math.Max(1, baseWellness + crisisDelta + weatherDelta + extraWellness),
                 Math.Max(1, baseLegitimacy + (crisisDelta > 0 ? 1 : 0) + (weatherDelta > 0 ? 1 : 0) + extraLegitimacy)
             );
+        }
+
+        public static (int Wellness, int Legitimacy) GetEffectiveResourceReward(
+            BoardTile tile, PlayerState player, int baseWellness, int baseLegitimacy, GameState state)
+        {
+            if (state == null)
+                return GetEffectiveResourceReward(tile, player, baseWellness, baseLegitimacy, RulesetMode.Official);
+            var crisisDelta = CrisisRules.AffectsTile(tile, state.ActiveCrisis)
+                ? state.ActiveCrisis.CommonYieldDelta : 0;
+            var weatherDelta = DynamicWeatherRules.AffectsTile(tile, state.ActiveWeatherEvent)
+                ? state.ActiveWeatherEvent.ResourceYieldDelta : 0;
+            return GetEffectiveResourceReward(
+                tile, player, baseWellness, baseLegitimacy, state.Ruleset, crisisDelta, weatherDelta);
         }
 
         private static ResourceActionResult Fail(string code, string message, GameState state)
