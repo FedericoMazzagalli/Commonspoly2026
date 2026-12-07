@@ -3,6 +3,7 @@ using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Randomness;
 using Commonspoly.Core.Rules;
+using Commonspoly.Core.Data;
 using NUnit.Framework;
 
 namespace Commonspoly.Tests
@@ -113,6 +114,89 @@ namespace Commonspoly.Tests
             Assert.AreEqual(3, state.Players.Count(p => p.Controller == ControllerType.Bot));
             Assert.AreEqual(2, state.Speculators.Count);
             Assert.IsTrue(new BasicGameRules().ValidateState(state).Success);
+        }
+
+        private static GameState CreateCardTestState()
+        {
+            var players = OfficialCharacterCatalog.CreateCharacters();
+            return new GameState
+            {
+                Round = 1,
+                Players = players.Take(4).ToList(),
+                ActivePlayerIndex = 0,
+                Tiles = BoardInitializationRules.CreateDifficultyBoard(new InitialDifficultyRolls())
+            };
+        }
+
+        [Test]
+        public void EveryGlobalCardHasAnExecutableEffect()
+        {
+            foreach (var card in CardCatalog.GlobalCards)
+            {
+                var state = CreateCardTestState();
+                var result = CardEffectEngine.ApplyGlobal(state, card.Id);
+                Assert.IsTrue(result.Applied, "Global effect missing: " + card.Id);
+                Assert.IsNotEmpty(result.Message, "Global message missing: " + card.Id);
+            }
+        }
+
+        [Test]
+        public void EverySituationCardHasAnExecutableEffect()
+        {
+            foreach (var card in CardCatalog.SituationCards)
+            {
+                var state = CreateCardTestState();
+                var result = CardEffectEngine.ApplySituation(state, state.Players[0].Id, card.Id);
+                Assert.IsTrue(result.Applied, "Situation effect missing: " + card.Id);
+                Assert.IsNotEmpty(result.Message, "Situation message missing: " + card.Id);
+            }
+        }
+
+        [Test]
+        public void GlobalHeatwaveRequiresThreeCommonEnvironmentGoods()
+        {
+            var state = CreateCardTestState();
+            foreach (var tile in state.Tiles) tile.State = GoodState.Private;
+            var before = state.Players.Select(p => p.Wellness).ToArray();
+            var failed = CardEffectEngine.ApplyGlobal(state, "g_clima");
+            Assert.AreEqual("fail", failed.OutcomeKey);
+            CollectionAssert.AreEqual(before, state.Players.Select(p => p.Wellness).ToArray());
+
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Environment).Take(3))
+                tile.State = GoodState.Common;
+            var success = CardEffectEngine.ApplyGlobal(state, "g_clima");
+            Assert.AreEqual("success", success.OutcomeKey);
+            Assert.AreEqual(before[0] + 1, state.Players[0].Wellness);
+        }
+
+        [Test]
+        public void SituationRaidAppliesCitizenshipBranch()
+        {
+            var state = CreateCardTestState();
+            var nonCitizen = state.Players.First(p => !p.HasCitizenship);
+            var citizen = state.Players.First(p => p.HasCitizenship);
+            var nonCitizenBefore = nonCitizen.Wellness;
+            var citizenBefore = citizen.Legitimacy;
+
+            var first = CardEffectEngine.ApplySituation(state, nonCitizen.Id, "sit_redada");
+            var second = CardEffectEngine.ApplySituation(state, citizen.Id, "sit_redada");
+
+            Assert.AreEqual("noCitizen", first.OutcomeKey);
+            Assert.AreEqual(Math.Max(1, nonCitizenBefore - 2), nonCitizen.Wellness);
+            Assert.AreEqual("citizen", second.OutcomeKey);
+            Assert.AreEqual(citizenBefore + 1, citizen.Legitimacy);
+        }
+
+        [Test]
+        public void CardDeckUtilityReturnsEachCardExactlyOnce()
+        {
+            var rng = new DeterministicRandom(123456u);
+            var ids = CardDeckUtility.CreateShuffledIds(CardCatalog.GlobalCards, rng);
+            Assert.AreEqual(CardCatalog.GlobalCards.Count, ids.Count);
+            Assert.AreEqual(ids.Count, ids.Distinct().Count());
+            var drawn = CardDeckUtility.Draw(CardCatalog.GlobalCards, ids, 0, rng);
+            Assert.AreEqual(ids[0], drawn.Card.Id);
+            Assert.AreEqual(1, drawn.NextCursor);
         }
 
         [Test]
