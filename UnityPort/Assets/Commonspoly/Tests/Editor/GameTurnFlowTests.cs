@@ -161,6 +161,70 @@ namespace Commonspoly.Tests
 
 
 
+
+        [Test]
+        public void StayInAgora_ConsumesOneWellnessAddsReputationAndAdvances()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            var active = state.ActivePlayer;
+            active.Position = 100;
+            active.InAgora = true;
+            active.RoundsInAgora = 1;
+            active.Wellness = 1;
+            active.NeighborhoodReputation = 0;
+
+            var result = rules.StayInAgora(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(1, result.State.Players[0].Wellness,
+                "Wellness cannot fall below one.");
+            Assert.AreEqual(2, result.State.Players[0].RoundsInAgora);
+            Assert.AreEqual(1, result.State.Players[0].NeighborhoodReputation);
+            Assert.AreEqual(1, state.Players[0].Wellness,
+                "The source state must remain unchanged.");
+            Assert.AreEqual(1, state.Players[0].RoundsInAgora);
+        }
+
+        [Test]
+        public void StayInAgora_RejectsParticipantsOutsideAgoraAndWrongPhase()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+
+            var notInside = rules.StayInAgora(state);
+            Assert.IsFalse(notInside.Success);
+            Assert.AreEqual("ACTIVE_PLAYER_NOT_IN_AGORA", notInside.ErrorCode);
+
+            state.ActivePlayer.Position = 100;
+            state.ActivePlayer.InAgora = true;
+            state.Phase = GamePhase.TileActionDecision;
+            var wrongPhase = rules.StayInAgora(state);
+            Assert.IsFalse(wrongPhase.Success);
+            Assert.AreEqual("INVALID_PHASE", wrongPhase.ErrorCode);
+        }
+
+        [Test]
+        public void StayInAgora_LastParticipantMovesGameIntoRoundTransition()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            state.Speculators.Clear();
+            state.ActivePlayerIndex = state.Players.Count - 1;
+            state.ActivePlayer.Position = 100;
+            state.ActivePlayer.InAgora = true;
+            state.ActivePlayer.RoundsInAgora = 2;
+
+            var result = rules.StayInAgora(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.RoundTransition, result.Stage);
+            Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
+            Assert.AreEqual(1, result.State.Players[result.State.Players.Count - 1].RoundsInAgora);
+        }
+
         [Test]
         public void ResolvePlayerLanding_CommonGoodAppliesBenefitAndAdvances()
         {
