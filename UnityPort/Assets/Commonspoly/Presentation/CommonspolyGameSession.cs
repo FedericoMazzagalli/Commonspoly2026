@@ -509,8 +509,12 @@ namespace Commonspoly.Presentation
             var privateCount = resources.Count(t => t.State == GoodState.Private);
             var publicCount = resources.Count(t => t.State == GoodState.Public);
             var commonCount = resources.Count(t => t.State == GoodState.Common);
+            var totalTransformable = resources.Count;
+            var communalProgress = totalTransformable == 0 ? 1f :
+                (float)commonCount / totalTransformable;
             GUILayout.Label("Bienes transformables · Privados " + privateCount +
                             " / Públicos " + publicCount + " / Comunes " + commonCount);
+            GUILayout.Label("Avance de comunalización: " + (communalProgress * 100f).ToString("0") + "%");
             GUILayout.Label("Legitimidad colectiva: " + State.Players.Sum(p => p.Legitimacy) +
                             " / " + (State.Players.Count * 10));
             if (State.Speculators.Count > 0)
