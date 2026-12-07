@@ -163,6 +163,8 @@ namespace Commonspoly.Core.Networking
                 case WeatherMode.Rain: return "RAIN";
                 case WeatherMode.Snow: return "SNOW";
                 case WeatherMode.Sunny: return "SUNNY";
+                case WeatherMode.Drought: return "DROUGHT";
+                case WeatherMode.Temperate: return "TEMPERATE";
                 default: return "AUTO";
             }
         }
