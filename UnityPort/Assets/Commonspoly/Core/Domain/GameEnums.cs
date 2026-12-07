@@ -9,4 +9,5 @@ namespace Commonspoly.Core.Domain
     public enum RulesetMode { Official, Expanded }
     public enum GamePhase { Title, Setup, GlobalCard, PlayerTurnReady, DiceRolling, MoveAnimating, TileActionDecision, AgoraCouncil, SpeculatorTurn, RoundTransition, GameOver }
     public enum GameResult { None, Victory, Defeat }
+    public enum GameMode { Solo, LocalMultiplayer, OnlineMultiplayer }
 }
