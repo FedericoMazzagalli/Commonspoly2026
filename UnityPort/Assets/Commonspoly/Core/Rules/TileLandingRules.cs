@@ -171,6 +171,8 @@ namespace Commonspoly.Core.Rules
             var candidateIds = new HashSet<int>(source.Tiles
                 .Where(t => t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon)
                 .Select(t => t.Id));
+            if (candidateIds.Count == 0)
+                return Fail("NO_TRAGEDY_TARGETS", "No quedan bienes comunes elegibles para privatizar.", source);
             var selectedIds = new HashSet<int>(selectedTileIds);
             var requiredCount = Math.Min(3, candidateIds.Count);
 
