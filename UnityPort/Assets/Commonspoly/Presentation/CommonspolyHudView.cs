@@ -4,6 +4,7 @@ using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Commonspoly.Presentation
@@ -31,6 +32,10 @@ namespace Commonspoly.Presentation
         private bool _compactLayout;
         private int _mobileTab;
         private int _nextTabIndex;
+        private readonly System.Collections.Generic.List<Button> _navigableButtons = new System.Collections.Generic.List<Button>();
+        private int _gamepadSelection = -1;
+        private Vector2 _lastGamepadDirection;
+        private float _nextGamepadRepeatTime;
 
         public bool IsAvailable => _root != null;
 
@@ -84,6 +89,8 @@ namespace Commonspoly.Presentation
                 _compactLayout = compact;
                 Render();
             }
+
+            UpdateGamepadNavigation();
         }
 
         public void Render()
@@ -101,6 +108,8 @@ namespace Commonspoly.Presentation
             _compactLayout = Screen.width < 900 || Screen.width < Screen.height;
             _root.Clear();
             _nextTabIndex = 0;
+            _navigableButtons.Clear();
+            _gamepadSelection = -1;
             _root.style.backgroundColor = Color.clear;
 
             BuildTopBar(state);
@@ -132,6 +141,73 @@ namespace Commonspoly.Presentation
             }
 
             BuildCameraHint();
+            CacheNavigableButtons();
+        }
+
+        private void CacheNavigableButtons()
+        {
+            _navigableButtons.Clear();
+            if (_root == null) return;
+            _navigableButtons.AddRange(_root.Query<Button>().ToList());
+            if (_navigableButtons.Count > 0)
+            {
+                _gamepadSelection = Mathf.Clamp(_gamepadSelection, 0, _navigableButtons.Count - 1);
+                _navigableButtons[_gamepadSelection].Focus();
+            }
+        }
+
+        private void UpdateGamepadNavigation()
+        {
+            if (_root == null || _navigableButtons.Count == 0) return;
+            var gamepad = Gamepad.current;
+            if (gamepad == null) return;
+
+            var direction = gamepad.dpad.ReadValue();
+            if (direction.sqrMagnitude < 0.25f)
+                direction = gamepad.leftStick.ReadValue();
+
+            var vertical = Mathf.Abs(direction.y) > 0.55f;
+            var horizontal = Mathf.Abs(direction.x) > 0.55f;
+            if (vertical || horizontal)
+            {
+                var repeat = Time.unscaledTime >= _nextGamepadRepeatTime;
+                var changedDirection = Vector2.Dot(direction.normalized, _lastGamepadDirection.normalized) < 0.8f;
+                if (repeat || changedDirection)
+                {
+                    if (vertical)
+                        MoveGamepadFocus(direction.y > 0 ? -1 : 1);
+                    else if (_compactLayout)
+                    {
+                        _mobileTab = direction.x > 0 ? 1 : 0;
+                        ApplyMobileTab();
+                    }
+                    _nextGamepadRepeatTime = Time.unscaledTime + 0.22f;
+                    _lastGamepadDirection = direction;
+                }
+            }
+            else
+            {
+                _lastGamepadDirection = Vector2.zero;
+                _nextGamepadRepeatTime = 0f;
+            }
+
+            if (gamepad.buttonSouth.wasPressedThisFrame && _gamepadSelection >= 0 &&
+                _gamepadSelection < _navigableButtons.Count)
+                _navigableButtons[_gamepadSelection].clickable?.SimulateSingleClick();
+
+            if (gamepad.buttonEast.wasPressedThisFrame && _compactLayout)
+            {
+                _mobileTab = 1 - _mobileTab;
+                ApplyMobileTab();
+            }
+        }
+
+        private void MoveGamepadFocus(int delta)
+        {
+            if (_navigableButtons.Count == 0) return;
+            _gamepadSelection = (_gamepadSelection + delta + _navigableButtons.Count) %
+                                _navigableButtons.Count;
+            _navigableButtons[_gamepadSelection].Focus();
         }
 
         private void BuildTopBar(GameState state)
