@@ -99,12 +99,24 @@ namespace Commonspoly.Core.Rules
                 return Fail("NO_SITUATION_CARD", "No hay una carta de situación pendiente.", source);
 
             var next = source.DeepClone();
-            var playerId = next.ActivePlayer.Id;
+            var activePlayer = next.ActivePlayer;
+            var playerId = activePlayer.Id;
             var cardId = next.CurrentSituationCardId;
+            var previousWellness = activePlayer.Wellness;
+            var previousLegitimacy = activePlayer.Legitimacy;
             var effect = CardEffectEngine.ApplySituation(next, playerId, cardId);
             if (!effect.Applied)
                 return new CardFlowResult { Success = false, ErrorCode = "UNKNOWN_SITUATION_CARD", Message = effect.Message, State = source };
             var card = CardCatalog.SituationCards.Find(c => c.Id == cardId);
+            var random = new DeterministicRandom(next.RandomState);
+            WeatherRules.ApplySituationCardClimateModifier(
+                next,
+                next.ActivePlayer,
+                previousWellness,
+                previousLegitimacy,
+                effect,
+                random);
+            next.RandomState = random.State;
             next.CurrentSituationCardId = null;
             return new CardFlowResult
             {
