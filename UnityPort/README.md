@@ -16,7 +16,8 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Acciones de recursos, reputación, casillas especiales, especuladores, ciclo de ronda y reglas de victoria.
 - `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes, entrada al Ágora, avance de turno, rescates, fin de ronda y carta global; expuesto a través de `IGameRules` / `BasicGameRules`.
 - `CommonspolyGameSession`: el HUD de prototipo resuelve aterrizajes y decisiones a través de la fachada; la selección de Tragedia exige los objetivos exactos, maneja turnos detenidos sin movimiento y permite a personas y bots sostener el Ágora.
-- HUD IMGUI reorganizado en barra superior, panel comunitario y centro de decisiones: indicadores de ronda/clima/fase, métricas de participantes, barras de comunalización y legitimidad, cartas y paneles contextuales de votaciones, rescates y acciones.
+- Interfaz runtime con UI Toolkit (`CommonspolyHudView`): barra superior, panel comunitario y centro de decisiones, con métricas, barras de progreso, cartas y controles para votaciones, rescates y acciones.
+- La interfaz se adapta a pantallas compactas mediante pestañas Comunidad/Decisiones y se conecta a la sesión sin alterar las reglas del núcleo. `UIDocument` y `PanelSettings` se inicializan en tiempo de ejecución; el HUD IMGUI queda como fallback.
 - Renderer 3D procedural con casillas en capas y bordes oscuros, peones de participantes con base/cuerpo/cabeza y emblema, figuras diferenciadas de especuladores y un marco luminoso para la casilla activa. Los modelos son geometría provisional generada por código, no arte final.
 - Cámara de tablero interactiva para escritorio: rotación con botón derecho, desplazamiento con botón central o WASD/flechas, zoom con rueda y restablecimiento con INICIO.
 - Movimiento visual de fichas de participantes con interpolación suave, pequeño arco y pulso de escala al cambiar de casilla; la animación no altera el estado ni las reglas de dominio.
@@ -25,7 +26,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 ### Aún pendiente
 - Ejecutar importación y compilación en Unity Editor.
 - Ejecutar realmente las pruebas EditMode y corregir cualquier diferencia detectada.
-- Sustituir el HUD IMGUI de prototipo por una interfaz de producción en UI Toolkit o UGUI, con navegación por teclado/control, accesibilidad y localización.
+- Completar navegación de foco para teclado/gamepad, accesibilidad, localización y estilos externos USS/UXML; la interfaz UI Toolkit actual es funcional pero sigue siendo una primera versión procedural.
 - Terminar portabilidad de reglas ampliadas: crisis dinámicas, clima avanzado, eventos, reputación contextual, votaciones vecinales, logros, estadísticas y replay.
 - Completar toma de decisiones de IA y el bucle completo de interfaz.
 - Implementar networking autoritativo, salas, reconexión, chat y persistencia multiplataforma.
