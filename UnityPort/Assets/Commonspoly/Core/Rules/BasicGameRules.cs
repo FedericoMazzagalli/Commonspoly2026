@@ -117,8 +117,7 @@ namespace Commonspoly.Core.Rules
 
         public RuleResult TryAdvanceTurn(GameState state)
         {
-            if (state == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
-            return RuleResult.Fail("NOT_IMPLEMENTED", "El ciclo de turnos, especuladores y rondas aún está en migración.", state);
+            return TurnCycleRules.AdvancePlayer(state);
         }
 
         public RuleResult ValidateState(GameState state)
