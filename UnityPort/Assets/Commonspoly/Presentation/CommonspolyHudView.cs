@@ -1,0 +1,695 @@
+using System;
+using System.Linq;
+using Commonspoly.Core.Data;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Commonspoly.Presentation
+{
+    /// <summary>
+    /// Runtime UI Toolkit overlay for desktop, Steam Deck and touch-sized displays.
+    /// It only presents state and forwards player intent to CommonspolyGameSession.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class CommonspolyHudView : MonoBehaviour
+    {
+        private static readonly Color PanelColor = new Color(0.035f, 0.055f, 0.065f, 0.96f);
+        private static readonly Color CardColor = new Color(0.075f, 0.105f, 0.115f, 1f);
+        private static readonly Color AccentColor = new Color(0.20f, 0.82f, 0.65f, 1f);
+        private static readonly Color TextColor = new Color(0.91f, 0.95f, 0.94f, 1f);
+        private static readonly Color MutedColor = new Color(0.63f, 0.72f, 0.72f, 1f);
+
+        private CommonspolyGameSession _session;
+        private UIDocument _document;
+        private PanelSettings _runtimePanelSettings;
+        private VisualElement _root;
+        private VisualElement _communityPanel;
+        private VisualElement _actionPanel;
+        private VisualElement _mobileTabs;
+        private bool _compactLayout;
+        private int _mobileTab;
+
+        public bool IsAvailable => _root != null;
+
+        public void Initialize(CommonspolyGameSession session)
+        {
+            _session = session;
+            EnsureDocument();
+            Render();
+        }
+
+        private void EnsureDocument()
+        {
+            _document = GetComponent<UIDocument>();
+            if (_document == null)
+                _document = gameObject.AddComponent<UIDocument>();
+
+            if (_document.panelSettings == null)
+            {
+                _runtimePanelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+                _runtimePanelSettings.name = "Commonspoly_RuntimePanelSettings";
+                _document.panelSettings = _runtimePanelSettings;
+            }
+
+            _document.sortOrder = 20;
+            _root = _document.rootVisualElement;
+            if (_root == null) return;
+
+            _root.pickingMode = PickingMode.Position;
+            _root.style.position = Position.Absolute;
+            _root.style.left = 0;
+            _root.style.right = 0;
+            _root.style.top = 0;
+            _root.style.bottom = 0;
+            _root.style.flexGrow = 1;
+        }
+
+        private void Update()
+        {
+            if (_root == null || _session == null) return;
+            var compact = Screen.width < 900;
+            if (compact != _compactLayout)
+            {
+                _compactLayout = compact;
+                Render();
+            }
+        }
+
+        public void Render()
+        {
+            if (_session == null) return;
+            if (_root == null)
+            {
+                EnsureDocument();
+                if (_root == null) return;
+            }
+
+            var state = _session.State;
+            if (state == null) return;
+
+            _compactLayout = Screen.width < 900;
+            _root.Clear();
+            _root.style.backgroundColor = Color.clear;
+
+            BuildTopBar(state);
+
+            if (state.Phase == GamePhase.GameOver)
+            {
+                BuildGameOver(state);
+                BuildCameraHint();
+                return;
+            }
+
+            _communityPanel = BuildPanel("COMMUNITY_PANEL");
+            BuildCommunityContents(_communityPanel, state);
+            _actionPanel = BuildPanel("ACTION_PANEL");
+            BuildActionContents(_actionPanel, state);
+
+            _root.Add(_communityPanel);
+            _root.Add(_actionPanel);
+
+            if (_compactLayout)
+            {
+                BuildMobileTabs();
+                ApplyMobileTab();
+            }
+            else
+            {
+                _communityPanel.style.display = DisplayStyle.Flex;
+                _actionPanel.style.display = DisplayStyle.Flex;
+            }
+
+            BuildCameraHint();
+        }
+
+        private void BuildTopBar(GameState state)
+        {
+            var header = new VisualElement();
+            header.name = "CommonspolyTopBar";
+            header.style.position = Position.Absolute;
+            header.style.left = 12;
+            header.style.right = 12;
+            header.style.top = 10;
+            header.style.height = 76;
+            header.style.paddingLeft = 14;
+            header.style.paddingRight = 14;
+            header.style.paddingTop = 8;
+            header.style.paddingBottom = 7;
+            header.style.backgroundColor = PanelColor;
+            header.style.borderBottomWidth = 2;
+            header.style.borderBottomColor = AccentColor;
+            header.style.flexDirection = FlexDirection.Row;
+            header.style.alignItems = Align.Center;
+
+            var identity = new VisualElement();
+            identity.style.width = new Length(22, LengthUnit.Percent);
+            identity.Add(MakeLabel("COMMONSPOLY", 20, true, TextColor));
+            identity.Add(MakeLabel("JUEGO COOPERATIVO", 10, true, AccentColor));
+            header.Add(identity);
+
+            var metrics = new VisualElement();
+            metrics.style.flexDirection = FlexDirection.Row;
+            metrics.style.flexGrow = 1;
+            metrics.style.justifyContent = Justify.SpaceAround;
+            metrics.Add(MakeMetric("RONDA", state.Round + " / 20"));
+            metrics.Add(MakeMetric("MODO", state.Mode.ToString()));
+            metrics.Add(MakeMetric("DIFICULTAD", state.Difficulty.ToString()));
+            metrics.Add(MakeMetric("REGLAS", state.Ruleset.ToString()));
+            header.Add(metrics);
+
+            var active = state.ActivePlayer == null ? "—" : state.ActivePlayer.Name;
+            var turn = new VisualElement();
+            turn.style.width = new Length(22, LengthUnit.Percent);
+            turn.Add(MakeLabel("TURNO ACTUAL", 10, true, MutedColor));
+            turn.Add(MakeLabel(active, 15, true, TextColor));
+            header.Add(turn);
+
+            var atmosphere = MakeLabel(GetAtmosphereSummary(state), 10, false, MutedColor);
+            atmosphere.style.position = Position.Absolute;
+            atmosphere.style.left = 14;
+            atmosphere.style.bottom = 4;
+            atmosphere.style.right = 180;
+            header.Add(atmosphere);
+
+            var phase = MakeLabel(GetPhaseLabel(state.Phase), 10, true, AccentColor);
+            phase.style.position = Position.Absolute;
+            phase.style.right = 14;
+            phase.style.bottom = 4;
+            header.Add(phase);
+
+            _root.Add(header);
+        }
+
+        private VisualElement BuildPanel(string name)
+        {
+            var panel = new VisualElement();
+            panel.name = name;
+            panel.style.position = Position.Absolute;
+            panel.style.top = 98;
+            panel.style.bottom = 40;
+            panel.style.paddingLeft = 12;
+            panel.style.paddingRight = 12;
+            panel.style.paddingTop = 12;
+            panel.style.paddingBottom = 12;
+            panel.style.backgroundColor = PanelColor;
+            panel.style.borderTopLeftRadius = 10;
+            panel.style.borderTopRightRadius = 10;
+            panel.style.borderBottomLeftRadius = 10;
+            panel.style.borderBottomRightRadius = 10;
+            panel.style.overflow = Overflow.Hidden;
+
+            if (_compactLayout)
+            {
+                panel.style.left = 12;
+                panel.style.right = 12;
+                panel.style.width = StyleKeyword.Auto;
+                panel.style.bottom = 70;
+            }
+            else if (name == "COMMUNITY_PANEL")
+            {
+                panel.style.left = 12;
+                panel.style.width = new Length(25, LengthUnit.Percent);
+                panel.style.maxWidth = 370;
+                panel.style.minWidth = 285;
+            }
+            else
+            {
+                panel.style.right = 12;
+                panel.style.width = new Length(28, LengthUnit.Percent);
+                panel.style.maxWidth = 410;
+                panel.style.minWidth = 310;
+            }
+
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.name = name + "_SCROLL";
+            scroll.style.flexGrow = 1;
+            panel.Add(scroll);
+            return panel;
+        }
+
+        private static VisualElement GetScrollContent(VisualElement panel)
+        {
+            return panel[0] is ScrollView scroll ? scroll.contentContainer : panel;
+        }
+
+        private void BuildCommunityContents(VisualElement panel, GameState state)
+        {
+            var content = GetScrollContent(panel);
+            content.Add(MakeLabel("COMUNIDAD", 17, true, AccentColor));
+
+            var active = state.ActivePlayer;
+            if (active != null)
+            {
+                var activeCard = MakeCard();
+                activeCard.Add(MakeLabel("PERSONA ACTIVA", 10, true, AccentColor));
+                activeCard.Add(MakeLabel(active.Name + " · " + active.Controller, 15, true, TextColor));
+                activeCard.Add(MakeLabel("Casilla " + active.Position +
+                    (active.InAgora ? " · Ágora" : string.Empty) +
+                    (active.IsDetained ? " · Detenida " + active.DetentionRoundsLeft : string.Empty),
+                    11, false, MutedColor));
+                var statRow = new VisualElement();
+                statRow.style.flexDirection = FlexDirection.Row;
+                statRow.style.justifyContent = Justify.SpaceBetween;
+                statRow.Add(MakeMetric("BIENESTAR", active.Wellness.ToString()));
+                statRow.Add(MakeMetric("LEGITIMIDAD", active.Legitimacy.ToString()));
+                statRow.Add(MakeMetric("REPUTACIÓN", active.NeighborhoodReputation.ToString()));
+                activeCard.Add(statRow);
+                activeCard.Add(MakeLabel("Cuidados " + active.Care + " · Ocupación " + active.Occupy +
+                    " · Compartir " + active.Share + " · Regeneración " + active.Regenerate,
+                    10, false, MutedColor));
+                content.Add(activeCard);
+            }
+
+            content.Add(MakeLabel("PARTICIPANTES", 13, true, TextColor));
+            foreach (var player in state.Players)
+            {
+                var isActive = active != null && player.Id == active.Id;
+                var row = MakeCard();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                var identity = new VisualElement();
+                identity.style.flexGrow = 1;
+                identity.Add(MakeLabel((isActive ? "▶ " : string.Empty) + player.Name,
+                    12, isActive, isActive ? AccentColor : TextColor));
+                identity.Add(MakeLabel(player.InAgora ? "EN ÁGORA" :
+                    player.IsDetained ? "DETENIDA · " + player.DetentionRoundsLeft : player.Controller.ToString(),
+                    9, false, MutedColor));
+                row.Add(identity);
+                row.Add(MakeLabel("B " + player.Wellness + "   L " + player.Legitimacy +
+                    "   R " + player.NeighborhoodReputation, 10, true, TextColor));
+                content.Add(row);
+            }
+
+            var resources = state.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry).ToList();
+            var privateCount = resources.Count(t => t.State == GoodState.Private);
+            var publicCount = resources.Count(t => t.State == GoodState.Public);
+            var commonCount = resources.Count(t => t.State == GoodState.Common);
+            content.Add(MakeLabel("BIENES Y COMUNALIZACIÓN", 13, true, TextColor));
+            content.Add(MakeLabel("Privados " + privateCount + " · Públicos " + publicCount +
+                " · Comunes " + commonCount, 11, false, MutedColor));
+            content.Add(MakeProgress("Comunalización",
+                resources.Count == 0 ? 1f : (float)commonCount / resources.Count,
+                (resources.Count == 0 ? 100f : 100f * commonCount / resources.Count).ToString("0") + "%"));
+
+            var totalLegitimacy = state.Players.Sum(p => p.Legitimacy);
+            var targetLegitimacy = Mathf.Max(1, state.Players.Count * 10);
+            content.Add(MakeProgress("Legitimidad colectiva",
+                Mathf.Clamp01((float)totalLegitimacy / targetLegitimacy),
+                totalLegitimacy + " / " + targetLegitimacy));
+
+            if (state.Speculators != null && state.Speculators.Count > 0)
+            {
+                content.Add(MakeLabel("ESPECULADORES", 13, true, TextColor));
+                foreach (var speculator in state.Speculators)
+                    content.Add(MakeLabel(speculator.Name + " · casilla " + speculator.Position,
+                        11, false, MutedColor));
+            }
+
+            if (state.NeighborhoodDecision != null)
+            {
+                content.Add(MakeLabel(state.NeighborhoodDecision.Title, 13, true, AccentColor));
+                var ratio = state.NeighborhoodDecision.TrustAccumulated /
+                            Math.Max(0.01, state.NeighborhoodDecision.RequiredTrust);
+                content.Add(MakeProgress("Quórum vecinal", (float)ratio,
+                    state.NeighborhoodDecision.TrustAccumulated.ToString("0.00") + " / " +
+                    state.NeighborhoodDecision.RequiredTrust.ToString("0.0")));
+                content.Add(MakeLabel("Votos emitidos: " + state.NeighborhoodDecision.VotesCast.Count,
+                    10, false, MutedColor));
+            }
+        }
+
+        private void BuildActionContents(VisualElement panel, GameState state)
+        {
+            var content = GetScrollContent(panel);
+            content.Add(MakeLabel("CENTRO DE DECISIONES", 17, true, AccentColor));
+            content.Add(MakeLabel(GetDecisionHeading(state), 15, true, TextColor));
+            content.Add(MakeCardWithText(_session.StatusMessage));
+            var choice = _session.PendingChoiceName;
+
+            if (state.Phase == GamePhase.GlobalCard)
+            {
+                var card = CardCatalog.GlobalCards.Find(c => c.Id == state.CurrentGlobalCardId);
+                if (card != null)
+                    content.Add(MakeCardWithText(card.Title, card.Description));
+                content.Add(MakeButton("APLICAR CARTA GLOBAL",
+                    _session.UiAcknowledgeGlobalCard, true));
+            }
+            else if (choice == "NeighborhoodVote")
+            {
+                content.Add(MakeCardWithText("CONSULTA VECINAL",
+                    "Tu reputación determina el peso y la confianza de este voto."));
+                content.Add(MakeButton("EMITIR VOTO", _session.UiResolveNeighborhoodVote, true));
+            }
+            else if (choice == "Resource")
+            {
+                content.Add(MakeCardWithText("DECISIÓN SOBRE EL BIEN",
+                    "Elegí si avanzar con la desprivatización y comunalización del recurso."));
+                content.Add(MakeButton("DESPRIVATIZAR / COMUNALIZAR",
+                    () => _session.UiResolveResourceDecision(true), true));
+                content.Add(MakeButton("PASAR",
+                    () => _session.UiResolveResourceDecision(false), false));
+            }
+            else if (choice == "Situation")
+            {
+                var card = CardCatalog.SituationCards.Find(c => c.Id == state.CurrentSituationCardId);
+                if (card != null)
+                    content.Add(MakeCardWithText(card.Title, card.Description, card.ImpactText));
+                content.Add(MakeButton("RESOLVER SITUACIÓN",
+                    _session.UiResolveSituationCard, true));
+            }
+            else if (choice == "Bureaucracy")
+            {
+                content.Add(MakeCardWithText("BUROCRACIA",
+                    "Elegí un bien privado para aplicar la acción."));
+                foreach (var tile in state.Tiles.Where(t =>
+                    (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
+                    t.State == GoodState.Private))
+                {
+                    var tileId = tile.Id;
+                    content.Add(MakeButton(tile.DisplayName + " · #" + tile.Id,
+                        () => _session.UiResolveBureaucracy(tileId), false));
+                }
+                content.Add(MakeButton("PASAR", _session.UiPassOptionalDecision, false));
+            }
+            else if (choice == "Crowdfunding")
+            {
+                content.Add(MakeCardWithText("CROWDFUNDING",
+                    "Elegí a quién apoyar y definí el aporte de Bienestar."));
+                var amountRow = new VisualElement();
+                amountRow.style.flexDirection = FlexDirection.Row;
+                amountRow.Add(MakeLabel("APORTE", 10, true, MutedColor));
+                for (var amount = 1; amount <= 3; amount++)
+                {
+                    var selectedAmount = amount;
+                    amountRow.Add(MakeButton(amount.ToString(),
+                        () => _session.UiSetDonationAmount(selectedAmount),
+                        _session.DonationAmount == amount));
+                }
+                content.Add(amountRow);
+
+                foreach (var player in state.Players.Where(p =>
+                    state.ActivePlayer != null && p.Id != state.ActivePlayer.Id))
+                {
+                    var recipientId = player.Id;
+                    content.Add(MakeButton(player.Name + " · Bienestar " + player.Wellness,
+                        () => _session.UiResolveCrowdfunding(recipientId), false));
+                }
+                content.Add(MakeButton("PASAR", _session.UiPassOptionalDecision, false));
+            }
+            else if (choice == "Tragedy")
+            {
+                var candidates = state.Tiles.Where(t =>
+                    t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon).ToList();
+                var required = _session.TragedySelectionRequiredCount;
+                content.Add(MakeCardWithText("TRAGEDIA DE LOS COMUNES",
+                    "Seleccioná exactamente " + required + " bienes. Elegidos: " +
+                    _session.TragedySelectionCount + " / " + required));
+                foreach (var tile in candidates)
+                {
+                    var tileId = tile.Id;
+                    var selected = _session.IsTragedyTargetSelected(tileId);
+                    content.Add(MakeButton((selected ? "✓  " : "＋  ") + tile.DisplayName,
+                        () => _session.UiToggleTragedyTarget(tileId, !selected), selected));
+                }
+                content.Add(MakeButton("CONFIRMAR PRIVATIZACIÓN COLECTIVA",
+                    _session.UiConfirmTragedy,
+                    _session.TragedySelectionCount == required));
+            }
+            else if (choice == "AgoraVote")
+            {
+                content.Add(MakeCardWithText("ASAMBLEA DEL ÁGORA",
+                    "¿Qué categoría de bienes querés priorizar para la comunalización?"));
+                foreach (GoodType category in Enum.GetValues(typeof(GoodType)))
+                {
+                    var selectedCategory = category;
+                    content.Add(MakeButton(category.ToString(),
+                        () => _session.UiResolveAgoraVote(selectedCategory), false));
+                }
+            }
+            else if (choice == "Rescue")
+            {
+                content.Add(MakeCardWithText("RESCATE SOLIDARIO",
+                    "La comunidad puede liberar a una persona detenida mediante Bienestar."));
+                foreach (var victim in state.Players.Where(p => p.IsDetained))
+                    foreach (var rescuer in state.Players.Where(p => p.Id != victim.Id))
+                    {
+                        var cost = ReputationRules.GetEffectiveBailCostPerRound(
+                            victim, rescuer, state.Ruleset) * victim.DetentionRoundsLeft;
+                        if (rescuer.Wellness <= cost) continue;
+                        var rescuerId = rescuer.Id;
+                        var victimId = victim.Id;
+                        content.Add(MakeButton(rescuer.Name + " rescata a " + victim.Name +
+                            " · " + cost + " Bienestar",
+                            () => _session.UiResolveRescue(rescuerId, victimId), false));
+                    }
+                content.Add(MakeButton("CONTINUAR SIN RESCATAR",
+                    _session.UiSkipRescue, false));
+            }
+            else if (_session.IsHumanTurnReady)
+            {
+                content.Add(MakeCardWithText("TU TURNO",
+                    "Elegí una acción. También podés usar ESPACIO para lanzar el dado."));
+                if (state.ActivePlayer.InAgora)
+                    content.Add(MakeButton("PERMANECER EN EL ÁGORA",
+                        _session.UiStayInAgora, false));
+
+                if (state.NeighborhoodDecision == null && state.Ruleset == RulesetMode.Expanded)
+                    content.Add(MakeButton("CONVOCAR REFERÉNDUM VECINAL",
+                        _session.UiTriggerNeighborhoodDecision, false));
+
+                if (state.NeighborhoodDecision != null &&
+                    NeighborhoodDecisionRules.IsAtPollingStation(state, state.ActivePlayer) &&
+                    !state.NeighborhoodDecision.VotesCast.Contains(state.ActivePlayer.Id))
+                    content.Add(MakeButton("VOTAR EN ESTA URNA",
+                        _session.UiVoteAtPollingStation, false));
+
+                content.Add(MakeButton("LANZAR DADO",
+                    _session.UiRollActivePlayer, true));
+            }
+            else
+            {
+                content.Add(MakeCardWithText("TURNO DE LA COMUNIDAD",
+                    "La partida está procesando una acción de otro participante."));
+            }
+        }
+
+        private void BuildMobileTabs()
+        {
+            _mobileTabs = new VisualElement();
+            _mobileTabs.style.position = Position.Absolute;
+            _mobileTabs.style.left = 12;
+            _mobileTabs.style.right = 12;
+            _mobileTabs.style.bottom = 10;
+            _mobileTabs.style.height = 48;
+            _mobileTabs.style.flexDirection = FlexDirection.Row;
+            _mobileTabs.style.backgroundColor = PanelColor;
+            _mobileTabs.style.paddingLeft = 4;
+            _mobileTabs.style.paddingRight = 4;
+            _mobileTabs.style.paddingTop = 4;
+            _mobileTabs.style.paddingBottom = 4;
+            _mobileTabs.Add(MakeButton("COMUNIDAD",
+                () => { _mobileTab = 0; ApplyMobileTab(); }, _mobileTab == 0));
+            _mobileTabs.Add(MakeButton("DECISIONES",
+                () => { _mobileTab = 1; ApplyMobileTab(); }, _mobileTab == 1));
+            _root.Add(_mobileTabs);
+        }
+
+        private void ApplyMobileTab()
+        {
+            if (!_compactLayout || _communityPanel == null || _actionPanel == null) return;
+            _communityPanel.style.display = _mobileTab == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _actionPanel.style.display = _mobileTab == 1 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void BuildGameOver(GameState state)
+        {
+            var overlay = new VisualElement();
+            overlay.style.position = Position.Absolute;
+            overlay.style.left = new Length(20, LengthUnit.Percent);
+            overlay.style.right = new Length(20, LengthUnit.Percent);
+            overlay.style.top = new Length(25, LengthUnit.Percent);
+            overlay.style.bottom = new Length(25, LengthUnit.Percent);
+            overlay.style.backgroundColor = PanelColor;
+            overlay.style.paddingLeft = 24;
+            overlay.style.paddingRight = 24;
+            overlay.style.paddingTop = 24;
+            overlay.style.paddingBottom = 24;
+            overlay.style.alignItems = Align.Center;
+            overlay.style.justifyContent = Justify.Center;
+            overlay.Add(MakeLabel("COMMONSPOLY", 24, true, AccentColor));
+            overlay.Add(MakeLabel("PARTIDA FINALIZADA", 14, true, TextColor));
+            overlay.Add(MakeLabel(state.Result.ToString(), 22, true, TextColor));
+            overlay.Add(MakeLabel(state.ResultDetails ?? string.Empty, 12, false, MutedColor));
+            _root.Add(overlay);
+        }
+
+        private void BuildCameraHint()
+        {
+            if (_compactLayout) return;
+            var hint = MakeLabel(
+                "CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer",
+                9, false, MutedColor);
+            hint.style.position = Position.Absolute;
+            hint.style.left = 14;
+            hint.style.bottom = 10;
+            _root.Add(hint);
+        }
+
+        private static VisualElement MakeCard()
+        {
+            var card = new VisualElement();
+            card.style.backgroundColor = CardColor;
+            card.style.paddingLeft = 10;
+            card.style.paddingRight = 10;
+            card.style.paddingTop = 8;
+            card.style.paddingBottom = 8;
+            card.style.marginTop = 5;
+            card.style.marginBottom = 5;
+            card.style.borderLeftWidth = 2;
+            card.style.borderLeftColor = AccentColor;
+            return card;
+        }
+
+        private static VisualElement MakeCardWithText(string title, string text)
+        {
+            var card = MakeCard();
+            card.Add(MakeLabel(title, 12, true, AccentColor));
+            card.Add(MakeLabel(text, 11, false, TextColor));
+            return card;
+        }
+
+        private static VisualElement MakeCardWithText(string title, string text, string impact)
+        {
+            var card = MakeCardWithText(title, text);
+            if (!string.IsNullOrEmpty(impact))
+            {
+                card.Add(MakeLabel("IMPACTO", 10, true, AccentColor));
+                card.Add(MakeLabel(impact, 11, false, TextColor));
+            }
+            return card;
+        }
+
+        private static VisualElement MakeMetric(string label, string value)
+        {
+            var metric = new VisualElement();
+            metric.style.marginRight = 8;
+            metric.Add(MakeLabel(label, 9, true, MutedColor));
+            metric.Add(MakeLabel(value, 13, true, TextColor));
+            return metric;
+        }
+
+        private static VisualElement MakeProgress(string label, float value, string valueText)
+        {
+            var wrapper = new VisualElement();
+            wrapper.style.marginTop = 8;
+            wrapper.Add(MakeLabel(label + " · " + valueText, 10, true, TextColor));
+            var track = new VisualElement();
+            track.style.height = 9;
+            track.style.marginTop = 4;
+            track.style.backgroundColor = new Color(0.13f, 0.18f, 0.19f, 1f);
+            track.style.borderTopLeftRadius = 5;
+            track.style.borderTopRightRadius = 5;
+            track.style.borderBottomLeftRadius = 5;
+            track.style.borderBottomRightRadius = 5;
+            var fill = new VisualElement();
+            fill.style.height = 9;
+            fill.style.width = new Length(Mathf.Clamp01(value) * 100f, LengthUnit.Percent);
+            fill.style.backgroundColor = AccentColor;
+            fill.style.borderTopLeftRadius = 5;
+            fill.style.borderTopRightRadius = 5;
+            fill.style.borderBottomLeftRadius = 5;
+            fill.style.borderBottomRightRadius = 5;
+            track.Add(fill);
+            wrapper.Add(track);
+            return wrapper;
+        }
+
+        private static Label MakeLabel(string text, int size, bool bold, Color color)
+        {
+            var label = new Label(text ?? string.Empty);
+            label.style.fontSize = size;
+            label.style.color = color;
+            label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            label.style.whiteSpace = WhiteSpace.Normal;
+            label.style.marginBottom = 2;
+            return label;
+        }
+
+        private static Button MakeButton(string text, Action callback, bool primary)
+        {
+            var button = new Button(callback) { text = text };
+            button.style.minHeight = primary ? 40 : 32;
+            button.style.marginTop = 4;
+            button.style.marginBottom = 4;
+            button.style.paddingLeft = 10;
+            button.style.paddingRight = 10;
+            button.style.whiteSpace = WhiteSpace.Normal;
+            button.style.unityFontStyleAndWeight = primary ? FontStyle.Bold : FontStyle.Normal;
+            button.style.backgroundColor = primary ? AccentColor : new Color(0.12f, 0.17f, 0.18f, 1f);
+            button.style.color = primary ? new Color(0.025f, 0.08f, 0.07f) : TextColor;
+            button.style.borderTopLeftRadius = 6;
+            button.style.borderTopRightRadius = 6;
+            button.style.borderBottomLeftRadius = 6;
+            button.style.borderBottomRightRadius = 6;
+            button.SetEnabled(callback != null);
+            return button;
+        }
+
+        private static string GetAtmosphereSummary(GameState state)
+        {
+            if (state.ActiveCrisis != null)
+                return "CRISIS · " + state.ActiveCrisis.Title + " · " +
+                       state.ActiveCrisis.TurnsRemaining + " turnos";
+            if (state.ActiveWeatherEvent != null)
+                return "CLIMA · " + state.ActiveWeatherEvent.Title + " · " +
+                       state.ActiveWeatherEvent.TurnsRemaining + " turnos";
+
+            var weather = WeatherRules.ResolveWeather(state);
+            return "CLIMA · " + weather.Label + " · intensidad " +
+                   weather.Intensity.ToString("0.00");
+        }
+
+        private static string GetPhaseLabel(GamePhase phase)
+        {
+            switch (phase)
+            {
+                case GamePhase.PlayerTurnReady: return "TURNO DE PARTICIPANTE";
+                case GamePhase.TileActionDecision: return "DECISIÓN DE CASILLA";
+                case GamePhase.GlobalCard: return "CARTA GLOBAL";
+                case GamePhase.RoundTransition: return "CIERRE DE RONDA";
+                case GamePhase.GameOver: return "PARTIDA FINALIZADA";
+                default: return phase.ToString().ToUpperInvariant();
+            }
+        }
+
+        private string GetDecisionHeading(GameState state)
+        {
+            if (state.Phase == GamePhase.GlobalCard) return "Momento colectivo";
+            switch (_session.PendingChoiceName)
+            {
+                case "NeighborhoodVote": return "Votación en urna";
+                case "Resource": return "Transformar un bien";
+                case "Situation": return "Carta de situación";
+                case "Bureaucracy": return "Intervención burocrática";
+                case "Crowdfunding": return "Apoyo entre participantes";
+                case "Tragedy": return "Defensa de los comunes";
+                case "AgoraVote": return "Decisión asamblearia";
+                case "Rescue": return "Liberación solidaria";
+                default: return state.Phase == GamePhase.PlayerTurnReady
+                    ? "Preparar movimiento" : state.Phase.ToString();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_runtimePanelSettings != null)
+            {
+                if (Application.isPlaying) Destroy(_runtimePanelSettings);
+                else DestroyImmediate(_runtimePanelSettings);
+            }
+        }
+    }
+}
