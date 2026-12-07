@@ -15,7 +15,8 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Setup, asignación de estados iniciales, movimiento del perímetro y columnas del Ágora.
 - Acciones de recursos, reputación, casillas especiales, especuladores, ciclo de ronda y reglas de victoria.
 - `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes, entrada al Ágora, avance de turno, rescates, fin de ronda y carta global; expuesto a través de `IGameRules` / `BasicGameRules`.
-- `CommonspolyGameSession`: el HUD de prototipo resuelve aterrizajes y decisiones a través de la fachada; la selección de Tragedia exige los objetivos exactos y maneja turnos detenidos sin movimiento.
+- `CommonspolyGameSession`: el HUD de prototipo resuelve aterrizajes y decisiones a través de la fachada; la selección de Tragedia exige los objetivos exactos, maneja turnos detenidos sin movimiento y permite a personas y bots sostener el Ágora.
+- Panel comunitario con recursos y estado de los participantes, posiciones de especuladores, legitimidad colectiva y progreso de comunalización.
 - Primer renderer 3D procedural que crea casillas y fichas a partir del estado de dominio.
 - Pruebas EditMode para datos y transiciones centrales, más casos de movimiento: paso por SALIDA, llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
 
@@ -73,6 +74,6 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `ResourceActionParityTests.cs`: transformación Privado → Público → Común, habilidades, modificadores de reputación/personaje y consecuencias de pasar.
 - `TragedyParityTests.cs`: selección de tres bienes (o todos si quedan menos), protección de bienes inalienables y validación de objetivos.
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
-- `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación del Ágora, rescates y transición de ronda.
+- `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **133 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **136 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
