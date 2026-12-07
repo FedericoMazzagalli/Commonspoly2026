@@ -1,0 +1,99 @@
+using System.Linq;
+using Commonspoly.Core.Domain;
+
+namespace Commonspoly.Core.Rules
+{
+    /// <summary>Turn, rescue and round-cycle transitions around the already ported actions.</summary>
+    public static class TurnCycleRules
+    {
+        public static RuleResult AdvancePlayer(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.PlayerTurnReady && source.Phase != GamePhase.TileActionDecision)
+                return RuleResult.Fail("INVALID_PHASE", "No corresponde avanzar el turno de participantes.", source);
+            if (source.Players == null || source.Players.Count == 0)
+                return RuleResult.Fail("NO_PLAYERS", "No hay participantes.", source);
+
+            var nextIndex = source.ActivePlayerIndex + 1;
+            if (nextIndex < source.Players.Count)
+            {
+                var next = source.DeepClone();
+                next.ActivePlayerIndex = nextIndex;
+                next.CurrentDiceRoll = null;
+                next.Phase = GamePhase.PlayerTurnReady;
+                return RuleResult.Ok("Turno del siguiente participante.", next);
+            }
+
+            var speculators = SpeculatorTurnRules.Execute(source);
+            if (!speculators.Success)
+                return RuleResult.Fail(speculators.ErrorCode, speculators.Message, source);
+            return RuleResult.Ok(speculators.Message, speculators.State);
+        }
+
+        public static RuleResult ResolveDetentionRescue(GameState source, string rescuerId, string victimId)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.SpeculatorTurn || !source.PendingDetentionRescue)
+                return RuleResult.Fail("NO_RESCUE_PENDING", "No hay un rescate pendiente.", source);
+
+            var victimSource = source.Players.FirstOrDefault(p => p.Id == victimId);
+            var rescuerSource = source.Players.FirstOrDefault(p => p.Id == rescuerId);
+            if (victimSource == null || rescuerSource == null || victimSource.Id == rescuerSource.Id || !victimSource.IsDetained)
+                return RuleResult.Fail("INVALID_RESCUE_TARGET", "El rescate requiere una compañera detenida y otra persona que la rescate.", source);
+
+            var perRound = ReputationRules.GetEffectiveBailCostPerRound(victimSource, rescuerSource, source.Ruleset);
+            var totalCost = victimSource.DetentionRoundsLeft * perRound;
+            if (rescuerSource.Wellness <= totalCost)
+                return RuleResult.Fail("INSUFFICIENT_WELLNESS", "La persona rescatadora debe conservar al menos 1 Bienestar.", source);
+
+            var next = source.DeepClone();
+            var rescuer = next.Players.First(p => p.Id == rescuerId);
+            var victim = next.Players.First(p => p.Id == victimId);
+            var refund = rescuer.Id == "carolina" ? 1 : 0;
+            rescuer.Wellness = rescuer.Wellness - totalCost + refund;
+            ReputationRules.ApplyDelta(rescuer, 4, "Rescate solidario de " + victim.Name, next.Round);
+            victim.IsDetained = false;
+            victim.DetentionRoundsLeft = 0;
+            next.PendingDetentionRescue = false;
+            next.Phase = GamePhase.RoundTransition;
+            return RuleResult.Ok(
+                rescuer.Name + " pagó " + totalCost + " Bienestar y rescató a " + victim.Name + " (+4 Reputación Vecinal).",
+                next);
+        }
+
+        public static RuleResult SkipDetentionRescue(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.SpeculatorTurn || !source.PendingDetentionRescue)
+                return RuleResult.Fail("NO_RESCUE_PENDING", "No hay un rescate pendiente.", source);
+            var next = source.DeepClone();
+            next.PendingDetentionRescue = false;
+            next.Phase = GamePhase.RoundTransition;
+            return RuleResult.Ok("Se continúa sin rescatar a la persona detenida.", next);
+        }
+
+        public static RuleResult FinishSpeculatorTurnAndStartNextRound(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.RoundTransition || source.PendingDetentionRescue)
+                return RuleResult.Fail("ROUND_NOT_READY", "La fase de especuladores o el rescate todavía no se han resuelto.", source);
+
+            var nextRound = source.Round + 1;
+            var ending = GameEndRules.Evaluate(source, nextRound);
+            if (ending.IsGameOver)
+                return RuleResult.Ok(ending.State.ResultDetails, ending.State);
+
+            var next = source.DeepClone();
+            next.Round = nextRound;
+            next.ActivePlayerIndex = 0;
+            next.CurrentDiceRoll = null;
+            next.Phase = GamePhase.PlayerTurnReady;
+
+            // The original game draws one Global Card at the start of every round after round 1.
+            var globalCard = CardRuntimeRules.DrawGlobalCard(next);
+            if (!globalCard.Success)
+                return RuleResult.Fail(globalCard.ErrorCode, globalCard.Message, source);
+            return RuleResult.Ok("Comienza la ronda " + nextRound + " con una Carta Global.", globalCard.State);
+        }
+    }
+}
