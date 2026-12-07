@@ -30,6 +30,7 @@ namespace Commonspoly.Core.Domain
         public string CurrentSituationCardId;
         public List<SpeculatorActionRecord> SpeculatorActionLogs = new List<SpeculatorActionRecord>();
         public bool PendingDetentionRescue;
+        public bool PendingAgoraVote;
 
         public PlayerState ActivePlayer
         {
@@ -63,7 +64,8 @@ namespace Commonspoly.Core.Domain
                 SituationDeckIds = SituationDeckIds == null ? new List<string>() : new List<string>(SituationDeckIds),
                 SituationDeckCursor = SituationDeckCursor,
                 CurrentSituationCardId = CurrentSituationCardId,
-                PendingDetentionRescue = PendingDetentionRescue
+                PendingDetentionRescue = PendingDetentionRescue,
+                PendingAgoraVote = PendingAgoraVote
             };
             if (Players != null) foreach (var player in Players) copy.Players.Add(player.Clone());
             if (Speculators != null)
