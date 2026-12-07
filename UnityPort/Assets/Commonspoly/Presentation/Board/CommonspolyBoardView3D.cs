@@ -1,0 +1,204 @@
+using System.Collections.Generic;
+using Commonspoly.Core.Data;
+using Commonspoly.Core.Domain;
+using UnityEngine;
+
+namespace Commonspoly.Presentation.Board
+{
+    /// <summary>
+    /// Lightweight, procedural URP-compatible board view. The domain remains the source
+    /// of truth; this component only renders the board and player markers.
+    /// </summary>
+    public sealed class CommonspolyBoardView3D : MonoBehaviour
+    {
+        [SerializeField] private float boardHeight = 0.15f;
+        [SerializeField] private float tokenHeight = 0.55f;
+        [SerializeField] private float tokenRadius = 0.28f;
+        [SerializeField] private bool showTileLabels = true;
+        [SerializeField] private bool generateColliders;
+
+        private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
+        private Transform _tileRoot;
+        private Transform _tokenRoot;
+        private GameState _lastState;
+
+        public void Render(GameState state)
+        {
+            if (state == null || state.Tiles == null) return;
+            _lastState = state;
+            EnsureRoots();
+            ClearChildren(_tileRoot);
+            ClearChildren(_tokenRoot);
+
+            foreach (var tile in state.Tiles)
+                CreateTile(tile);
+
+            if (state.Players != null)
+                for (var i = 0; i < state.Players.Count; i++)
+                    CreatePlayerToken(state, state.Players[i], i);
+
+            CreateCenterDecoration();
+        }
+
+        private void EnsureRoots()
+        {
+            if (_tileRoot == null)
+            {
+                var root = new GameObject("Board Tiles");
+                root.transform.SetParent(transform, false);
+                _tileRoot = root.transform;
+            }
+            if (_tokenRoot == null)
+            {
+                var root = new GameObject("Player Tokens");
+                root.transform.SetParent(transform, false);
+                _tokenRoot = root.transform;
+            }
+        }
+
+        private void CreateTile(BoardTile tile)
+        {
+            var tileObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            tileObject.name = tile.Id.ToString("00") + "_" + tile.Code;
+            tileObject.transform.SetParent(_tileRoot, false);
+            tileObject.transform.localPosition = new Vector3(tile.X, 0f, tile.Z);
+            tileObject.transform.localRotation = Quaternion.Euler(0f, tile.Rotation, 0f);
+            tileObject.transform.localScale = new Vector3(
+                Mathf.Max(0.2f, tile.Width),
+                boardHeight,
+                Mathf.Max(0.2f, tile.Depth));
+
+            if (!generateColliders)
+            {
+                var collider = tileObject.GetComponent<Collider>();
+                if (collider != null) Destroy(collider);
+            }
+
+            var renderer = tileObject.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetTileMaterial(tile);
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = true;
+
+            if (showTileLabels && tile.Category != TileCategory.Resource)
+                CreateLabel(tileObject.transform, tile.DisplayName);
+        }
+
+        private void CreateLabel(Transform parent, string label)
+        {
+            var labelObject = new GameObject("Label");
+            labelObject.transform.SetParent(parent, false);
+            labelObject.transform.localPosition = new Vector3(0f, 0.57f, 0f);
+            labelObject.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            labelObject.transform.localScale = Vector3.one * 0.08f;
+            var text = labelObject.AddComponent<TextMesh>();
+            text.text = label;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            text.fontSize = 48;
+            text.characterSize = 0.12f;
+            text.color = new Color(0.08f, 0.1f, 0.13f);
+        }
+
+        private void CreatePlayerToken(GameState state, PlayerState player, int playerIndex)
+        {
+            var tile = state.Tiles.Find(t => t.Id == player.Position);
+            if (tile == null) return;
+
+            var sameTileIndex = 0;
+            for (var i = 0; i < playerIndex; i++)
+                if (state.Players[i].Position == player.Position) sameTileIndex++;
+
+            var angle = sameTileIndex * Mathf.PI * 2f / Mathf.Max(1, state.Players.Count);
+            var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * tokenRadius * 0.72f;
+
+            var token = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            token.name = "Token_" + player.Id;
+            token.transform.SetParent(_tokenRoot, false);
+            token.transform.localPosition = new Vector3(tile.X, tokenHeight * 0.5f + boardHeight, tile.Z) + offset;
+            token.transform.localScale = new Vector3(tokenRadius, tokenHeight * 0.5f, tokenRadius);
+
+            var collider = token.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+
+            var renderer = token.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetMaterial("player_" + player.Id, ParseColor(player.Color, Color.cyan));
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+        }
+
+        private void CreateCenterDecoration()
+        {
+            var platform = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            platform.name = "Agora Central Platform";
+            platform.transform.SetParent(_tileRoot, false);
+            platform.transform.localPosition = new Vector3(0f, -boardHeight * 0.65f, 0f);
+            platform.transform.localScale = new Vector3(3.2f, 0.12f, 3.2f);
+            var collider = platform.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            platform.GetComponent<Renderer>().sharedMaterial =
+                GetMaterial("agora_platform", new Color(0.07f, 0.18f, 0.17f));
+        }
+
+        private Material GetTileMaterial(BoardTile tile)
+        {
+            if (tile.Category == TileCategory.AgoraCenter)
+                return GetMaterial("agora", new Color(0.08f, 0.48f, 0.39f));
+
+            if (tile.Category == TileCategory.InalienableCommon)
+                return GetMaterial("inalienable", new Color(0.86f, 0.30f, 0.54f));
+
+            if (tile.Category == TileCategory.Situation)
+                return GetMaterial("situation", new Color(0.24f, 0.42f, 0.72f));
+
+            if (tile.Category == TileCategory.Special || tile.Category == TileCategory.Corner)
+                return GetMaterial("special", new Color(0.78f, 0.58f, 0.22f));
+
+            switch (tile.State)
+            {
+                case GoodState.Common: return GetMaterial("common", new Color(0.12f, 0.15f, 0.16f));
+                case GoodState.Public: return GetMaterial("public", new Color(0.48f, 0.54f, 0.57f));
+                default: return GetMaterial("private", new Color(0.91f, 0.91f, 0.86f));
+            }
+        }
+
+        private Material GetMaterial(string key, Color color)
+        {
+            if (_materials.TryGetValue(key, out var material) && material != null)
+                return material;
+
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) shader = Shader.Find("Standard");
+            material = new Material(shader) { name = "Commonspoly_" + key };
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            else if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+            _materials[key] = material;
+            return material;
+        }
+
+        private static Color ParseColor(string html, Color fallback)
+        {
+            return ColorUtility.TryParseHtmlString(html, out var color) ? color : fallback;
+        }
+
+        private static void ClearChildren(Transform root)
+        {
+            for (var i = root.childCount - 1; i >= 0; i--)
+            {
+                var child = root.GetChild(i);
+                if (Application.isPlaying) Destroy(child.gameObject);
+                else DestroyImmediate(child.gameObject);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var material in _materials.Values)
+                if (material != null)
+                {
+                    if (Application.isPlaying) Destroy(material);
+                    else DestroyImmediate(material);
+                }
+            _materials.Clear();
+        }
+    }
+}
