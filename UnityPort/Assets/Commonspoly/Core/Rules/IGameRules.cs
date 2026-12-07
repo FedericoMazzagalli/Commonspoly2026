@@ -16,6 +16,11 @@ namespace Commonspoly.Core.Rules
         TurnFlowResult ResolveTragedyVote(GameState state, IReadOnlyCollection<int> selectedTileIds);
         TurnFlowResult ResolveSituationCard(GameState state);
         TurnFlowResult ResolveAgoraVote(GameState state, GoodType category);
+        TurnFlowResult ResolveInTurnRescue(GameState state, string rescuerId, string victimId);
+        TurnFlowResult ResolveDetentionRescue(GameState state, string rescuerId, string victimId);
+        TurnFlowResult SkipDetentionRescue(GameState state);
+        TurnFlowResult FinishRoundAndDrawGlobalCard(GameState state);
+        TurnFlowResult AcknowledgeGlobalCard(GameState state);
         RuleResult ValidateState(GameState state);
     }
 
