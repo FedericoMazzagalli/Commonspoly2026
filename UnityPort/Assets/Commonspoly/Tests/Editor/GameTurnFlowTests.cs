@@ -156,5 +156,67 @@ namespace Commonspoly.Tests
             Assert.AreEqual(LandingResolutionKind.NeedsCrowdfundingDecision, result.Landing.Kind);
             Assert.AreEqual(0, result.State.ActivePlayerIndex);
         }
+
+        [Test]
+        public void BasicGameRulesFacade_ExposesTheCoordinatedTurnFlow()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            state.Players[0].Position = 2;
+
+            var result = rules.TryRollMoveAndResolve(state, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+        }
+
+        [Test]
+        public void ResolveBureaucracy_WhenPlayerCannotPay_SkipsAndAdvances()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 10;
+            state.ActivePlayer.Wellness = 6;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = GameTurnCoordinator.ResolveBureaucracy(state, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(GoodState.Private, result.State.Tiles.Single(t => t.Id == 2).State);
+            Assert.AreEqual(6, state.ActivePlayer.Wellness);
+        }
+
+        [Test]
+        public void ResolveCrowdfunding_WhenDonorCannotPay_SkipsAndAdvances()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 38;
+            state.ActivePlayer.Wellness = 1;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = GameTurnCoordinator.ResolveCrowdfunding(state, state.Players[1].Id, 1);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(1, result.State.Players[0].Wellness);
+            Assert.AreEqual(5, result.State.Players[1].Wellness);
+        }
+
+        [Test]
+        public void ResolveCrowdfunding_WithInvalidRecipient_SkipsAndAdvances()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 38;
+            state.ActivePlayer.Wellness = 10;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = GameTurnCoordinator.ResolveCrowdfunding(state, "missing-player", 1);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(10, result.State.Players[0].Wellness);
+        }
     }
 }
