@@ -25,6 +25,8 @@ namespace Commonspoly.Presentation
         [SerializeField, Range(0, 3)] private int speculatorCount = 2;
         [SerializeField] private uint randomSeed = 20261207;
         [SerializeField] private GameMode gameMode = GameMode.Solo;
+        [SerializeField] private DifficultyLevel difficulty = DifficultyLevel.InTransition;
+        [SerializeField] private RulesetMode ruleset = RulesetMode.Official;
 
         public GameState State { get; private set; }
 
@@ -46,8 +48,8 @@ namespace Commonspoly.Presentation
                 Mode = gameMode,
                 PlayerCount = playerCount,
                 SpeculatorCount = speculatorCount,
-                Difficulty = DifficultyLevel.InTransition,
-                Ruleset = RulesetMode.Official
+                Difficulty = difficulty,
+                Ruleset = ruleset
             };
 
             State = _rules.CreateNewGame(config);
