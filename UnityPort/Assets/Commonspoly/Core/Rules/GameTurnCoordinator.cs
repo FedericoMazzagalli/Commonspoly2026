@@ -6,6 +6,7 @@ namespace Commonspoly.Core.Rules
     public enum TurnFlowStage
     {
         PlayerTurnReady,
+        AwaitingGlobalCard,
         AwaitingResourceDecision,
         AwaitingSituationCard,
         AwaitingBureaucracyDecision,
@@ -160,6 +161,46 @@ namespace Commonspoly.Core.Rules
             return FromState(result.State, result.Message);
         }
 
+        public static TurnFlowResult ResolveInTurnRescue(GameState source, string rescuerId, string victimId)
+        {
+            var result = TurnCycleRules.ResolveInTurnRescue(source, rescuerId, victimId);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
+        public static TurnFlowResult ResolveDetentionRescue(GameState source, string rescuerId, string victimId)
+        {
+            var result = TurnCycleRules.ResolveDetentionRescue(source, rescuerId, victimId);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
+        public static TurnFlowResult SkipDetentionRescue(GameState source)
+        {
+            var result = TurnCycleRules.SkipDetentionRescue(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
+        public static TurnFlowResult FinishRoundAndDrawGlobalCard(GameState source)
+        {
+            var result = TurnCycleRules.FinishSpeculatorTurnAndStartNextRound(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
+        public static TurnFlowResult AcknowledgeGlobalCard(GameState source)
+        {
+            var result = CardRuntimeRules.AcknowledgeGlobalCard(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
         private static TurnFlowResult AdvanceAfterDecision(GameState state, string decisionMessage)
         {
             if (state == null)
@@ -208,6 +249,7 @@ namespace Commonspoly.Core.Rules
             switch (state.Phase)
             {
                 case GamePhase.GameOver: return TurnFlowStage.GameOver;
+                case GamePhase.GlobalCard: return TurnFlowStage.AwaitingGlobalCard;
                 case GamePhase.AgoraCouncil: return TurnFlowStage.AwaitingAgoraCouncil;
                 case GamePhase.SpeculatorTurn when state.PendingDetentionRescue:
                     return TurnFlowStage.AwaitingDetentionRescue;
