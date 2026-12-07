@@ -40,7 +40,7 @@ namespace Commonspoly.Core.Rules
                 ErrorCode = code,
                 Message = message,
                 State = state,
-                Stage = StageFor(state)
+                Stage = GameTurnCoordinator.StageFor(state)
             };
         }
     }
@@ -202,7 +202,7 @@ namespace Commonspoly.Core.Rules
             }
         }
 
-        private static TurnFlowStage StageFor(GameState state)
+        internal static TurnFlowStage StageFor(GameState state)
         {
             if (state == null) return TurnFlowStage.GameOver;
             switch (state.Phase)
