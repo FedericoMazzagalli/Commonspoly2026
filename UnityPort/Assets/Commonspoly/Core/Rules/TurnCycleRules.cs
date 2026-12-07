@@ -1,5 +1,6 @@
 using System.Linq;
 using Commonspoly.Core.Domain;
+using Commonspoly.Core.Randomness;
 
 namespace Commonspoly.Core.Rules
 {
