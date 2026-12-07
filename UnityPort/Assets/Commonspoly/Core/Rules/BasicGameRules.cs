@@ -165,6 +165,31 @@ namespace Commonspoly.Core.Rules
             return GameTurnCoordinator.ResolveAgoraVote(state, category);
         }
 
+        public TurnFlowResult ResolveInTurnRescue(GameState state, string rescuerId, string victimId)
+        {
+            return GameTurnCoordinator.ResolveInTurnRescue(state, rescuerId, victimId);
+        }
+
+        public TurnFlowResult ResolveDetentionRescue(GameState state, string rescuerId, string victimId)
+        {
+            return GameTurnCoordinator.ResolveDetentionRescue(state, rescuerId, victimId);
+        }
+
+        public TurnFlowResult SkipDetentionRescue(GameState state)
+        {
+            return GameTurnCoordinator.SkipDetentionRescue(state);
+        }
+
+        public TurnFlowResult FinishRoundAndDrawGlobalCard(GameState state)
+        {
+            return GameTurnCoordinator.FinishRoundAndDrawGlobalCard(state);
+        }
+
+        public TurnFlowResult AcknowledgeGlobalCard(GameState state)
+        {
+            return GameTurnCoordinator.AcknowledgeGlobalCard(state);
+        }
+
         public RuleResult ValidateState(GameState state)
         {
             if (state == null) return RuleResult.Fail("STATE_NULL", "Estado nulo.", null);
