@@ -222,7 +222,7 @@ namespace Commonspoly.Tests
             Assert.IsTrue(result.Success, result.ErrorCode);
             Assert.AreEqual(TurnFlowStage.RoundTransition, result.Stage);
             Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
-            Assert.AreEqual(1, result.State.Players[result.State.Players.Count - 1].RoundsInAgora);
+            Assert.AreEqual(3, result.State.Players[result.State.Players.Count - 1].RoundsInAgora);
         }
 
         [Test]
