@@ -35,6 +35,8 @@ namespace Commonspoly.Presentation.Board
             foreach (var tile in state.Tiles)
                 CreateTile(tile);
 
+            CreateActiveTileHighlight(state);
+
             if (state.Players != null)
                 for (var i = 0; i < state.Players.Count; i++)
                     CreatePlayerToken(state, state.Players[i], i);
@@ -109,6 +111,58 @@ namespace Commonspoly.Presentation.Board
             text.fontSize = 48;
             text.characterSize = 0.12f;
             text.color = new Color(0.08f, 0.1f, 0.13f);
+        }
+
+        private void CreateActiveTileHighlight(GameState state)
+        {
+            var activePlayer = state.ActivePlayer;
+            if (activePlayer == null) return;
+
+            var tile = state.Tiles.Find(t => t.Id == activePlayer.Position);
+            if (tile == null) return;
+
+            var highlight = new GameObject("Active Player Tile Highlight");
+            highlight.transform.SetParent(_tileRoot, false);
+            highlight.transform.localPosition = new Vector3(
+                tile.X, boardHeight * 0.5f + 0.035f, tile.Z);
+            highlight.transform.localRotation = Quaternion.Euler(0f, tile.Rotation, 0f);
+
+            var width = Mathf.Max(0.2f, tile.Width);
+            var depth = Mathf.Max(0.2f, tile.Depth);
+            var border = 0.075f;
+            var material = GetMaterial("active_tile_highlight", new Color(0.18f, 0.94f, 0.72f));
+
+            CreateHighlightSegment(highlight.transform, "Highlight_Front",
+                new Vector3(0f, 0f, depth * 0.5f),
+                new Vector3(width + border, border, border), material);
+            CreateHighlightSegment(highlight.transform, "Highlight_Back",
+                new Vector3(0f, 0f, -depth * 0.5f),
+                new Vector3(width + border, border, border), material);
+            CreateHighlightSegment(highlight.transform, "Highlight_Left",
+                new Vector3(-width * 0.5f, 0f, 0f),
+                new Vector3(border, border, depth + border), material);
+            CreateHighlightSegment(highlight.transform, "Highlight_Right",
+                new Vector3(width * 0.5f, 0f, 0f),
+                new Vector3(border, border, depth + border), material);
+        }
+
+        private static void CreateHighlightSegment(
+            Transform parent, string objectName, Vector3 localPosition,
+            Vector3 localScale, Material material)
+        {
+            var segment = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            segment.name = objectName;
+            segment.transform.SetParent(parent, false);
+            segment.transform.localPosition = localPosition;
+            segment.transform.localScale = localScale;
+
+            var collider = segment.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+
+            var renderer = segment.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private void CreatePlayerToken(GameState state, PlayerState player, int playerIndex)
