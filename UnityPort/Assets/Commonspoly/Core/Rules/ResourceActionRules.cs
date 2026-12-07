@@ -149,7 +149,7 @@ namespace Commonspoly.Core.Rules
             return new ResourceActionResult
             {
                 Success = true,
-                Message = player.Name + " transformó \\"" + tile.DisplayName + "\\" en " +
+                Message = player.Name + " transformó \"" + tile.DisplayName + "\" en " +
                     (nextState == GoodState.Common ? "Bien Común" : "Bien Público") +
                     " por " + cost.EffectiveCost + " Bienestar." + bonusNote,
                 State = next,
