@@ -15,7 +15,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Setup, asignación de estados iniciales, movimiento del perímetro y columnas del Ágora.
 - Acciones de recursos, reputación, casillas especiales, especuladores, ciclo de ronda y reglas de victoria.
 - Primer renderer 3D procedural que crea casillas y fichas a partir del estado de dominio.
-- Pruebas EditMode para datos y transiciones centrales.
+- Pruebas EditMode para datos y transiciones centrales, más casos de movimiento: paso por SALIDA, llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
 
 ### Aún pendiente
 - Ejecutar importación y compilación en Unity Editor.
