@@ -1,0 +1,73 @@
+#if UNITY_EDITOR
+using System.IO;
+using Commonspoly.Presentation;
+using Commonspoly.Presentation.Board;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Commonspoly.Editor
+{
+    public static class CreateCommonspolyPrototypeScene
+    {
+        private const string ScenePath = "Assets/Scenes/CommonspolyPrototype.unity";
+
+        [MenuItem("Commonspoly/Prototype/Create 3D Board Scene")]
+        public static void CreateScene()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
+                AssetDatabase.CreateFolder("Assets", "Scenes");
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var root = new GameObject("Commonspoly");
+            root.AddComponent<CommonspolyBoardView3D>();
+            root.AddComponent<CommonspolyGameSession>();
+
+            var cameraObject = new GameObject("Main Camera");
+            cameraObject.tag = "MainCamera";
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 15.5f;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 120f;
+            cameraObject.transform.position = new Vector3(0f, 26f, -24f);
+            cameraObject.transform.rotation = Quaternion.Euler(48f, 0f, 0f);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.055f, 0.075f, 0.085f);
+            camera.allowHDR = false;
+            camera.allowMSAA = true;
+
+            var lightObject = new GameObject("Key Light");
+            var light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.15f;
+            light.shadows = LightShadows.Soft;
+            lightObject.transform.rotation = Quaternion.Euler(48f, -28f, 0f);
+
+            var fillObject = new GameObject("Fill Light");
+            var fill = fillObject.AddComponent<Light>();
+            fill.type = LightType.Directional;
+            fill.intensity = 0.35f;
+            fill.shadows = LightShadows.None;
+            fillObject.transform.rotation = Quaternion.Euler(32f, 145f, 0f);
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.30f, 0.33f, 0.36f);
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(ScenePath, true)
+            };
+            Selection.activeGameObject = root;
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            EditorUtility.DisplayDialog(
+                "Commonspoly",
+                "Se creó Assets/Scenes/CommonspolyPrototype.unity. Abre la escena y pulsa Play para generar el tablero 3D.",
+                "Aceptar");
+        }
+    }
+}
+#endif
