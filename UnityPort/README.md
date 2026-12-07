@@ -61,3 +61,11 @@ Estas pruebas están incorporadas al repositorio, pero todavía no se han ejecut
 El modelo distingue modo individual contra bots, multijugador local y multijugador online. El modo online todavía necesita una capa de autoridad de servidor y sincronización; declarar el modo no equivale a tener salas online implementadas.
 
 Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, Nintendo Switch, PlayStation 5 y Xbox Series X|S. Las consolas requieren acceso oficial de desarrollador, SDK/kits, acuerdos y certificación; por eso no se declaran builds de consola disponibles en esta entrega.
+
+
+## Latest parity-test increment
+- `MovementParityTests.cs`: perimeter movement, passing or landing exactly on SALIDA, Agora entry, invalid die and invalid phase.
+- `GameEndParityTests.cs`: communal victory, round-20 draw, round-20 defeat and round-20 continuation.
+- `TileLandingParityTests.cs`: Assembly, Bank, Casino, Detention Center, inalienable commons and phase validation.
+
+These tests are committed as Unity EditMode tests but have not yet been executed in Unity Editor/CI. Their presence is not a claim of a passing test run.
