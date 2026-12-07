@@ -92,7 +92,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - `Tests/Editor/CommonspolyNetworkSessionTests.cs`: conexión, snapshots, autoridad, acciones, deduplicación y cierre de sala.
 - `Tests/Editor/CommonspolyRoomLifecycleRulesTests.cs`: seis casos de paridad de salas, capacidad, latido, migración y cola de acciones.
 
-**Importante:** el snapshot online es un DTO compacto; no se serializa `GameState` directamente. El mapper ya está implementado, pero el transporte concreto, la autenticación y la escritura/lectura real en Firestore todavía no están implementados. La validación local en Unity complementa, pero nunca sustituye, las reglas de seguridad del backend. No considerar el modo online operativo hasta conectar y probar un proveedor real.
+**Importante:** la estrategia de proveedor por plataforma está documentada en [NETWORKING_PROVIDER_DECISION.md](Docs/NETWORKING_PROVIDER_DECISION.md): el SDK Firebase Unity desktop es beta para desarrollo y WebGL requiere un bridge JS o gateway compatible. El snapshot online es un DTO compacto; no se serializa `GameState` directamente. El mapper ya está implementado, pero el transporte concreto, la autenticación y la escritura/lectura real en Firestore todavía no están implementados. La validación local en Unity complementa, pero nunca sustituye, las reglas de seguridad del backend. No considerar el modo online operativo hasta conectar y probar un proveedor real.
 
 
 ### Reglas de ciclo de vida de salas
