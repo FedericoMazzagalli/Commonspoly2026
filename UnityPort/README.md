@@ -14,7 +14,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Efectos de las 44 cartas, barajado determinista y RNG Mulberry32.
 - Setup, asignación de estados iniciales, movimiento del perímetro y columnas del Ágora.
 - Acciones de recursos, reputación, casillas especiales, especuladores, ciclo de ronda y reglas de victoria.
-- `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes y avance de turno; expuesto a través de `IGameRules` / `BasicGameRules`.
+- `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes, avance de turno, rescates, fin de ronda y carta global; expuesto a través de `IGameRules` / `BasicGameRules`.
 - Primer renderer 3D procedural que crea casillas y fichas a partir del estado de dominio.
 - Pruebas EditMode para datos y transiciones centrales, más casos de movimiento: paso por SALIDA, llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
 
@@ -72,6 +72,6 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `ResourceActionParityTests.cs`: transformación Privado → Público → Común, habilidades, modificadores de reputación/personaje y consecuencias de pasar.
 - `TragedyParityTests.cs`: selección de tres bienes (o todos si quedan menos), protección de bienes inalienables y validación de objetivos.
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
-- `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, cartas pendientes, decisiones de recursos, votación del Ágora y avance único del turno.
+- `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, cartas pendientes, decisiones de recursos, votación del Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **120 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **125 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
