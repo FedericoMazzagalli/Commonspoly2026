@@ -27,6 +27,7 @@ namespace Commonspoly.Core.Networking
     public interface ICommonspolyRoomGateway
     {
         event Action<NetworkGameSnapshot> SnapshotReceived;
+        event Action<NetworkRoomDescriptor> RoomJoined;
         event Action<NetworkConnectionState> ConnectionStateChanged;
         void Connect(NetworkAuthIdentity identity);
         void CreateRoom(NetworkRoomDescriptor room);
@@ -69,6 +70,7 @@ namespace Commonspoly.Core.Networking
             _auth = auth ?? throw new ArgumentNullException(nameof(auth));
             _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
             _gateway.SnapshotReceived += ForwardSnapshot;
+            _gateway.RoomJoined += ForwardRoomJoined;
             _gateway.ConnectionStateChanged += ForwardConnectionState;
         }
 
@@ -132,6 +134,7 @@ namespace Commonspoly.Core.Networking
             RequireAuthenticated();
             string normalized = CommonspolyRoomLifecycleRules.NormalizeRoomCode(roomCode);
             if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(normalized)) throw new ArgumentException("INVALID_ROOM_CODE", nameof(roomCode));
+            _activeRoomId = null;
             _gateway.JoinRoomByCode(normalized);
         }
 
@@ -210,6 +213,17 @@ namespace Commonspoly.Core.Networking
             ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
         }
 
+        private void ForwardRoomJoined(NetworkRoomDescriptor room)
+        {
+            if (room == null || !CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
+                room.MemberUids == null || !IsAuthenticated || !room.MemberUids.Contains(_identity.Uid))
+            {
+                LastError = "ROOM_JOIN_REJECTED";
+                return;
+            }
+            _activeRoomId = room.RoomId;
+        }
+
         private void ForwardSnapshot(NetworkGameSnapshot snapshot)
         {
             if (snapshot == null || snapshot.RoomId != _activeRoomId || !IsAuthenticated) return;
@@ -249,6 +263,7 @@ namespace Commonspoly.Core.Networking
             if (_disposed) return;
             Disconnect();
             _gateway.SnapshotReceived -= ForwardSnapshot;
+            _gateway.RoomJoined -= ForwardRoomJoined;
             _gateway.ConnectionStateChanged -= ForwardConnectionState;
             _disposed = true;
         }
