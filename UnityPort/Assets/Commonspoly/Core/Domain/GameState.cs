@@ -40,6 +40,7 @@ namespace Commonspoly.Core.Domain
         public WeatherAdvancedConfig WeatherAdvancedConfig = new WeatherAdvancedConfig();
         public WeatherMode WeatherMode = WeatherMode.Auto;
         public double WeatherIntensity = 0.85;
+        public NeighborhoodDecisionState NeighborhoodDecision;
 
         public PlayerState ActivePlayer
         {
@@ -83,7 +84,8 @@ namespace Commonspoly.Core.Domain
                 LastWeatherKind = LastWeatherKind,
                 WeatherAdvancedConfig = WeatherAdvancedConfig?.Clone(),
                 WeatherMode = WeatherMode,
-                WeatherIntensity = WeatherIntensity
+                WeatherIntensity = WeatherIntensity,
+                NeighborhoodDecision = NeighborhoodDecision?.Clone()
             };
             if (Players != null) foreach (var player in Players) copy.Players.Add(player.Clone());
             if (Speculators != null)
