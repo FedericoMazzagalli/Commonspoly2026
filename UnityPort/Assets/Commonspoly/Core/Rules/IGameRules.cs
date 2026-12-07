@@ -31,6 +31,7 @@ namespace Commonspoly.Core.Rules
         public string ErrorCode;
         public string Message;
         public GameState State;
+        public MovementResolution Movement;
         public static RuleResult Fail(string code, string message, GameState state)
             => new RuleResult { Success = false, ErrorCode = code, Message = message, State = state };
         public static RuleResult Ok(string message, GameState state)
