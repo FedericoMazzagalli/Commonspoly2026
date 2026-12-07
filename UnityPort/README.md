@@ -68,6 +68,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `GameEndParityTests.cs`: communal victory, round-20 draw, round-20 defeat and round-20 continuation.
 - `TileLandingParityTests.cs`: Assembly, Bank, Casino, Detention Center, inalienable commons and phase validation.
 - `ResourceActionParityTests.cs`: private-to-public and public-to-common transitions, skill cost mapping, expanded reputation/character modifiers, character bonuses, insufficient resources, invalid targets and the reputation consequences of passing.
-- `TragedyParityTests.cs`: exactly-three selection (or all available when fewer remain), inalienable-good protection, invalid/duplicate selections and decision-state validation.
+- `TragedyParityTests.cs`: exactly-three selection (or all available when fewer remain), inalienable-good protection, invalid/duplicate selections, empty-candidate handling and decision-state validation.
+- `SpecialResourceDecisionParityTests.cs`: Burocracia context/cost/target checks and Crowdfunding amount, recipient, resource-transfer and decision-context checks.
 
-The resource-action suite adds 12 NUnit cases and the tragedy suite adds 8. All are committed as Unity EditMode tests but have not yet been executed in Unity Editor/CI. Their presence is not a claim of a passing test run.
+The resource-action suite adds 12 NUnit cases, the tragedy suite 8, and the Burocracia/Crowdfunding suite 10. All are committed as Unity EditMode tests but have not yet been executed in Unity Editor/CI. Their presence is not a claim of a passing test run.
