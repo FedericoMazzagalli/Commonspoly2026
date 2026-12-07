@@ -238,7 +238,8 @@ namespace Commonspoly.Tests
             Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
             Assert.IsFalse(result.State.PendingDetentionRescue);
             Assert.IsFalse(result.State.Players[1].IsDetained);
-            Assert.AreEqual(6, result.State.Players[0].Wellness);
+            Assert.AreEqual(7, result.State.Players[0].Wellness,
+                "Carolina recupera 1 punto al rescatar.");
             Assert.AreEqual(4, result.State.Players[0].NeighborhoodReputation);
         }
 
@@ -259,7 +260,8 @@ namespace Commonspoly.Tests
             Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
             Assert.AreEqual(0, result.State.ActivePlayerIndex);
             Assert.IsFalse(result.State.Players[1].IsDetained);
-            Assert.AreEqual(8, result.State.Players[0].Wellness);
+            Assert.AreEqual(9, result.State.Players[0].Wellness,
+                "Carolina recupera 1 punto al rescatar.");
             Assert.AreEqual(0, state.Players[0].NeighborhoodReputation,
                 "The source state must remain unchanged.");
         }
