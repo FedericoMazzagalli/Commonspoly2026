@@ -9,6 +9,7 @@ namespace Commonspoly.Core.Randomness
     public sealed class DeterministicRandom
     {
         private uint _state;
+        public uint State => _state;
 
         public DeterministicRandom(uint seed)
         {
@@ -27,15 +28,8 @@ namespace Commonspoly.Core.Randomness
             }
         }
 
-        public double NextDouble()
-        {
-            return NextUInt() / 4294967296.0;
-        }
-
-        public float NextFloat()
-        {
-            return (float)NextDouble();
-        }
+        public double NextDouble() => NextUInt() / 4294967296.0;
+        public float NextFloat() => (float)NextDouble();
 
         public int NextInt(int minInclusive, int maxExclusive)
         {
@@ -52,13 +46,11 @@ namespace Commonspoly.Core.Randomness
             {
                 uint hash = 2166136261u;
                 if (input != null)
-                {
                     for (var i = 0; i < input.Length; i++)
                     {
                         hash ^= input[i];
                         hash *= 16777619u;
                     }
-                }
                 return hash == 0u ? 1u : hash;
             }
         }
