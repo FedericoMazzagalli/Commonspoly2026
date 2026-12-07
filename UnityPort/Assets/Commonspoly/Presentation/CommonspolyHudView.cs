@@ -46,14 +46,22 @@ namespace Commonspoly.Presentation
             if (_document == null)
                 _document = gameObject.AddComponent<UIDocument>();
 
+            // Re-enable after assigning PanelSettings so UIDocument builds its runtime panel
+            // with a valid configuration rather than initializing with a null panel reference.
+            _document.enabled = false;
             if (_document.panelSettings == null)
             {
                 _runtimePanelSettings = ScriptableObject.CreateInstance<PanelSettings>();
                 _runtimePanelSettings.name = "Commonspoly_RuntimePanelSettings";
+                _runtimePanelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+                _runtimePanelSettings.referenceResolution = new Vector2(1920f, 1080f);
+                _runtimePanelSettings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+                _runtimePanelSettings.match = 0.5f;
                 _document.panelSettings = _runtimePanelSettings;
             }
 
-            _document.sortingOrder = 20;
+            _document.sortingOrder = 20f;
+            _document.enabled = true;
             _root = _document.rootVisualElement;
             if (_root == null) return;
 
