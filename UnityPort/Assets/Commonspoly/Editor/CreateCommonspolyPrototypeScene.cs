@@ -6,12 +6,36 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 
 namespace Commonspoly.Editor
 {
     public static class CreateCommonspolyPrototypeScene
     {
         private const string ScenePath = "Assets/Scenes/CommonspolyPrototype.unity";
+        private const string PanelSettingsPath = "Assets/Commonspoly/Settings/CommonspolyPanelSettings.asset";
+
+        private static PanelSettings GetOrCreatePanelSettings()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Commonspoly/Settings"))
+                AssetDatabase.CreateFolder("Assets/Commonspoly", "Settings");
+
+            var settings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            if (settings == null)
+            {
+                settings = ScriptableObject.CreateInstance<PanelSettings>();
+                settings.name = "CommonspolyPanelSettings";
+                AssetDatabase.CreateAsset(settings, PanelSettingsPath);
+            }
+
+            settings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            settings.referenceResolution = new Vector2(1920f, 1080f);
+            settings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            settings.match = 0.5f;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            return settings;
+        }
 
         [MenuItem("Commonspoly/Prototype/Create 3D Board Scene")]
         public static void CreateScene()
@@ -22,6 +46,9 @@ namespace Commonspoly.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = new GameObject("Commonspoly");
             root.AddComponent<CommonspolyBoardView3D>();
+            var uiDocument = root.AddComponent<UIDocument>();
+            uiDocument.panelSettings = GetOrCreatePanelSettings();
+            uiDocument.sortingOrder = 20f;
             root.AddComponent<CommonspolyGameSession>();
 
             var cameraObject = new GameObject("Main Camera");
