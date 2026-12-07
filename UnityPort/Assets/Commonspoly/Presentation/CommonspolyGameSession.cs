@@ -166,6 +166,17 @@ namespace Commonspoly.Presentation
             }
 
             State = result.State;
+            if (result.Movement == null)
+            {
+                _status = result.Message;
+                if (State.PendingDetentionRescue)
+                    _pendingChoice = PendingChoice.Rescue;
+                else if (State.Phase == GamePhase.RoundTransition)
+                    FinishRound();
+                RefreshView();
+                return;
+            }
+
             _status = result.Message + " Dado: " + result.Movement.DiceValue +
                       " · destino: " + result.Movement.ToPosition + ".";
 
