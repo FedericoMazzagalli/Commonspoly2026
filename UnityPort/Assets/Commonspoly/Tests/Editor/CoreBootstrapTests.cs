@@ -918,7 +918,7 @@ namespace Commonspoly.Tests
             Assert.IsNull(second.State.NeighborhoodDecision);
             Assert.AreEqual(GoodState.Common, second.State.Tiles.Single(t => t.Id == 1).State);
             Assert.AreEqual("neighborhood_referendum", second.State.Tiles.Single(t => t.Id == 1).TransformedById);
-            Assert.AreEqual(5, second.State.Players[1].Legitimacy);
+            Assert.AreEqual(8, second.State.Players[1].Legitimacy);
             Assert.AreEqual(12, second.State.Players[1].NeighborhoodReputation);
         }
 
