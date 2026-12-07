@@ -108,7 +108,7 @@ namespace Commonspoly.Tests
         }
 
         [Test]
-        public void Action_RequiresCurrentMemberRoomHostAndRoundVersion()
+        public void Action_RequiresCurrentMemberRoomHostAndRound()
         {
             using (var session = new CommonspolyNetworkSession(new FakeTransport()))
             {
@@ -121,14 +121,13 @@ namespace Commonspoly.Tests
                     Uid = "guest",
                     HostUid = "host",
                     TargetRound = 2,
-                    ExpectedStateVersion = 4,
                     Kind = NetworkActionKind.RollDice
                 };
                 string rejection;
                 Assert.IsTrue(session.TrySubmitAction(action, out rejection), rejection);
-                action.ExpectedStateVersion = 3;
+                action.TargetRound = 1;
                 Assert.IsFalse(session.TrySubmitAction(action, out rejection));
-                Assert.AreEqual("STALE_STATE_VERSION", rejection);
+                Assert.AreEqual("ROUND_MISMATCH", rejection);
             }
         }
 
