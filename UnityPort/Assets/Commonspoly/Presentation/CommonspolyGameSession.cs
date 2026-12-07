@@ -18,7 +18,7 @@ namespace Commonspoly.Presentation
     {
         private enum PendingChoice
         {
-            None, Resource, Situation, Bureaucracy, Crowdfunding, Tragedy, Rescue, AgoraVote
+            None, Resource, Situation, Bureaucracy, Crowdfunding, Tragedy, Rescue, AgoraVote, NeighborhoodVote
         }
 
         [SerializeField, Range(2, 8)] private int playerCount = 4;
@@ -189,6 +189,35 @@ namespace Commonspoly.Presentation
 
         private void ResolveLanding()
         {
+            var activePlayer = State.ActivePlayer;
+            var decision = State.NeighborhoodDecision;
+            if (decision != null && activePlayer != null &&
+                !decision.VotesCast.Contains(activePlayer.Id) &&
+                NeighborhoodDecisionRules.IsAtPollingStation(State, activePlayer))
+            {
+                if (activePlayer.Controller == ControllerType.Bot)
+                {
+                    var botVote = NeighborhoodDecisionRules.CastCurrentPlayerVote(State);
+                    if (botVote.Success)
+                    {
+                        State = botVote.State;
+                        _status = botVote.Message;
+                        if (State.Phase == GamePhase.GameOver)
+                        {
+                            RefreshView();
+                            return;
+                        }
+                    }
+                }
+                else
+                {
+                    _pendingChoice = PendingChoice.NeighborhoodVote;
+                    _status = "Llegaste a una urna vecinal. Tu reputación determina el peso de tu voto.";
+                    RefreshView();
+                    return;
+                }
+            }
+
             var landing = TileLandingRules.Resolve(State);
             if (!landing.Success)
             {
@@ -262,6 +291,10 @@ namespace Commonspoly.Presentation
 
                 case PendingChoice.AgoraVote:
                     ResolveAgoraVote(BotDecisionRules.ChooseAgoraCategory(State));
+                    break;
+
+                case PendingChoice.NeighborhoodVote:
+                    ResolveNeighborhoodVote();
                     break;
 
                 case PendingChoice.Rescue:
@@ -365,6 +398,33 @@ namespace Commonspoly.Presentation
             _pendingChoice = PendingChoice.None;
             if (State.Phase == GamePhase.RoundTransition) FinishRound();
             RefreshView();
+        }
+
+        private void TriggerNeighborhoodDecision()
+        {
+            if (State == null || State.NeighborhoodDecision != null) return;
+            State = NeighborhoodDecisionRules.Create(State);
+            _status = "Referéndum vecinal convocado. Las urnas habilitadas son las casillas 4, 14, 24 y 31.";
+            RefreshView();
+        }
+
+        private void ResolveNeighborhoodVote()
+        {
+            var vote = NeighborhoodDecisionRules.CastCurrentPlayerVote(State);
+            if (!vote.Success)
+            {
+                _status = vote.Message;
+                return;
+            }
+            State = vote.State;
+            _status = vote.Message;
+            _pendingChoice = PendingChoice.None;
+            if (State.Phase == GamePhase.GameOver)
+            {
+                RefreshView();
+                return;
+            }
+            ResolveLanding();
         }
 
         private void ResolveRescue(string rescuerId, string victimId)
