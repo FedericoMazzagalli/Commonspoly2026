@@ -14,12 +14,14 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Efectos de las 44 cartas, barajado determinista y RNG Mulberry32.
 - Setup, asignación de estados iniciales, movimiento del perímetro y columnas del Ágora.
 - Acciones de recursos, reputación, casillas especiales, especuladores, ciclo de ronda y reglas de victoria.
+- `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes y avance de turno; expuesto a través de `IGameRules` / `BasicGameRules`.
 - Primer renderer 3D procedural que crea casillas y fichas a partir del estado de dominio.
 - Pruebas EditMode para datos y transiciones centrales, más casos de movimiento: paso por SALIDA, llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
 
 ### Aún pendiente
 - Ejecutar importación y compilación en Unity Editor.
 - Ejecutar realmente las pruebas EditMode y corregir cualquier diferencia detectada.
+- Conectar la interfaz Unity a `IGameRules` y completar los paneles para cada decisión pendiente.
 - Terminar portabilidad de reglas ampliadas: crisis dinámicas, clima avanzado, eventos, reputación contextual, votaciones vecinales, logros, estadísticas y replay.
 - Completar toma de decisiones de IA y el bucle completo de interfaz.
 - Implementar networking autoritativo, salas, reconexión, chat y persistencia multiplataforma.
@@ -63,12 +65,13 @@ El modelo distingue modo individual contra bots, multijugador local y multijugad
 Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, Nintendo Switch, PlayStation 5 y Xbox Series X|S. Las consolas requieren acceso oficial de desarrollador, SDK/kits, acuerdos y certificación; por eso no se declaran builds de consola disponibles en esta entrega.
 
 
-## Latest parity-test increment
-- `MovementParityTests.cs`: perimeter movement, passing or landing exactly on SALIDA, Ágora entry, invalid die and invalid phase.
-- `GameEndParityTests.cs`: communal victory, round-20 draw, round-20 defeat and round-20 continuation.
-- `TileLandingParityTests.cs`: Assembly, Bank, Casino, Detention Center, inalienable commons and phase validation.
-- `ResourceActionParityTests.cs`: private-to-public and public-to-common transitions, skill cost mapping, expanded reputation/character modifiers, character bonuses, insufficient resources, invalid targets and the reputation consequences of passing.
-- `TragedyParityTests.cs`: exactly-three selection (or all available when fewer remain), inalienable-good protection, invalid/duplicate selections, empty-candidate handling and decision-state validation.
-- `SpecialResourceDecisionParityTests.cs`: Burocracia context/cost/target checks and Crowdfunding amount, recipient, resource-transfer and decision-context checks.
+## Último bloque de paridad y flujo de turnos
+- `MovementParityTests.cs`: movimiento perimetral, paso/llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
+- `GameEndParityTests.cs`: victoria comunitaria, empate/derrota al cierre de la ronda 20 y continuidad en ronda 20.
+- `TileLandingParityTests.cs`: Asamblea, Banco, Casino, Centro de Detención, bienes inalienables y validación de fase.
+- `ResourceActionParityTests.cs`: transformación Privado → Público → Común, habilidades, modificadores de reputación/personaje y consecuencias de pasar.
+- `TragedyParityTests.cs`: selección de tres bienes (o todos si quedan menos), protección de bienes inalienables y validación de objetivos.
+- `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
+- `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, cartas pendientes, decisiones de recursos y avance de turno.
 
-The resource-action suite adds 12 NUnit cases, the tragedy suite 8, and the Burocracia/Crowdfunding suite 12. All are committed as Unity EditMode tests but have not yet been executed in Unity Editor/CI. Their presence is not a claim of a passing test run.
+La suite contiene actualmente **116 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
