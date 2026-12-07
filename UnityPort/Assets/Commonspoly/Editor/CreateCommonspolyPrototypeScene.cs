@@ -47,8 +47,10 @@ namespace Commonspoly.Editor
             var root = new GameObject("Commonspoly");
             root.AddComponent<CommonspolyBoardView3D>();
             var uiDocument = root.AddComponent<UIDocument>();
+            uiDocument.enabled = false;
             uiDocument.panelSettings = GetOrCreatePanelSettings();
             uiDocument.sortingOrder = 20f;
+            uiDocument.enabled = true;
             root.AddComponent<CommonspolyGameSession>();
 
             var cameraObject = new GameObject("Main Camera");
