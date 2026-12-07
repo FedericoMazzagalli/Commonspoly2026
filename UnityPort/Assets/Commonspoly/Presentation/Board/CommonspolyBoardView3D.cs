@@ -159,10 +159,14 @@ namespace Commonspoly.Presentation.Board
             var fallback = speculatorIndex % 2 == 0
                 ? new Color(0.88f, 0.20f, 0.12f)
                 : new Color(0.36f, 0.12f, 0.48f);
+            var visualColor = ParseColor(speculator.Color, fallback);
+            // The source catalog uses neutral white placeholder colors for speculators.
+            // Give those placeholders a clear antagonist color in the Unity board view.
+            if (visualColor.grayscale > 0.82f)
+                visualColor = fallback;
+
             var renderer = token.GetComponent<Renderer>();
-            renderer.sharedMaterial = GetMaterial(
-                "speculator_" + speculator.Id,
-                ParseColor(speculator.Color, fallback));
+            renderer.sharedMaterial = GetMaterial("speculator_" + speculator.Id, visualColor);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             renderer.receiveShadows = true;
         }
