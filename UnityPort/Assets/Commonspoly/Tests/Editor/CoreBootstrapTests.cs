@@ -374,17 +374,16 @@ namespace Commonspoly.Tests
         public void ResourceUnlock_AppliesMatsukoUniqueBonusWhenCommoning()
         {
             var state = CreateCardTestState();
-            var matsuko = OfficialCharacterCatalog.CreateCharacters().Single(p => p.Id == "matsuko");
-            state.Players[0] = matsuko;
             state.Phase = GamePhase.TileActionDecision;
-            state.Players[0].Position = 6;
-            state.Players[0].Wellness = 10;
+            state.ActivePlayerIndex = 2;
+            state.Players[2].Position = 6;
+            state.Players[2].Wellness = 10;
             state.Tiles.Single(t => t.Id == 6).State = GoodState.Public;
 
             var result = ResourceActionRules.UnlockCurrentTile(state);
             Assert.IsTrue(result.Success);
             Assert.AreEqual(GoodState.Common, result.NewTileState);
-            Assert.AreEqual(6, result.State.Players[0].Legitimacy);
+            Assert.AreEqual(6, result.State.Players[2].Legitimacy);
         }
 
         [Test]
@@ -482,6 +481,102 @@ namespace Commonspoly.Tests
             state.Tiles.First(t => t.Category == TileCategory.Resource).State = GoodState.Private;
             var defeat = GameEndRules.Evaluate(state, 21);
             Assert.AreEqual(GameResult.Defeat, defeat.Result);
+        }
+
+        [Test]
+        public void SeededRolls_AreRepeatableFromSameGameSnapshot()
+        {
+            var config = new NewGameConfig { Seed = 24680u, PlayerCount = 4, SpeculatorCount = 0 };
+            var rules = new BasicGameRules();
+            var first = rules.CreateNewGame(config);
+            var second = rules.CreateNewGame(config);
+            var a = rules.TryRollAndMove(first);
+            var b = rules.TryRollAndMove(second);
+            Assert.IsTrue(a.Success);
+            Assert.IsTrue(b.Success);
+            Assert.AreEqual(a.Movement.DiceValue, b.Movement.DiceValue);
+            Assert.AreEqual(a.Movement.ToPosition, b.Movement.ToPosition);
+            Assert.AreEqual(a.State.RandomState, b.State.RandomState);
+        }
+
+        [Test]
+        public void SpeculatorTurn_IsDeterministicForSameSeededSnapshot()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 4321u, PlayerCount = 4, SpeculatorCount = 2, Difficulty = DifficultyLevel.InTransition
+            });
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayerIndex = state.Players.Count - 1;
+            var first = SpeculatorTurnRules.Execute(state);
+            var second = SpeculatorTurnRules.Execute(state);
+            Assert.IsTrue(first.Success);
+            Assert.IsTrue(second.Success);
+            CollectionAssert.AreEqual(
+                first.State.Speculators.Select(s => s.Position).ToArray(),
+                second.State.Speculators.Select(s => s.Position).ToArray());
+            CollectionAssert.AreEqual(
+                first.Actions.Select(a => a.Kind).ToArray(),
+                second.Actions.Select(a => a.Kind).ToArray());
+            Assert.AreEqual(first.State.RandomState, second.State.RandomState);
+        }
+
+        [Test]
+        public void DetentionRescue_CostsBailAndRestoresVictim()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig { PlayerCount = 4, SpeculatorCount = 1 });
+            state.Phase = GamePhase.SpeculatorTurn;
+            state.PendingDetentionRescue = true;
+            state.Players[0].Wellness = 10;
+            state.Players[1].IsDetained = true;
+            state.Players[1].DetentionRoundsLeft = 2;
+            var result = TurnCycleRules.ResolveDetentionRescue(state, state.Players[0].Id, state.Players[1].Id);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(7, result.State.Players[0].Wellness, "Carolina's care network refunds one point after the four-point bail.");
+            Assert.AreEqual(4, result.State.Players[0].NeighborhoodReputation);
+            Assert.IsFalse(result.State.Players[1].IsDetained);
+            Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
+        }
+
+        [Test]
+        public void TurnCycle_AdvancesPlayersThenSpeculatorsThenNextRoundGlobalCard()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 8899u, PlayerCount = 2, SpeculatorCount = 0
+            });
+            state.Phase = GamePhase.TileActionDecision;
+            var nextPlayer = TurnCycleRules.AdvancePlayer(state);
+            Assert.IsTrue(nextPlayer.Success);
+            Assert.AreEqual(1, nextPlayer.State.ActivePlayerIndex);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, nextPlayer.State.Phase);
+
+            nextPlayer.State.Phase = GamePhase.TileActionDecision;
+            var specPhase = TurnCycleRules.AdvancePlayer(nextPlayer.State);
+            Assert.IsTrue(specPhase.Success);
+            Assert.AreEqual(GamePhase.RoundTransition, specPhase.State.Phase);
+
+            var nextRound = TurnCycleRules.FinishSpeculatorTurnAndStartNextRound(specPhase.State);
+            Assert.IsTrue(nextRound.Success);
+            Assert.AreEqual(2, nextRound.State.Round);
+            Assert.AreEqual(GamePhase.GlobalCard, nextRound.State.Phase);
+            Assert.IsNotNull(nextRound.State.CurrentGlobalCardId);
+        }
+
+        [Test]
+        public void TurnCycle_StopsAtRoundTwentyOutcomeBeforeDrawingNextCard()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig { PlayerCount = 2, SpeculatorCount = 0 });
+            state.Round = 20;
+            state.Phase = GamePhase.RoundTransition;
+            foreach (var tile in state.Tiles)
+                if (tile.Category == TileCategory.Resource || tile.Category == TileCategory.AgoraEntry)
+                    tile.State = GoodState.Public;
+
+            var result = TurnCycleRules.FinishSpeculatorTurnAndStartNextRound(state);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(GamePhase.GameOver, result.State.Phase);
+            Assert.AreEqual(GameResult.Draw, result.State.Result);
         }
 
         [Test]
