@@ -15,19 +15,59 @@ namespace Commonspoly.Core.Rules
                 return RuleResult.Fail("NO_PLAYERS", "No hay participantes.", source);
 
             var nextIndex = source.ActivePlayerIndex + 1;
+            var eventState = AdvanceDynamicEvents(source);
+
             if (nextIndex < source.Players.Count)
             {
-                var next = source.DeepClone();
+                var next = eventState.DeepClone();
                 next.ActivePlayerIndex = nextIndex;
                 next.CurrentDiceRoll = null;
                 next.Phase = GamePhase.PlayerTurnReady;
                 return RuleResult.Ok("Turno del siguiente participante.", next);
             }
 
-            var speculators = SpeculatorTurnRules.Execute(source);
+            var speculators = SpeculatorTurnRules.Execute(eventState);
             if (!speculators.Success)
                 return RuleResult.Fail(speculators.ErrorCode, speculators.Message, source);
             return RuleResult.Ok(speculators.Message, speculators.State);
+        }
+
+        private static GameState AdvanceDynamicEvents(GameState source)
+        {
+            var next = source.DeepClone();
+            if (next.Ruleset == RulesetMode.Official)
+            {
+                next.ActiveCrisis = null;
+                next.TurnsSinceLastCrisis = 0;
+                next.ActiveWeatherEvent = null;
+                next.TurnsSinceLastWeatherEvent = 0;
+                return next;
+            }
+
+            var random = new DeterministicRandom(next.RandomState);
+            var crisis = CrisisRules.EvaluateTurn(
+                next.ActiveCrisis,
+                next.TurnsSinceLastCrisis,
+                next.Round,
+                next.LastCrisisId,
+                random);
+            next.ActiveCrisis = crisis.Next;
+            next.TurnsSinceLastCrisis = crisis.TurnsSinceLast;
+            next.LastCrisisId = crisis.LastCrisisId;
+
+            var weather = DynamicWeatherRules.EvaluateTurn(
+                next.ActiveWeatherEvent,
+                next.TurnsSinceLastWeatherEvent,
+                next.Tiles,
+                next.Round,
+                next.LastWeatherKind,
+                next.WeatherAdvancedConfig,
+                random);
+            next.ActiveWeatherEvent = weather.Next;
+            next.TurnsSinceLastWeatherEvent = weather.TurnsSinceLast;
+            next.LastWeatherKind = weather.LastKind;
+            next.RandomState = random.State;
+            return next;
         }
 
         public static RuleResult ResolveDetentionRescue(GameState source, string rescuerId, string victimId)
