@@ -110,7 +110,14 @@ namespace Commonspoly.Core.Rules
         {
             var result = TileLandingRules.ResolveBureaucracy(source, targetTileId);
             if (!result.Success)
+            {
+                // The original flow closes the Bureaucracy modal and advances when
+                // the player cannot pay or no valid private asset can be selected.
+                if (result.ErrorCode == "INSUFFICIENT_WELLNESS" ||
+                    result.ErrorCode == "INVALID_BUREAUCRACY_TARGET")
+                    return AdvanceAfterDecision(source, result.Message);
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            }
             return AdvanceAfterDecision(result.State, result.Message);
         }
 
@@ -118,7 +125,14 @@ namespace Commonspoly.Core.Rules
         {
             var result = TileLandingRules.ResolveCrowdfunding(source, recipientId, amount);
             if (!result.Success)
+            {
+                // The original flow advances without a donation when the recipient
+                // is invalid or the donor cannot preserve at least one Wellness.
+                if (result.ErrorCode == "INVALID_RECIPIENT" ||
+                    result.ErrorCode == "INSUFFICIENT_WELLNESS")
+                    return AdvanceAfterDecision(source, result.Message);
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            }
             return AdvanceAfterDecision(result.State, result.Message);
         }
 
