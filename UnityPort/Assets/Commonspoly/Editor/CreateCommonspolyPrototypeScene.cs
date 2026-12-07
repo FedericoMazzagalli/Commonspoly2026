@@ -37,6 +37,7 @@ namespace Commonspoly.Editor
             camera.backgroundColor = new Color(0.055f, 0.075f, 0.085f);
             camera.allowHDR = false;
             camera.allowMSAA = true;
+            cameraObject.AddComponent<CommonspolyCameraController>();
 
             var lightObject = new GameObject("Key Light");
             var light = lightObject.AddComponent<Light>();
