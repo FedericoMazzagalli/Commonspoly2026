@@ -160,6 +160,89 @@ namespace Commonspoly.Tests
 
 
 
+
+        [Test]
+        public void ResolvePlayerLanding_CommonGoodAppliesBenefitAndAdvances()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            state.ActivePlayer.Position = 4;
+            state.ActivePlayer.Wellness = 5;
+            state.ActivePlayer.Legitimacy = 5;
+            state.Phase = GamePhase.TileActionDecision;
+            state.Tiles.Single(t => t.Id == 4).State = GoodState.Common;
+
+            var result = rules.ResolvePlayerLanding(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.AreEqual(7, result.State.Players[0].Wellness);
+            Assert.AreEqual(7, result.State.Players[0].Legitimacy);
+        }
+
+        [Test]
+        public void ResolvePlayerLanding_PrivateGoodKeepsDecisionForHuman()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            state.ActivePlayer.Position = 2;
+            state.ActivePlayer.Care = 0;
+            state.Phase = GamePhase.TileActionDecision;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+
+            var result = rules.ResolvePlayerLanding(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.AwaitingResourceDecision, result.Stage);
+            Assert.AreEqual(0, result.State.ActivePlayerIndex);
+            Assert.AreEqual(GamePhase.TileActionDecision, result.State.Phase);
+        }
+
+        [Test]
+        public void ResolveAgoraArrival_SingleArrivalCompletesTurnAndMovesToNextPlayer()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            foreach (var player in state.Players) player.Legitimacy = 10;
+            state.Players[0].Position = 100;
+            state.Players[0].InAgora = true;
+            state.Players[0].RoundsInAgora = 1;
+            state.Phase = GamePhase.AgoraCouncil;
+
+            var result = rules.ResolveAgoraArrival(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.IsTrue(result.State.Players[0].InAgora);
+            Assert.IsFalse(result.State.PendingAgoraVote);
+        }
+
+        [Test]
+        public void ResolveAgoraArrival_ThreeArrivalsHoldTheTableForCollectiveVote()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            foreach (var player in state.Players) player.Legitimacy = 10;
+            for (var i = 0; i < 3; i++)
+            {
+                state.Players[i].Position = 100;
+                state.Players[i].InAgora = true;
+                state.Players[i].RoundsInAgora = 1;
+            }
+            state.Phase = GamePhase.AgoraCouncil;
+
+            var result = rules.ResolveAgoraArrival(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.AwaitingAgoraCouncil, result.Stage);
+            Assert.AreEqual(GamePhase.AgoraCouncil, result.State.Phase);
+            Assert.IsTrue(result.State.PendingAgoraVote);
+            Assert.AreEqual(0, result.State.ActivePlayerIndex);
+            Assert.IsTrue(result.State.Players.Take(3).All(p => p.InAgora));
+        }
+
         [Test]
         public void RollMoveAndResolve_TragedyLandingWaitsForCollectiveVote()
         {
