@@ -181,7 +181,9 @@ namespace Commonspoly.Core.Rules
             var cost = canTransform
                 ? GetEffectiveUnlockCost(sourceTile, active, source.Ruleset).EffectiveCost
                 : int.MaxValue;
-            var passedDespiteFunds = canTransform && active.Wellness >= cost;
+            var passedDespiteFunds = canTransform && (active.Controller == ControllerType.Bot
+                ? active.Wellness > cost
+                : active.Wellness >= cost);
 
             var next = source.DeepClone();
             var player = next.ActivePlayer;
