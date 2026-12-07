@@ -47,7 +47,7 @@ namespace Commonspoly.Core.Rules
 
             if (mode != WeatherMode.Auto)
             {
-                resolvedType = (WeatherType)mode;
+                resolvedType = ManualModeToType(mode);
             }
             else if (state.ActiveWeatherEvent != null)
             {
@@ -140,6 +140,19 @@ namespace Commonspoly.Core.Rules
                 }
             }
             return true;
+        }
+
+        private static WeatherType ManualModeToType(WeatherMode mode)
+        {
+            switch (mode)
+            {
+                case WeatherMode.Rain: return WeatherType.Rain;
+                case WeatherMode.Snow: return WeatherType.Snow;
+                case WeatherMode.Sunny: return WeatherType.Sunny;
+                case WeatherMode.Drought: return WeatherType.Drought;
+                case WeatherMode.Temperate: return WeatherType.Temperate;
+                default: return WeatherType.Sunny;
+            }
         }
 
         private static string WeatherLabel(WeatherType type)
