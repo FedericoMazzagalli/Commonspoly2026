@@ -1,3 +1,5 @@
+using System.Linq;
+using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Randomness;
 using Commonspoly.Core.Rules;
@@ -8,12 +10,16 @@ namespace Commonspoly.Tests
     public sealed class CoreBootstrapTests
     {
         [Test]
-        public void RandomGenerator_IsReproducibleForSameSeed()
+        public void RandomGenerator_MatchesSourceMulberry32Sequence()
         {
-            var a = new DeterministicRandom(123456u);
-            var b = new DeterministicRandom(123456u);
-            for (var i = 0; i < 100; i++)
-                Assert.AreEqual(a.NextUInt(), b.NextUInt());
+            // Golden values produced by src/utils/prng.ts for seed 123456.
+            var expected = new uint[]
+            {
+                0x61E0940E, 0xCC196C02, 0xFF1C9B0B, 0x28F68699,
+                0x3564F924, 0x3B9B3648, 0x799A7BF3, 0x9BA5E066
+            };
+            var rng = new DeterministicRandom(123456u);
+            foreach (var value in expected) Assert.AreEqual(value, rng.NextUInt());
         }
 
         [Test]
@@ -21,10 +27,92 @@ namespace Commonspoly.Tests
         {
             var rng = new DeterministicRandom(42u);
             for (var i = 0; i < 1000; i++)
+                Assert.That(rng.NextInt(1, 7), Is.InRange(1, 6));
+        }
+
+        [Test]
+        public void BoardCatalog_ContainsAll57OriginalUniqueIds()
+        {
+            var tiles = BoardTileCatalog.CreateInitialTiles();
+            Assert.AreEqual(57, tiles.Count);
+            Assert.IsTrue(BoardTileCatalog.ValidateCatalog(tiles));
+            Assert.AreEqual(57, tiles.Select(t => t.Id).Distinct().Count());
+            Assert.IsTrue(tiles.Any(t => t.Id == 100 && t.Category == TileCategory.AgoraCenter));
+        }
+
+        [Test]
+        public void DifficultyRolls_ApplySameStateBandsAsSource()
+        {
+            var rolls = new InitialDifficultyRolls
             {
-                var value = rng.NextInt(1, 7);
-                Assert.That(value, Is.InRange(1, 6));
-            }
+                Health = 1, Urban = 3, Knowledge = 5, Environment = 6
+            };
+            var tiles = BoardInitializationRules.CreateDifficultyBoard(rolls);
+            Assert.AreEqual(GoodState.Private, tiles.Single(t => t.Id == 2).State);
+            Assert.AreEqual(GoodState.Public, tiles.Single(t => t.Id == 5).State);
+            Assert.AreEqual(GoodState.Common, tiles.Single(t => t.Id == 6).State);
+            Assert.AreEqual(GoodState.Common, tiles.Single(t => t.Id == 7).State);
+            Assert.AreEqual(GoodState.Common, tiles.Single(t => t.Id == 4).State);
+        }
+
+        [Test]
+        public void AgoraColumnEntry_RequiresCollectiveThresholdAtPerimeter()
+        {
+            Assert.IsNull(BoardInitializationRules.ComputeAgoraColumnMove(5, 1, false));
+            var result = BoardInitializationRules.ComputeAgoraColumnMove(5, 4, true);
+            Assert.IsNotNull(result);
+            Assert.IsTrue(result.EnteredAgora);
+            CollectionAssert.AreEqual(new[] { 5, 41, 42, 43, 100 }, result.PathTileIds);
+        }
+
+        [Test]
+        public void AgoraColumn_UsesReboundAfterMaximumReach()
+        {
+            var result = BoardInitializationRules.ComputeAgoraColumnMove(43, 2, true);
+            Assert.IsNotNull(result);
+            Assert.IsTrue(result.ReboundedInColumn);
+            Assert.AreEqual(43, result.TargetPosition);
+            CollectionAssert.AreEqual(new[] { 43, 100, 43 }, result.PathTileIds);
+        }
+
+        [Test]
+        public void CharacterCatalog_ContainsEightOfficialCharacters()
+        {
+            var chars = OfficialCharacterCatalog.CreateCharacters();
+            Assert.AreEqual(8, chars.Count);
+            Assert.AreEqual(5, chars[0].Wellness);
+            Assert.AreEqual(5, chars[0].Legitimacy);
+            Assert.AreEqual(6, chars[0].Care);
+            Assert.AreEqual("carolina", chars[0].Id);
+        }
+
+        [Test]
+        public void CardCatalog_ContainsAll44OriginalCardDefinitions()
+        {
+            Assert.AreEqual(20, CardCatalog.GlobalCards.Count);
+            Assert.AreEqual(24, CardCatalog.SituationCards.Count);
+            Assert.AreEqual("g_clima", CardCatalog.GlobalCards[0].Id);
+            Assert.AreEqual("sit_taller_reparacion", CardCatalog.SituationCards[0].Id);
+        }
+
+        [Test]
+        public void NewGameSetup_CreatesSoloHumanWithBotCoPlayers()
+        {
+            var config = new NewGameConfig
+            {
+                Mode = GameMode.Solo,
+                PlayerCount = 4,
+                SpeculatorCount = 2,
+                Seed = 123456u
+            };
+            var state = new BasicGameRules().CreateNewGame(config);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, state.Phase);
+            Assert.AreEqual(57, state.Tiles.Count);
+            Assert.AreEqual(4, state.Players.Count);
+            Assert.AreEqual(ControllerType.Human, state.Players[0].Controller);
+            Assert.AreEqual(3, state.Players.Count(p => p.Controller == ControllerType.Bot));
+            Assert.AreEqual(2, state.Speculators.Count);
+            Assert.IsTrue(new BasicGameRules().ValidateState(state).Success);
         }
 
         [Test]
@@ -36,16 +124,6 @@ namespace Commonspoly.Tests
             var result = new BasicGameRules().ValidateState(state);
             Assert.IsFalse(result.Success);
             Assert.AreEqual("ROUND_OUT_OF_RANGE", result.ErrorCode);
-        }
-
-        [Test]
-        public void StateValidator_AcceptsStructurallyValidRound()
-        {
-            var state = new GameState { Round = 1, ActivePlayerIndex = 0 };
-            state.Players.Add(new PlayerState { Id = "p1" });
-            state.Players.Add(new PlayerState { Id = "p2" });
-            var result = new BasicGameRules().ValidateState(state);
-            Assert.IsTrue(result.Success);
         }
     }
 }
