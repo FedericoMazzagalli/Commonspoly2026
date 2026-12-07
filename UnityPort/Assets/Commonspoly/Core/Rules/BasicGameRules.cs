@@ -135,6 +135,16 @@ namespace Commonspoly.Core.Rules
             return GameTurnCoordinator.RollMoveAndResolve(state, diceValue);
         }
 
+        public TurnFlowResult ResolvePlayerLanding(GameState state)
+        {
+            return GameTurnCoordinator.ResolvePlayerLanding(state);
+        }
+
+        public TurnFlowResult ResolveAgoraArrival(GameState state)
+        {
+            return GameTurnCoordinator.ResolveAgoraArrival(state);
+        }
+
         public TurnFlowResult ResolveResourceDecision(GameState state, bool unlock)
         {
             return GameTurnCoordinator.ResolveResourceDecision(state, unlock);
