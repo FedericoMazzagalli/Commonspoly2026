@@ -58,6 +58,7 @@ namespace Commonspoly.Core.Networking
         private string _activeRoomId;
         private string _pendingRoomId;
         private string _pendingRoomCode;
+        private string _expectedRoomCode;
         private bool _authenticationPending;
         private bool _disposed;
 
@@ -168,6 +169,7 @@ namespace Commonspoly.Core.Networking
             if (_authenticationPending && !IsAuthenticated) { _pendingRoomCode = normalized; _pendingRoomId = null; return; }
             RequireAuthenticated();
             _activeRoomId = null;
+            _expectedRoomCode = normalized;
             _gateway.JoinRoomByCode(normalized);
         }
 
@@ -245,6 +247,7 @@ namespace Commonspoly.Core.Networking
             _authenticationPending = false;
             _pendingRoomId = null;
             _pendingRoomCode = null;
+            _expectedRoomCode = null;
             _activeRoomId = null;
             ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
         }
@@ -252,12 +255,15 @@ namespace Commonspoly.Core.Networking
         private void ForwardRoomJoined(NetworkRoomDescriptor room)
         {
             if (room == null || !CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
-                room.MemberUids == null || !IsAuthenticated || !room.MemberUids.Contains(_identity.Uid))
+                room.MemberUids == null || !IsAuthenticated || !room.MemberUids.Contains(_identity.Uid) ||
+                (!string.IsNullOrEmpty(_expectedRoomCode) &&
+                 CommonspolyRoomLifecycleRules.NormalizeRoomCode(room.RoomCode) != _expectedRoomCode))
             {
                 LastError = "ROOM_JOIN_REJECTED";
                 return;
             }
             _activeRoomId = room.RoomId;
+            _expectedRoomCode = null;
         }
 
         private void ForwardSnapshot(NetworkGameSnapshot snapshot)
