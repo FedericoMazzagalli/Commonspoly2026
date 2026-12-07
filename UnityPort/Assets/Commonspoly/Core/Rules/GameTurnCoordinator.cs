@@ -128,6 +128,14 @@ namespace Commonspoly.Core.Rules
             return FromState(result.State, result.Message);
         }
 
+        public static TurnFlowResult StayInAgora(GameState source)
+        {
+            var result = AgoraRules.StayInAgora(source);
+            if (!result.Success)
+                return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
+            return FromState(result.State, result.Message);
+        }
+
         public static TurnFlowResult ResolveResourceDecision(GameState source, bool unlock)
         {
             var result = unlock
