@@ -110,6 +110,16 @@ namespace Commonspoly.Core.Rules
             return result;
         }
 
+        public RuleResult TryRollAndMove(GameState state)
+        {
+            if (state == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            var next = state.DeepClone();
+            var random = new DeterministicRandom(next.RandomState);
+            var diceValue = random.RollDie();
+            next.RandomState = random.State;
+            return MovementRules.TryRollAndMove(next, diceValue);
+        }
+
         public RuleResult TryRollAndMove(GameState state, int diceValue)
         {
             return MovementRules.TryRollAndMove(state, diceValue);
