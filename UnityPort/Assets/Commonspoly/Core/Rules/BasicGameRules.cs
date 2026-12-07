@@ -102,12 +102,7 @@ namespace Commonspoly.Core.Rules
 
         public RuleResult TryRollAndMove(GameState state, int diceValue)
         {
-            if (state == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
-            if (state.Phase != GamePhase.PlayerTurnReady)
-                return RuleResult.Fail("INVALID_PHASE", "La partida no está esperando una tirada.", state);
-            if (diceValue < 1 || diceValue > 6)
-                return RuleResult.Fail("INVALID_DIE", "La tirada debe estar entre 1 y 6.", state);
-            return RuleResult.Fail("NOT_IMPLEMENTED", "La resolución de movimientos y casillas está en migración.", state);
+            return MovementRules.TryRollAndMove(state, diceValue);
         }
 
         public RuleResult TryAdvanceTurn(GameState state)
