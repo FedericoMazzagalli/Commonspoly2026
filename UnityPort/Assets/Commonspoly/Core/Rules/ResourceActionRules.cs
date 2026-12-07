@@ -16,6 +16,8 @@ namespace Commonspoly.Core.Rules
         public int WellnessReward;
         public int LegitimacyReward;
         public int ReputationDelta;
+        public bool GameOver;
+        public GameResult GameResult;
     }
 
     public sealed class UnlockCostBreakdown
@@ -146,9 +148,14 @@ namespace Commonspoly.Core.Rules
             tile.TransformedByName = player.Name;
             tile.TransformedAtRound = next.Round;
 
+            var ending = GameEndRules.Evaluate(next, next.Round);
+            next = ending.State;
+
             return new ResourceActionResult
             {
                 Success = true,
+                GameOver = ending.IsGameOver,
+                GameResult = ending.Result,
                 Message = player.Name + " transformó \"" + tile.DisplayName + "\" en " +
                     (nextState == GoodState.Common ? "Bien Común" : "Bien Público") +
                     " por " + cost.EffectiveCost + " Bienestar." + bonusNote,
