@@ -171,20 +171,7 @@ namespace Commonspoly.Presentation
 
             if (result.Movement.EnteredAgora)
             {
-                var agora = AgoraRules.ResolveArrival(State);
-                if (!agora.Success)
-                {
-                    _status = agora.Message;
-                    RefreshView();
-                    return;
-                }
-                State = agora.State;
-                _status = agora.Message;
-                if (State.PendingAgoraVote)
-                    _pendingChoice = PendingChoice.AgoraVote;
-                else if (State.Phase == GamePhase.RoundTransition)
-                    FinishRound();
-                RefreshView();
+                ApplyTurnFlow(_rules.ResolveAgoraArrival(State));
                 return;
             }
 
@@ -222,40 +209,9 @@ namespace Commonspoly.Presentation
                 }
             }
 
-            var landing = TileLandingRules.Resolve(State);
-            if (!landing.Success)
-            {
-                _status = landing.Message;
-                RefreshView();
-                return;
-            }
-
-            State = landing.State;
-            _status = landing.Message;
-            switch (landing.Kind)
-            {
-                case LandingResolutionKind.NeedsResourceDecision:
-                    _pendingChoice = PendingChoice.Resource;
-                    break;
-                case LandingResolutionKind.NeedsSituationCard:
-                    _pendingChoice = PendingChoice.Situation;
-                    break;
-                case LandingResolutionKind.NeedsBureaucracyDecision:
-                    _pendingChoice = PendingChoice.Bureaucracy;
-                    break;
-                case LandingResolutionKind.NeedsCrowdfundingDecision:
-                    _pendingChoice = PendingChoice.Crowdfunding;
-                    _donationAmount = 1;
-                    break;
-                case LandingResolutionKind.NeedsTragedyDecision:
-                    _pendingChoice = PendingChoice.Tragedy;
-                    _tragedySelection.Clear();
-                    break;
-                default:
-                    AdvanceTurn();
-                    break;
-            }
-            RefreshView();
+            ApplyTurnFlow(_rules.ResolvePlayerLanding(State));
+            if (_pendingChoice == PendingChoice.Crowdfunding)
+                _donationAmount = 1;
         }
 
         private void ProcessBotDecision()
@@ -602,21 +558,25 @@ namespace Commonspoly.Presentation
             }
             else if (_pendingChoice == PendingChoice.Tragedy)
             {
-                GUILayout.Label("Tragedia: seleccionar bienes comunes (máximo 3)", TitleStyle());
-                foreach (var tile in State.Tiles.Where(t =>
-                    t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon))
+                var candidates = State.Tiles.Where(t =>
+                    t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon).ToList();
+                var requiredSelectionCount = Mathf.Min(3, candidates.Count);
+                GUILayout.Label("Tragedia: seleccionar " + requiredSelectionCount + " bienes comunes", TitleStyle());
+                GUILayout.Label("Seleccionados: " + _tragedySelection.Count + " / " + requiredSelectionCount,
+                    WordWrapStyle());
+                foreach (var tile in candidates)
                 {
                     var selected = _tragedySelection.Contains(tile.Id);
                     var nextSelected = GUILayout.Toggle(selected, tile.DisplayName + " (#" + tile.Id + ")");
-                    if (nextSelected && !selected && _tragedySelection.Count < 3)
+                    if (nextSelected && !selected && _tragedySelection.Count < requiredSelectionCount)
                         _tragedySelection.Add(tile.Id);
                     else if (!nextSelected && selected)
                         _tragedySelection.Remove(tile.Id);
                 }
-                if (GUILayout.Button("Confirmar selección"))
+                GUI.enabled = _tragedySelection.Count == requiredSelectionCount;
+                if (GUILayout.Button("Confirmar privatización colectiva"))
                     ResolveTragedy(_tragedySelection.ToList());
-                if (GUILayout.Button("No sacrificar bienes"))
-                    ResolveTragedy(new List<int>());
+                GUI.enabled = true;
             }
             else if (_pendingChoice == PendingChoice.AgoraVote)
             {
