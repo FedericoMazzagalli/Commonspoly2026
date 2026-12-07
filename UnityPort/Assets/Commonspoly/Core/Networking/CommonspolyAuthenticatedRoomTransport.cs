@@ -56,6 +56,9 @@ namespace Commonspoly.Core.Networking
         private readonly ICommonspolyRoomGateway _gateway;
         private NetworkAuthIdentity _identity;
         private string _activeRoomId;
+        private string _pendingRoomId;
+        private string _pendingRoomCode;
+        private bool _authenticationPending;
         private bool _disposed;
 
         public event Action<NetworkGameSnapshot> SnapshotReceived;
@@ -78,34 +81,52 @@ namespace Commonspoly.Core.Networking
         {
             ThrowIfDisposed();
             LastError = null;
+            _authenticationPending = true;
             ConnectionStateChanged?.Invoke(NetworkConnectionState.Connecting);
             _auth.SignIn((identity, error) =>
             {
                 if (_disposed) return;
                 if (!string.IsNullOrEmpty(error))
                 {
+                    _authenticationPending = false;
                     Fail(error);
                     return;
                 }
                 if (identity == null || string.IsNullOrWhiteSpace(identity.Uid))
                 {
+                    _authenticationPending = false;
                     Fail("AUTH_IDENTITY_MISSING");
                     return;
                 }
                 if (!identity.EmailVerified)
                 {
+                    _authenticationPending = false;
                     _auth.SignOut();
                     Fail("EMAIL_NOT_VERIFIED");
                     return;
                 }
                 if (string.IsNullOrWhiteSpace(identity.IdToken))
                 {
+                    _authenticationPending = false;
                     Fail("AUTH_ID_TOKEN_MISSING");
                     return;
                 }
 
                 _identity = identity;
+                _authenticationPending = false;
                 _gateway.Connect(identity);
+                if (!string.IsNullOrEmpty(_pendingRoomId))
+                {
+                    string roomId = _pendingRoomId;
+                    _pendingRoomId = null;
+                    JoinRoom(roomId);
+                }
+                else if (!string.IsNullOrEmpty(_pendingRoomCode))
+                {
+                    string roomCode = _pendingRoomCode;
+                    _pendingRoomCode = null;
+                    JoinRoomByCode(roomCode);
+                }
             });
         }
 
@@ -123,17 +144,21 @@ namespace Commonspoly.Core.Networking
 
         public void JoinRoom(string roomId)
         {
-            RequireAuthenticated();
+            ThrowIfDisposed();
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId)) throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
+            if (_authenticationPending && !IsAuthenticated) { _pendingRoomId = roomId; _pendingRoomCode = null; return; }
+            RequireAuthenticated();
             _activeRoomId = roomId;
             _gateway.JoinRoom(roomId);
         }
 
         public void JoinRoomByCode(string roomCode)
         {
-            RequireAuthenticated();
+            ThrowIfDisposed();
             string normalized = CommonspolyRoomLifecycleRules.NormalizeRoomCode(roomCode);
             if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(normalized)) throw new ArgumentException("INVALID_ROOM_CODE", nameof(roomCode));
+            if (_authenticationPending && !IsAuthenticated) { _pendingRoomCode = normalized; _pendingRoomId = null; return; }
+            RequireAuthenticated();
             _activeRoomId = null;
             _gateway.JoinRoomByCode(normalized);
         }
@@ -209,6 +234,9 @@ namespace Commonspoly.Core.Networking
             _gateway.Disconnect();
             _auth.SignOut();
             _identity = null;
+            _authenticationPending = false;
+            _pendingRoomId = null;
+            _pendingRoomCode = null;
             _activeRoomId = null;
             ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
         }
