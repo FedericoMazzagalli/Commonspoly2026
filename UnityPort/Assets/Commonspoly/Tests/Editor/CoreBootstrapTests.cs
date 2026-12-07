@@ -740,6 +740,148 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CrisisRules_DecrementActiveCrisisAndExpireAtZero()
+        {
+            var active = new UnexpectedCrisisEvent
+            {
+                Id = "crisis_urban_bubble",
+                Title = "Burbuja",
+                AffectsAllGoods = false,
+                AffectedGoodType = GoodType.Urban,
+                TurnsRemaining = 2,
+                TotalTurns = 5
+            };
+            var random = new DeterministicRandom(1u);
+            var continuing = CrisisRules.EvaluateTurn(active, 0, 3, active.Id, random);
+            Assert.IsNotNull(continuing.Next);
+            Assert.AreEqual(1, continuing.Next.TurnsRemaining);
+            Assert.IsNull(continuing.Expired);
+
+            var expiring = CrisisRules.EvaluateTurn(continuing.Next, 0, 3, active.Id, random);
+            Assert.IsNull(expiring.Next);
+            Assert.IsNotNull(expiring.Expired);
+            Assert.AreEqual(0, expiring.TurnsSinceLast);
+        }
+
+        [Test]
+        public void CrisisRules_RespectCooldownAndCanGenerateNonRepeatingCrisis()
+        {
+            var tooEarly = CrisisRules.EvaluateTurn(null, 1, 2, null, new DeterministicRandom(123u));
+            Assert.IsNull(tooEarly.Triggered);
+            Assert.AreEqual(2, tooEarly.TurnsSinceLast);
+
+            var triggered = false;
+            for (uint seed = 1; seed < 300 && !triggered; seed++)
+            {
+                var result = CrisisRules.EvaluateTurn(
+                    null, 2, 2, "crisis_urban_bubble", new DeterministicRandom(seed));
+                if (result.Triggered == null) continue;
+                triggered = true;
+                Assert.AreNotEqual("crisis_urban_bubble", result.Triggered.Id);
+                Assert.AreEqual(result.Triggered.TotalTurns, result.Triggered.TurnsRemaining);
+            }
+            Assert.IsTrue(triggered, "A crisis should be reachable with the source probability over many deterministic seeds.");
+        }
+
+        [Test]
+        public void DynamicWeatherRules_ExpireCurrentEventAndGenerateAffectedTiles()
+        {
+            var active = new DynamicWeatherEvent
+            {
+                Id = "weather_drought_1",
+                Kind = DynamicWeatherEventKind.Drought,
+                TurnsRemaining = 1,
+                TotalTurns = 4
+            };
+            var expired = DynamicWeatherRules.EvaluateTurn(
+                active, 0, BoardTileCatalog.CreateInitialTiles(), 2, active.Kind,
+                new WeatherAdvancedConfig(), new DeterministicRandom(1u));
+            Assert.IsNull(expired.Next);
+            Assert.IsNotNull(expired.Expired);
+
+            var found = false;
+            for (uint seed = 1; seed < 100 && !found; seed++)
+            {
+                var generated = DynamicWeatherRules.EvaluateTurn(
+                    null, 1, BoardTileCatalog.CreateInitialTiles(), 4, null,
+                    new WeatherAdvancedConfig { EventFrequencyMultiplier = 2.0, MinCooldownTurns = 1 },
+                    new DeterministicRandom(seed));
+                if (generated.Triggered == null) continue;
+                found = true;
+                Assert.That(generated.Triggered.AffectedTileIds.Count, Is.InRange(3, 5));
+                Assert.AreEqual(generated.Triggered.AffectedTileIds.Count,
+                    generated.Triggered.AffectedTileIds.Distinct().Count());
+                Assert.IsTrue(generated.Triggered.AffectedTileIds.All(id =>
+                    BoardTileCatalog.CreateInitialTiles().Any(t => t.Id == id)));
+            }
+            Assert.IsTrue(found, "A weather event should be reachable over many deterministic seeds.");
+        }
+
+        [Test]
+        public void ExpandedResourceActions_ApplyActiveCrisisAndWeatherModifiers()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 4, SpeculatorCount = 0, Ruleset = RulesetMode.Expanded
+            });
+            state.ActivePlayer.Position = 2;
+            state.ActivePlayer.Wellness = 20;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+            state.ActiveCrisis = new UnexpectedCrisisEvent
+            {
+                Id = "crisis_market_inflation",
+                AffectsAllGoods = true,
+                UnlockCostDelta = 2,
+                CommonYieldDelta = -1,
+                TurnsRemaining = 3
+            };
+            state.ActiveWeatherEvent = new DynamicWeatherEvent
+            {
+                Id = "weather_test",
+                AffectedTileIds = new System.Collections.Generic.List<int> { 2 },
+                UnlockCostDelta = 2,
+                ResourceYieldDelta = -1,
+                TurnsRemaining = 2
+            };
+
+            var cost = ResourceActionRules.GetEffectiveUnlockCost(state.Tiles.Single(t => t.Id == 2), state.ActivePlayer, state);
+            Assert.AreEqual(7, cost.EffectiveCost,
+                "Carolina base 4, unique health discount -1, +2 crisis and +2 weather.");
+
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Common;
+            var reward = ResourceActionRules.GetEffectiveResourceReward(
+                state.Tiles.Single(t => t.Id == 2), state.ActivePlayer, 2, 2, state);
+            Assert.AreEqual(1, reward.Wellness);
+            Assert.AreEqual(2, reward.Legitimacy);
+        }
+
+        [Test]
+        public void ExpandedTurnCycle_AdvancesEventsButOfficialModeDoesNotTriggerThem()
+        {
+            var expanded = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 2, SpeculatorCount = 0, Ruleset = RulesetMode.Expanded
+            });
+            expanded.ActivePlayerIndex = 0;
+            expanded.TurnsSinceLastCrisis = 0;
+            expanded.TurnsSinceLastWeatherEvent = 0;
+            var advanced = TurnCycleRules.AdvancePlayer(expanded);
+            Assert.IsTrue(advanced.Success);
+            Assert.AreEqual(1, advanced.State.TurnsSinceLastCrisis);
+            Assert.AreEqual(1, advanced.State.TurnsSinceLastWeatherEvent);
+
+            var official = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 2, SpeculatorCount = 0, Ruleset = RulesetMode.Official
+            });
+            var standard = TurnCycleRules.AdvancePlayer(official);
+            Assert.IsTrue(standard.Success);
+            Assert.AreEqual(0, standard.State.TurnsSinceLastCrisis);
+            Assert.IsNull(standard.State.ActiveCrisis);
+            Assert.AreEqual(0, standard.State.TurnsSinceLastWeatherEvent);
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
