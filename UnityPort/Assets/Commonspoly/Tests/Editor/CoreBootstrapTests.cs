@@ -580,6 +580,84 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void AgoraArrival_WaitsForThreeParticipantsBeforeCallingAssembly()
+        {
+            var state = CreateCardTestState();
+            state.Players.ForEach(p => p.Legitimacy = 10);
+            state.ActivePlayer.Position = 100;
+            state.ActivePlayer.InAgora = true;
+            state.ActivePlayer.RoundsInAgora = 1;
+
+            var result = AgoraRules.ResolveArrival(state);
+            Assert.IsTrue(result.Success);
+            Assert.IsFalse(result.State.PendingAgoraVote);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.IsTrue(result.State.Players[0].InAgora);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, result.State.Phase);
+        }
+
+        [Test]
+        public void AgoraArrival_ThreeCharactersTriggerWholeAssemblyAndVote()
+        {
+            var state = CreateCardTestState();
+            state.Players.ForEach(p => p.Legitimacy = 10);
+            state.Players[1].Position = 100;
+            state.Players[1].InAgora = true;
+            state.Players[2].Position = 100;
+            state.Players[2].InAgora = true;
+            state.ActivePlayer.Position = 100;
+            state.ActivePlayer.InAgora = true;
+
+            var result = AgoraRules.ResolveArrival(state);
+            Assert.IsTrue(result.Success);
+            Assert.IsTrue(result.State.PendingAgoraVote);
+            Assert.AreEqual(GamePhase.AgoraCouncil, result.State.Phase);
+            Assert.IsTrue(result.State.Players.All(p => p.InAgora && p.Position == 100));
+        }
+
+        [Test]
+        public void AgoraInsurrection_ConvertsWholeCategoryAndReturnsPlayersToExitCorners()
+        {
+            var state = CreateCardTestState();
+            state.Phase = GamePhase.AgoraCouncil;
+            state.PendingAgoraVote = true;
+            state.Players.ForEach(p =>
+            {
+                p.Position = 100;
+                p.InAgora = true;
+                p.Legitimacy = 10;
+            });
+            var result = AgoraRules.ExecuteInsurrection(state, GoodType.Health);
+            Assert.IsTrue(result.Success);
+            Assert.IsFalse(result.State.PendingAgoraVote);
+            Assert.AreEqual(0, result.State.Players[0].Position);
+            Assert.AreEqual(10, result.State.Players[1].Position);
+            Assert.AreEqual(20, result.State.Players[2].Position);
+            Assert.AreEqual(30, result.State.Players[3].Position);
+            Assert.IsTrue(result.State.Tiles
+                .Where(t => t.GoodType == GoodType.Health)
+                .All(t => t.State == GoodState.Common));
+            Assert.IsTrue(result.State.Players.All(p => p.NeighborhoodReputation == 3));
+        }
+
+        [Test]
+        public void AgoraBotCategoryChoicePrefersLargestRemainingSectorAndTiesFavorHealth()
+        {
+            var state = CreateCardTestState();
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Health))
+                tile.State = GoodState.Common;
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Urban))
+                tile.State = GoodState.Private;
+            Assert.AreEqual(GoodType.Urban, AgoraRules.ChooseBestCategory(state));
+
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Health))
+                tile.State = GoodState.Private;
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Urban))
+                tile.State = GoodState.Private;
+            Assert.AreEqual(GoodType.Health, AgoraRules.ChooseBestCategory(state));
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
