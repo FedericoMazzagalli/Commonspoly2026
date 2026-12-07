@@ -882,6 +882,109 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void NeighborhoodReferendum_RequiresAnEligiblePollingStation()
+        {
+            var state = CreateCardTestState();
+            state.NeighborhoodDecision = NeighborhoodDecisionRules.Create(state).NeighborhoodDecision;
+            state.ActivePlayer.Position = 2;
+            var result = NeighborhoodDecisionRules.CastCurrentPlayerVote(state);
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("NOT_AT_POLLING_STATION", result.ErrorCode);
+        }
+
+        [Test]
+        public void NeighborhoodReferendum_UsesReputationWeightAndConvertsFirstEligibleGoodAtQuorum()
+        {
+            var state = CreateCardTestState();
+            state.NeighborhoodDecision = NeighborhoodDecisionRules.Create(state).NeighborhoodDecision;
+            state.ActivePlayer.Position = 4;
+            state.ActivePlayer.Wellness = 5;
+            var first = NeighborhoodDecisionRules.CastCurrentPlayerVote(state);
+            Assert.IsTrue(first.Success);
+            Assert.IsFalse(first.QuorumReached);
+            Assert.AreEqual(1.0, first.VoteWeight);
+            Assert.AreEqual(1.0, first.TrustAccumulated);
+            Assert.AreEqual(7, first.State.Players[0].Wellness);
+            Assert.AreEqual(7, first.State.Players[0].Legitimacy);
+            Assert.AreEqual(2, first.State.Players[0].NeighborhoodReputation);
+
+            first.State.ActivePlayerIndex = 1;
+            first.State.ActivePlayer.Position = 14;
+            first.State.ActivePlayer.NeighborhoodReputation = 10;
+            var second = NeighborhoodDecisionRules.CastCurrentPlayerVote(first.State);
+            Assert.IsTrue(second.Success);
+            Assert.IsTrue(second.QuorumReached);
+            Assert.AreEqual(2.0, second.VoteWeight);
+            Assert.IsNull(second.State.NeighborhoodDecision);
+            Assert.AreEqual(GoodState.Common, second.State.Tiles.Single(t => t.Id == 1).State);
+            Assert.AreEqual("neighborhood_referendum", second.State.Tiles.Single(t => t.Id == 1).TransformedById);
+            Assert.AreEqual(5, second.State.Players[1].Legitimacy);
+            Assert.AreEqual(12, second.State.Players[1].NeighborhoodReputation);
+        }
+
+        [Test]
+        public void NeighborhoodReferendum_PreventsDuplicateVotes()
+        {
+            var state = CreateCardTestState();
+            state.NeighborhoodDecision = NeighborhoodDecisionRules.Create(state).NeighborhoodDecision;
+            state.ActivePlayer.Position = 4;
+            var first = NeighborhoodDecisionRules.CastCurrentPlayerVote(state);
+            Assert.IsTrue(first.Success);
+            var second = NeighborhoodDecisionRules.CastCurrentPlayerVote(first.State);
+            Assert.IsFalse(second.Success);
+            Assert.AreEqual("ALREADY_VOTED", second.ErrorCode);
+        }
+
+        [Test]
+        public void WeatherRules_ResolvesManualModeAndFavorableSituationBonuses()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 4, SpeculatorCount = 0, Ruleset = RulesetMode.Expanded, Seed = 987u
+            });
+            state.WeatherMode = WeatherMode.Sunny;
+            var weather = WeatherRules.ResolveWeather(state);
+            Assert.AreEqual(WeatherType.Sunny, weather.Type);
+            Assert.IsTrue(weather.IsFavorableForSituationCards);
+
+            state.CurrentSituationCardId = "sit_taller_reparacion";
+            var beforeWellness = state.ActivePlayer.Wellness;
+            var beforeLegitimacy = state.ActivePlayer.Legitimacy;
+            var result = CardRuntimeRules.ApplyCurrentSituationCard(state);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(beforeWellness + 3, result.State.ActivePlayer.Wellness);
+            Assert.AreEqual(beforeLegitimacy + 2, result.State.ActivePlayer.Legitimacy);
+            StringAssert.Contains("Clima óptimo", result.Effect.Message);
+        }
+
+        [Test]
+        public void WeatherRules_AutomaticCycleUsesEnvironmentalBalanceAndActiveEvent()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 2, SpeculatorCount = 0, Ruleset = RulesetMode.Expanded
+            });
+            state.WeatherMode = WeatherMode.Auto;
+            foreach (var tile in state.Tiles.Where(t => t.GoodType == GoodType.Environment))
+                tile.State = GoodState.Common;
+            var ecological = WeatherRules.ResolveWeather(state);
+            Assert.IsTrue(ecological.Type == WeatherType.Rain || ecological.Type == WeatherType.Sunny);
+
+            state.ActiveWeatherEvent = new DynamicWeatherEvent
+            {
+                Kind = DynamicWeatherEventKind.TorrentialRain,
+                WeatherType = WeatherType.Rain,
+                Title = "Lluvia de prueba",
+                Description = "Evento climático activo",
+                TurnsRemaining = 2
+            };
+            var eventWeather = WeatherRules.ResolveWeather(state);
+            Assert.AreEqual(WeatherType.Rain, eventWeather.Type);
+            Assert.AreEqual("Lluvia de prueba", eventWeather.Label);
+            Assert.That(eventWeather.Intensity, Is.GreaterThanOrEqualTo(0.84));
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
