@@ -35,6 +35,7 @@ namespace Commonspoly.Presentation
         private readonly IGameRules _rules = new BasicGameRules();
         private readonly HashSet<int> _tragedySelection = new HashSet<int>();
         private CommonspolyBoardView3D _board;
+        private CommonspolyHudView _hud;
         private PendingChoice _pendingChoice;
         private string _status = "Partida preparada.";
         private string _lastCardText = string.Empty;
@@ -60,6 +61,9 @@ namespace Commonspoly.Presentation
             State.WeatherIntensity = weatherIntensity;
             _board = GetComponent<CommonspolyBoardView3D>();
             if (_board == null) _board = gameObject.AddComponent<CommonspolyBoardView3D>();
+            _hud = GetComponent<CommonspolyHudView>();
+            if (_hud == null) _hud = gameObject.AddComponent<CommonspolyHudView>();
+            _hud.Initialize(this);
             RefreshView();
         }
 
@@ -449,14 +453,157 @@ namespace Commonspoly.Presentation
             return null;
         }
 
+        public string PendingChoiceName => _pendingChoice.ToString();
+        public bool IsHumanTurnReady => State != null &&
+            State.ActivePlayer != null &&
+            State.ActivePlayer.Controller == ControllerType.Human &&
+            State.Phase == GamePhase.PlayerTurnReady;
+        public int DonationAmount => _donationAmount;
+        public int TragedySelectionCount => _tragedySelection.Count;
+        public int TragedySelectionRequiredCount
+        {
+            get
+            {
+                if (State == null || State.Tiles == null) return 0;
+                var count = State.Tiles.Count(t =>
+                    t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon);
+                return Mathf.Min(3, count);
+            }
+        }
+
+        public bool IsTragedyTargetSelected(int tileId)
+        {
+            return _tragedySelection.Contains(tileId);
+        }
+
+        public void UiRollActivePlayer()
+        {
+            if (IsHumanTurnReady) RollActivePlayer();
+        }
+
+        public void UiAcknowledgeGlobalCard()
+        {
+            if (State != null && State.Phase == GamePhase.GlobalCard)
+                AcknowledgeGlobalCard();
+        }
+
+        public void UiResolveNeighborhoodVote()
+        {
+            if (_pendingChoice == PendingChoice.NeighborhoodVote)
+                ResolveNeighborhoodVote();
+        }
+
+        public void UiResolveResourceDecision(bool unlock)
+        {
+            if (_pendingChoice == PendingChoice.Resource)
+                ResolveResourceDecision(unlock);
+        }
+
+        public void UiResolveSituationCard()
+        {
+            if (_pendingChoice == PendingChoice.Situation)
+                ResolveSituationCard();
+        }
+
+        public void UiResolveBureaucracy(int tileId)
+        {
+            if (_pendingChoice == PendingChoice.Bureaucracy)
+                ResolveBureaucracy(tileId);
+        }
+
+        public void UiSetDonationAmount(int amount)
+        {
+            _donationAmount = Mathf.Clamp(amount, 1, 3);
+            if (_hud != null) _hud.Render();
+        }
+
+        public void UiResolveCrowdfunding(string recipientId)
+        {
+            if (_pendingChoice == PendingChoice.Crowdfunding)
+                ResolveCrowdfunding(recipientId, _donationAmount);
+        }
+
+        public void UiToggleTragedyTarget(int tileId, bool selected)
+        {
+            if (_pendingChoice != PendingChoice.Tragedy) return;
+            if (selected)
+            {
+                if (_tragedySelection.Count < TragedySelectionRequiredCount)
+                    _tragedySelection.Add(tileId);
+            }
+            else
+            {
+                _tragedySelection.Remove(tileId);
+            }
+            if (_hud != null) _hud.Render();
+        }
+
+        public void UiConfirmTragedy()
+        {
+            if (_pendingChoice == PendingChoice.Tragedy &&
+                _tragedySelection.Count == TragedySelectionRequiredCount)
+                ResolveTragedy(_tragedySelection.ToList());
+        }
+
+        public void UiResolveAgoraVote(GoodType category)
+        {
+            if (_pendingChoice == PendingChoice.AgoraVote)
+                ResolveAgoraVote(category);
+        }
+
+        public void UiResolveRescue(string rescuerId, string victimId)
+        {
+            if (_pendingChoice == PendingChoice.Rescue)
+                ResolveRescue(rescuerId, victimId);
+        }
+
+        public void UiSkipRescue()
+        {
+            if (_pendingChoice == PendingChoice.Rescue)
+                SkipRescue();
+        }
+
+        public void UiPassOptionalDecision()
+        {
+            if (_pendingChoice != PendingChoice.Bureaucracy &&
+                _pendingChoice != PendingChoice.Crowdfunding) return;
+            _pendingChoice = PendingChoice.None;
+            AdvanceTurn();
+        }
+
+        public void UiStayInAgora()
+        {
+            if (IsHumanTurnReady && State.ActivePlayer.InAgora)
+                ApplyTurnFlow(_rules.StayInAgora(State));
+        }
+
+        public void UiTriggerNeighborhoodDecision()
+        {
+            if (IsHumanTurnReady && State.NeighborhoodDecision == null &&
+                State.Ruleset == RulesetMode.Expanded)
+                TriggerNeighborhoodDecision();
+        }
+
+        public void UiVoteAtPollingStation()
+        {
+            if (IsHumanTurnReady && State.NeighborhoodDecision != null &&
+                NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) &&
+                !State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id))
+                ResolveNeighborhoodVote();
+        }
+
         private void RefreshView()
         {
-            if (_board != null && State != null)
+            if (State == null) return;
+            if (_board != null)
                 _board.Render(State);
+            if (_hud != null)
+                _hud.Render();
         }
 
         private void OnGUI()
         {
+            if (_hud != null && _hud.IsAvailable) return;
             if (State == null) return;
 
             DrawTopStatusBar();
