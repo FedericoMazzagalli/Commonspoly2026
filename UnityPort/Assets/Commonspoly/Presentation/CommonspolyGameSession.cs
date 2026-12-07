@@ -134,9 +134,7 @@ namespace Commonspoly.Presentation
 
             if (BotDecisionRules.ShouldWaitInAgora(player))
             {
-                State = BotDecisionRules.WaitInAgora(State);
-                _status = player.Name + " espera refuerzos en el Ágora (-1 Bienestar, +1 Reputación).";
-                AdvanceTurn();
+                ApplyTurnFlow(_rules.StayInAgora(State));
                 return;
             }
 
@@ -490,7 +488,34 @@ namespace Commonspoly.Presentation
                 GUILayout.Label("Posición: " + player.Position +
                                 (player.InAgora ? " · Ágora" : string.Empty) +
                                 (player.IsDetained ? " · Detenida (" + player.DetentionRoundsLeft + ")" : string.Empty));
+                GUILayout.Label("Habilidades: Cuidados " + player.Care + " · Ocupación " + player.Occupy +
+                                " · Compartir " + player.Share + " · Regeneración " + player.Regenerate);
             }
+
+            GUILayout.Space(6f);
+            GUILayout.Label("COMUNIDAD", TitleStyle());
+            foreach (var participant in State.Players)
+            {
+                var activeMarker = State.ActivePlayer != null && participant.Id == State.ActivePlayer.Id ? "▶ " : "  ";
+                var participationState = participant.InAgora ? " · Ágora" :
+                    participant.IsDetained ? " · Detenida " + participant.DetentionRoundsLeft : string.Empty;
+                GUILayout.Label(activeMarker + participant.Name + "  B:" + participant.Wellness +
+                                "  L:" + participant.Legitimacy + "  RV:" +
+                                participant.NeighborhoodReputation + participationState);
+            }
+
+            var resources = State.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry).ToList();
+            var privateCount = resources.Count(t => t.State == GoodState.Private);
+            var publicCount = resources.Count(t => t.State == GoodState.Public);
+            var commonCount = resources.Count(t => t.State == GoodState.Common);
+            GUILayout.Label("Bienes transformables · Privados " + privateCount +
+                            " / Públicos " + publicCount + " / Comunes " + commonCount);
+            GUILayout.Label("Legitimidad colectiva: " + State.Players.Sum(p => p.Legitimacy) +
+                            " / " + (State.Players.Count * 10));
+            if (State.Speculators.Count > 0)
+                GUILayout.Label("Especuladores: " + string.Join(" · ",
+                    State.Speculators.Select(s => s.Name + " (#" + s.Position + ")").ToArray()));
 
             if (State.NeighborhoodDecision != null)
             {
@@ -614,6 +639,10 @@ namespace Commonspoly.Presentation
             else if (State.Phase == GamePhase.PlayerTurnReady && State.ActivePlayer != null &&
                      State.ActivePlayer.Controller == ControllerType.Human)
             {
+                if (State.ActivePlayer.InAgora &&
+                    GUILayout.Button("Permanecer en el Ágora (-1 Bienestar, +1 Reputación)"))
+                    ApplyTurnFlow(_rules.StayInAgora(State));
+
                 if (State.NeighborhoodDecision == null && State.Ruleset == RulesetMode.Expanded &&
                     GUILayout.Button("Convocar referéndum vecinal"))
                     TriggerNeighborhoodDecision();
