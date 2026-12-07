@@ -18,6 +18,9 @@ Fuentes oficiales consultadas:
 
 ## Arquitectura elegida
 
+- `Core/Networking/CommonspolyAuthenticatedRoomTransport.cs` ya implementa el adaptador de transporte de alto nivel: exige correo verificado y token de identidad, vincula el UID autenticado al UID local solicitado, limita payloads y valida identidad/membresía al recibir el evento de unión a sala. También resuelve el carácter asíncrono del login en la llamada síncrona de la sesión, encolando la primera unión hasta terminar la autenticación.
+- `ICommonspolyAuthProvider` e `ICommonspolyRoomGateway` son puertos neutrales. Aún deben implementarse con Firebase SDK, bridge JavaScript o gateway HTTP según plataforma.
+
 1. El dominio, las reglas, `CommonspolyNetworkSession` y `CommonspolySnapshotMapper` permanecen independientes de Firebase.
 2. La implementación concreta satisface `ICommonspolyRoomTransport`; no se agrega el SDK de Firebase al manifiesto Unity mientras no exista una estrategia por plataforma validada.
 3. Android/iOS podrán utilizar el SDK Firebase Unity oficial para Auth y Firestore.
@@ -28,8 +31,9 @@ Fuentes oficiales consultadas:
 ## Estado
 
 - Contratos de transporte y ciclo de vida: implementados.
+- Adaptador autenticado neutral y pruebas de su frontera: implementados (sin backend concreto).
 - Mapeo de `GameState` al snapshot compacto de Firestore: implementado.
-- Adaptadores Firebase Auth/Firestore por plataforma: pendientes.
+- Adaptadores Firebase Auth/Firestore por plataforma: pendientes; el adaptador neutral no se conecta por sí solo a Firebase.
 - Suscripciones realtime, escrituras atómicas y pruebas de integración contra un proyecto Firebase: pendientes.
 - No hay credenciales, archivos de configuración Firebase ni proyecto de backend incluidos en el repositorio.
 
