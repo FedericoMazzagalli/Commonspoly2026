@@ -3,7 +3,6 @@ using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Randomness;
 using Commonspoly.Core.Rules;
-using Commonspoly.Core.Data;
 using NUnit.Framework;
 
 namespace Commonspoly.Tests
@@ -197,6 +196,87 @@ namespace Commonspoly.Tests
             var drawn = CardDeckUtility.Draw(CardCatalog.GlobalCards, ids, 0, rng);
             Assert.AreEqual(ids[0], drawn.Card.Id);
             Assert.AreEqual(1, drawn.NextCursor);
+        }
+
+        [Test]
+        public void Movement_RollsAroundPerimeterAndMovesToTileActionPhase()
+        {
+            var state = CreateCardTestState();
+            var result = new BasicGameRules().TryRollAndMove(state, 2);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(2, result.Movement.ToPosition);
+            Assert.AreEqual(GamePhase.TileActionDecision, result.State.Phase);
+            CollectionAssert.AreEqual(new[] { 1, 2 }, result.Movement.PathTileIds);
+            Assert.AreEqual(0, state.Players[0].Position, "Source state must not be mutated.");
+        }
+
+        [Test]
+        public void Movement_AwardsWellnessWhenPassingStart()
+        {
+            var state = CreateCardTestState();
+            state.Players[0].Position = 39;
+            var result = new BasicGameRules().TryRollAndMove(state, 2);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(1, result.Movement.ToPosition);
+            Assert.IsTrue(result.Movement.PassedStart);
+            Assert.AreEqual(1, result.Movement.StartWellnessBonus);
+            Assert.AreEqual(6, result.State.Players[0].Wellness);
+        }
+
+        [Test]
+        public void Movement_AwardsMohaExpandedRulesBonusWhenPassingStart()
+        {
+            var state = CreateCardTestState();
+            state.Players[0].Id = "moha";
+            state.Players[0].Position = 39;
+            state.Ruleset = RulesetMode.Expanded;
+            var result = new BasicGameRules().TryRollAndMove(state, 2);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(2, result.Movement.StartWellnessBonus);
+            Assert.AreEqual(7, result.State.Players[0].Wellness);
+        }
+
+        [Test]
+        public void Movement_ReboundsTwoSpacesBeforeBlockedPerimeterTile()
+        {
+            var state = CreateCardTestState();
+            state.Speculators.Add(new SpeculatorState { Id = 90, Position = 5, Name = "S1" });
+            state.Players[1].Position = 5;
+            var result = new BasicGameRules().TryRollAndMove(state, 5);
+            Assert.IsTrue(result.Success);
+            Assert.IsTrue(result.Movement.Rebounded);
+            Assert.AreEqual(3, result.Movement.ToPosition);
+            Assert.AreEqual(3, result.State.Players[0].Position);
+        }
+
+        [Test]
+        public void Movement_EntersAgoraOnlyWhenCollectiveLegitimacyIsReached()
+        {
+            var state = CreateCardTestState();
+            state.Players.ForEach(p => p.Legitimacy = 10);
+            state.Players[0].Position = 5;
+            var result = new BasicGameRules().TryRollAndMove(state, 4);
+            Assert.IsTrue(result.Success);
+            Assert.IsTrue(result.Movement.EnteredAgora);
+            Assert.AreEqual(100, result.Movement.ToPosition);
+            Assert.IsTrue(result.State.Players[0].InAgora);
+            Assert.AreEqual(GamePhase.AgoraCouncil, result.State.Phase);
+            CollectionAssert.AreEqual(new[] { 41, 42, 43, 100 }, result.Movement.PathTileIds);
+        }
+
+        [Test]
+        public void Movement_PlayerInAgoraExitsUsingDiceModuloFour()
+        {
+            var state = CreateCardTestState();
+            state.Players[0].Position = 100;
+            state.Players[0].InAgora = true;
+            state.Players[0].RoundsInAgora = 1;
+            var result = new BasicGameRules().TryRollAndMove(state, 1);
+            Assert.IsTrue(result.Success);
+            Assert.IsTrue(result.Movement.ExitedAgora);
+            Assert.AreEqual(15, result.Movement.ToPosition);
+            Assert.IsFalse(result.State.Players[0].InAgora);
+            CollectionAssert.AreEqual(new[] { 100, 15 }, result.Movement.PathTileIds);
         }
 
         [Test]
