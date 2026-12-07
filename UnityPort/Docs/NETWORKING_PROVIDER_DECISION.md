@@ -1,0 +1,36 @@
+# Decisión de proveedor para el multijugador
+
+## Objetivo
+
+Conservar el protocolo de salas del juego web (Firebase Authentication + Cloud Firestore) sin acoplar el motor de reglas de Unity a un SDK que no esté soportado en todas las plataformas previstas.
+
+## Compatibilidad verificada
+
+La documentación oficial de Firebase para Unity distingue entre:
+
+- **Android e iOS:** plataformas móviles admitidas por el SDK de Firebase Unity, incluyendo Authentication y Cloud Firestore.
+- **Windows, macOS y Linux:** el soporte de escritorio se declara beta y destinado a flujos de desarrollo en el Editor/desktop, no a distribuir públicamente el juego.
+- **WebGL:** no figura como plataforma soportada por el SDK Firebase Unity. Para este destino se debe integrar el Firebase JavaScript SDK mediante un bridge JavaScript de WebGL o un backend HTTP compatible.
+
+Fuentes oficiales consultadas:
+- https://firebase.google.com/docs/unity/setup
+- https://firebase.google.com/docs/unity/learn-more
+
+## Arquitectura elegida
+
+1. El dominio, las reglas, `CommonspolyNetworkSession` y `CommonspolySnapshotMapper` permanecen independientes de Firebase.
+2. La implementación concreta satisface `ICommonspolyRoomTransport`; no se agrega el SDK de Firebase al manifiesto Unity mientras no exista una estrategia por plataforma validada.
+3. Android/iOS podrán utilizar el SDK Firebase Unity oficial para Auth y Firestore.
+4. WebGL necesitará un bridge hacia Firebase JavaScript SDK, manteniendo el mismo esquema de documentos y acciones.
+5. Windows/Linux/Steam Deck no deben depender de la distribución pública del SDK Firebase Unity desktop beta. Para esos targets se evaluará un cliente HTTP autenticado o un gateway realtime que valide Firebase ID tokens y aplique el protocolo de salas. Las escrituras no deben usar credenciales privilegiadas desde el cliente.
+6. Todas las variantes deben respetar las reglas Firestore existentes: correo verificado, allowlist de campos, miembro autenticado, anfitrión vigente, sala no finalizada y cola de acciones.
+
+## Estado
+
+- Contratos de transporte y ciclo de vida: implementados.
+- Mapeo de `GameState` al snapshot compacto de Firestore: implementado.
+- Adaptadores Firebase Auth/Firestore por plataforma: pendientes.
+- Suscripciones realtime, escrituras atómicas y pruebas de integración contra un proyecto Firebase: pendientes.
+- No hay credenciales, archivos de configuración Firebase ni proyecto de backend incluidos en el repositorio.
+
+No declarar el multijugador online operativo hasta que los adaptadores se implementen y se prueben con dos o más clientes reales.
