@@ -410,6 +410,7 @@ namespace Commonspoly.Presentation
 
         private void ResolveNeighborhoodVote()
         {
+            var phaseBeforeVote = State.Phase;
             var vote = NeighborhoodDecisionRules.CastCurrentPlayerVote(State);
             if (!vote.Success)
             {
@@ -424,7 +425,10 @@ namespace Commonspoly.Presentation
                 RefreshView();
                 return;
             }
-            ResolveLanding();
+            if (phaseBeforeVote == GamePhase.TileActionDecision)
+                ResolveLanding();
+            else
+                RefreshView();
         }
 
         private void ResolveRescue(string rescuerId, string victimId)
@@ -558,6 +562,15 @@ namespace Commonspoly.Presentation
                                 (player.IsDetained ? " · Detenida (" + player.DetentionRoundsLeft + ")" : string.Empty));
             }
 
+            if (State.NeighborhoodDecision != null)
+            {
+                GUILayout.Label(State.NeighborhoodDecision.Title, TitleStyle());
+                GUILayout.Label("Quórum: " +
+                    State.NeighborhoodDecision.TrustAccumulated.ToString("0.00") + " / " +
+                    State.NeighborhoodDecision.RequiredTrust.ToString("0.0") +
+                    " · Votos: " + State.NeighborhoodDecision.VotesCast.Count, WordWrapStyle());
+            }
+
             GUILayout.Space(7f);
             if (State.Phase == GamePhase.GlobalCard)
             {
@@ -569,6 +582,13 @@ namespace Commonspoly.Presentation
                 }
                 if (GUILayout.Button("Aplicar carta global"))
                     AcknowledgeGlobalCard();
+            }
+            else if (_pendingChoice == PendingChoice.NeighborhoodVote)
+            {
+                GUILayout.Label("Urna vecinal", TitleStyle());
+                GUILayout.Label("Tu reputación determina el peso y la confianza de este voto.", WordWrapStyle());
+                if (GUILayout.Button("Emitir voto vecinal"))
+                    ResolveNeighborhoodVote();
             }
             else if (_pendingChoice == PendingChoice.Resource)
             {
@@ -660,6 +680,16 @@ namespace Commonspoly.Presentation
             else if (State.Phase == GamePhase.PlayerTurnReady && State.ActivePlayer != null &&
                      State.ActivePlayer.Controller == ControllerType.Human)
             {
+                if (State.NeighborhoodDecision == null && State.Ruleset == RulesetMode.Expanded &&
+                    GUILayout.Button("Convocar referéndum vecinal"))
+                    TriggerNeighborhoodDecision();
+
+                if (State.NeighborhoodDecision != null &&
+                    NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) &&
+                    !State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id) &&
+                    GUILayout.Button("Votar en esta urna"))
+                    ResolveNeighborhoodVote();
+
                 if (GUILayout.Button("Lanzar dado"))
                     RollActivePlayer();
                 GUILayout.Label("También puedes pulsar ESPACIO para tirar.", WordWrapStyle());
