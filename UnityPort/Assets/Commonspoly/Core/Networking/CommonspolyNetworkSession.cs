@@ -39,7 +39,7 @@ namespace Commonspoly.Core.Networking
         {
             ThrowIfDisposed();
             if (string.IsNullOrWhiteSpace(localUid)) throw new ArgumentException("Local UID is required.", nameof(localUid));
-            if (!IsValidRoomId(roomId)) throw new ArgumentException("Room ID must match room_[A-Z0-9]{4,8}.", nameof(roomId));
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId)) throw new ArgumentException("Room ID must match room_[A-Z0-9]{4,8}.", nameof(roomId));
             LocalUid = localUid;
             SetConnectionState(NetworkConnectionState.Connecting);
             _transport.Connect();
@@ -50,7 +50,7 @@ namespace Commonspoly.Core.Networking
         {
             ThrowIfDisposed();
             if (room == null) throw new ArgumentNullException(nameof(room));
-            if (!IsValidRoomId(room.RoomId)) throw new ArgumentException("Invalid room ID.", nameof(room));
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId)) throw new ArgumentException("Invalid room ID.", nameof(room));
             if (room.MaxPlayers < 2 || room.MaxPlayers > 4) throw new ArgumentOutOfRangeException(nameof(room.MaxPlayers));
             if (room.MemberUids == null || room.MemberUids.Count > room.MaxPlayers)
                 throw new InvalidOperationException("Room member count exceeds capacity.");
@@ -166,19 +166,6 @@ namespace Commonspoly.Core.Networking
             if (ConnectionState == state) return;
             ConnectionState = state;
             ConnectionChanged?.Invoke(state);
-        }
-
-        private static bool IsValidRoomId(string roomId)
-        {
-            if (string.IsNullOrEmpty(roomId) || !roomId.StartsWith("room_", StringComparison.Ordinal)) return false;
-            string code = roomId.Substring(5);
-            if (code.Length < 4 || code.Length > 8) return false;
-            for (int i = 0; i < code.Length; i++)
-            {
-                char c = code[i];
-                if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))) return false;
-            }
-            return true;
         }
 
         private static bool Reject(string reason, out string rejection)
