@@ -137,7 +137,7 @@ namespace Commonspoly.Core.Rules
             {
                 if (tile.State == GoodState.Common)
                 {
-                    var reward = ResourceActionRules.GetEffectiveResourceReward(tile, player, 2, 2, next.Ruleset);
+                    var reward = ResourceActionRules.GetEffectiveResourceReward(tile, player, 2, 2, next);
                     player.Wellness += reward.Wellness;
                     player.Legitimacy += reward.Legitimacy;
                     return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
