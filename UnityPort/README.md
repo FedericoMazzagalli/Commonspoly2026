@@ -87,7 +87,7 @@ El juego web original usa Firebase Auth + Cloud Firestore, salas con código de 
 
 La migración Unity prepara una capa independiente del proveedor:
 - `Core/Networking/CommonspolyNetworkContracts.cs`: DTOs serializables alineados con el esquema Firestore y contratos `ICommonspolyTransport` / `ICommonspolyRoomTransport` para crear/unirse a salas, selección de personaje, heartbeat, takeover, listado público, cola de acciones y presencia.
-- `Core/Networking/CommonspolyNetworkSession.cs`: ciclo de conexión, validación de sala, autoridad del anfitrión, miembro local, ronda y versión esperada; rechazo de snapshots obsoletos/no autorizados; deduplicación acotada de IDs de acción.
+- `Core/Networking/CommonspolyNetworkSession.cs`: ciclo de conexión, validación de sala, autoridad del anfitrión, miembro local y ronda; snapshots con `stateVersion` monotónica; deduplicación acotada de IDs de acción. Las acciones de invitados conservan el protocolo original (`uid`, `hostUid`, `targetRound`, tipo y payload), sin exigir un campo extra de versión que las reglas Firestore existentes no contemplan.
 - `Core/Networking/CommonspolyRoomLifecycleRules.cs`: reglas puras para códigos de sala, capacidad, ingreso sólo en espera, heartbeat cada 10 s, timeout de 25 s, elección ordenada de anfitrión y autorización de acciones.
 - `Tests/Editor/CommonspolyNetworkSessionTests.cs`: conexión, snapshots, autoridad, acciones, deduplicación y cierre de sala.
 - `Tests/Editor/CommonspolyRoomLifecycleRulesTests.cs`: seis casos de paridad de salas, capacidad, latido, migración y cola de acciones.
@@ -101,5 +101,5 @@ La migración Unity prepara una capa independiente del proveedor:
 - Capacidad de 2 a 4 participantes; los nuevos ingresos sólo se admiten en estado `WAITING`.
 - El anfitrión emite heartbeat cada 10 segundos. Se considera inactivo al superar 25 segundos sin latido; también puede migrarse inmediatamente si ya no figura entre los miembros.
 - La elección automática respeta el orden de `memberUids`, priorizando miembros no marcados como desconectados.
-- Las acciones de invitados quedan ligadas a sala, UID autenticado, anfitrión vigente, ronda y versión esperada. El anfitrión es el único que puede procesar la cola.
+- Las acciones de invitados quedan ligadas a sala, UID autenticado, anfitrión vigente y ronda, siguiendo el formato de Firestore original. La versión monotónica se aplica a snapshots del anfitrión; el anfitrión es el único que puede procesar la cola.
 - `ICommonspolyRoomTransport` define las operaciones que deberá implementar el adaptador Firebase/Firestore. Es un contrato, no una implementación conectada: las escrituras finales deberán ser atómicas y validadas también por reglas de seguridad del backend.
