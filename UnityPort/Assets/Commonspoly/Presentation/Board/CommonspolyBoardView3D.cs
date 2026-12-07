@@ -191,7 +191,7 @@ namespace Commonspoly.Presentation.Board
             var angle = sameTileIndex * Mathf.PI * 2f / Mathf.Max(1, state.Players.Count);
             var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * tokenRadius * 0.72f;
             var targetPosition = new Vector3(
-                tile.X, boardHeight * 0.5f + 0.015f, tile.Z) + offset;
+                tile.X, boardHeight * 0.485f + 0.002f, tile.Z) + offset;
             var startPosition = targetPosition;
             var shouldAnimate = false;
 
@@ -270,7 +270,7 @@ namespace Commonspoly.Presentation.Board
             var token = new GameObject("Speculator_" + speculator.Id);
             token.transform.SetParent(_speculatorRoot, false);
             token.transform.localPosition = new Vector3(
-                tile.X, boardHeight * 0.5f + 0.015f, tile.Z) + offset;
+                tile.X, boardHeight * 0.485f + 0.002f, tile.Z) + offset;
 
             var darkMaterial = GetMaterial("speculator_base", new Color(0.035f, 0.025f, 0.04f));
             var bodyMaterial = GetMaterial("speculator_" + speculator.Id, visualColor);
