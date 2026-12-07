@@ -14,6 +14,8 @@ namespace Commonspoly.Presentation.Board
         [SerializeField] private float boardHeight = 0.15f;
         [SerializeField] private float tokenHeight = 0.55f;
         [SerializeField] private float tokenRadius = 0.28f;
+        [SerializeField, Min(0.05f)] private float tokenMoveDuration = 0.42f;
+        [SerializeField, Min(0f)] private float tokenMoveArcHeight = 0.85f;
         [SerializeField] private bool showTileLabels = true;
         [SerializeField] private bool generateColliders;
 
@@ -26,7 +28,7 @@ namespace Commonspoly.Presentation.Board
         public void Render(GameState state)
         {
             if (state == null || state.Tiles == null) return;
-            _lastState = state;
+            var previousState = _lastState;
             EnsureRoots();
             ClearChildren(_tileRoot);
             ClearChildren(_tokenRoot);
@@ -39,13 +41,14 @@ namespace Commonspoly.Presentation.Board
 
             if (state.Players != null)
                 for (var i = 0; i < state.Players.Count; i++)
-                    CreatePlayerToken(state, state.Players[i], i);
+                    CreatePlayerToken(state, state.Players[i], i, previousState);
 
             if (state.Speculators != null)
                 for (var i = 0; i < state.Speculators.Count; i++)
                     CreateSpeculatorToken(state, state.Speculators[i], i);
 
             CreateCenterDecoration();
+            _lastState = state;
         }
 
         private void EnsureRoots()
@@ -165,7 +168,8 @@ namespace Commonspoly.Presentation.Board
             renderer.receiveShadows = false;
         }
 
-        private void CreatePlayerToken(GameState state, PlayerState player, int playerIndex)
+        private void CreatePlayerToken(
+            GameState state, PlayerState player, int playerIndex, GameState previousState)
         {
             var tile = state.Tiles.Find(t => t.Id == player.Position);
             if (tile == null) return;
@@ -176,11 +180,30 @@ namespace Commonspoly.Presentation.Board
 
             var angle = sameTileIndex * Mathf.PI * 2f / Mathf.Max(1, state.Players.Count);
             var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * tokenRadius * 0.72f;
+            var targetPosition = new Vector3(
+                tile.X, tokenHeight * 0.5f + boardHeight, tile.Z) + offset;
+            var startPosition = targetPosition;
+            var shouldAnimate = false;
+
+            if (previousState != null && previousState.Players != null && previousState.Tiles != null)
+            {
+                var previousPlayer = previousState.Players.Find(p => p.Id == player.Id);
+                if (previousPlayer != null && previousPlayer.Position != player.Position)
+                {
+                    var previousTile = previousState.Tiles.Find(t => t.Id == previousPlayer.Position);
+                    if (previousTile != null)
+                    {
+                        startPosition = new Vector3(
+                            previousTile.X, tokenHeight * 0.5f + boardHeight, previousTile.Z) + offset;
+                        shouldAnimate = true;
+                    }
+                }
+            }
 
             var token = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             token.name = "Token_" + player.Id;
             token.transform.SetParent(_tokenRoot, false);
-            token.transform.localPosition = new Vector3(tile.X, tokenHeight * 0.5f + boardHeight, tile.Z) + offset;
+            token.transform.localPosition = startPosition;
             token.transform.localScale = new Vector3(tokenRadius, tokenHeight * 0.5f, tokenRadius);
 
             var collider = token.GetComponent<Collider>();
@@ -190,6 +213,12 @@ namespace Commonspoly.Presentation.Board
             renderer.sharedMaterial = GetMaterial("player_" + player.Id, ParseColor(player.Color, Color.cyan));
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             renderer.receiveShadows = true;
+
+            if (shouldAnimate)
+            {
+                var motion = token.AddComponent<CommonspolyTokenMotion>();
+                motion.Play(targetPosition, tokenMoveDuration, tokenMoveArcHeight);
+            }
         }
 
         private void CreateSpeculatorToken(GameState state, SpeculatorState speculator, int speculatorIndex)
