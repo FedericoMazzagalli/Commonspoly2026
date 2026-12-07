@@ -1,11 +1,8 @@
+using System.Collections.Generic;
 using Commonspoly.Core.Domain;
 
 namespace Commonspoly.Core.Rules
 {
-    /// <summary>
-    /// Boundary for deterministic game rules. UI, animation and networking must call
-    /// this layer rather than mutating the domain state directly.
-    /// </summary>
     public interface IGameRules
     {
         GameState CreateNewGame(NewGameConfig config);
@@ -16,13 +13,16 @@ namespace Commonspoly.Core.Rules
 
     public sealed class NewGameConfig
     {
-        public uint Seed;
+        public uint Seed = 1u;
         public GameMode Mode = GameMode.Solo;
         public DifficultyLevel Difficulty = DifficultyLevel.InTransition;
         public RulesetMode Ruleset = RulesetMode.Official;
         public int PlayerCount = 4;
+        public int HumanPlayerCount = -1;
         public int SpeculatorCount = 2;
         public bool IncludeGameMaster;
+        public InitialDifficultyRolls SetupRolls = new InitialDifficultyRolls();
+        public List<string> SelectedCharacterIds = new List<string>();
     }
 
     public sealed class RuleResult
