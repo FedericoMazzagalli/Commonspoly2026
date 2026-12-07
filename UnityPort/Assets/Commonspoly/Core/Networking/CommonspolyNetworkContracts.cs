@@ -130,7 +130,6 @@ namespace Commonspoly.Core.Networking
         public string Uid;
         public string HostUid;
         public int TargetRound;
-        public int ExpectedStateVersion;
         public NetworkActionKind Kind;
         public string PayloadJson;
     }
