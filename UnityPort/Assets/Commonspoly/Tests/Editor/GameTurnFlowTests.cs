@@ -158,6 +158,112 @@ namespace Commonspoly.Tests
         }
 
 
+
+        [Test]
+        public void LastPlayerDecision_EndsWithSpeculatorRoundTransition()
+        {
+            var state = NewState();
+            state.ActivePlayerIndex = state.Players.Count - 1;
+            state.ActivePlayer.Position = 2;
+            state.ActivePlayer.Wellness = 5;
+            state.ActivePlayer.Care = 0;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = GameTurnCoordinator.ResolveResourceDecision(state, false);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.RoundTransition, result.Stage);
+            Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
+            Assert.AreEqual(1, result.State.Round);
+        }
+
+        [Test]
+        public void FinishRound_DrawsGlobalCardAndEntersGlobalCardStage()
+        {
+            IGameRules rules = new BasicGameRules();
+            var state = NewState();
+            foreach (var tile in state.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry))
+                tile.State = GoodState.Private;
+            state.Phase = GamePhase.RoundTransition;
+
+            var result = rules.FinishRoundAndDrawGlobalCard(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.AwaitingGlobalCard, result.Stage);
+            Assert.AreEqual(GamePhase.GlobalCard, result.State.Phase);
+            Assert.AreEqual(2, result.State.Round);
+            Assert.IsNotEmpty(result.State.CurrentGlobalCardId);
+            Assert.AreEqual(GamePhase.RoundTransition, state.Phase,
+                "The source round state must remain unchanged.");
+        }
+
+        [Test]
+        public void AcknowledgeGlobalCard_AppliesItAndStartsPlayerTurn()
+        {
+            var state = NewState();
+            foreach (var tile in state.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry))
+                tile.State = GoodState.Private;
+            state.Phase = GamePhase.RoundTransition;
+            var pending = GameTurnCoordinator.FinishRoundAndDrawGlobalCard(state);
+            Assert.IsTrue(pending.Success, pending.ErrorCode);
+
+            var acknowledged = GameTurnCoordinator.AcknowledgeGlobalCard(pending.State);
+
+            Assert.IsTrue(acknowledged.Success, acknowledged.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, acknowledged.Stage);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, acknowledged.State.Phase);
+            Assert.AreEqual(2, acknowledged.State.Round);
+            Assert.IsNull(acknowledged.State.CurrentGlobalCardId);
+        }
+
+        [Test]
+        public void ResolveDetentionRescue_ReleasesVictimAndCompletesRoundRescuePhase()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.SpeculatorTurn;
+            state.PendingDetentionRescue = true;
+            var victim = state.Players[1];
+            victim.IsDetained = true;
+            victim.DetentionRoundsLeft = 2;
+            state.Players[0].Wellness = 10;
+
+            var result = GameTurnCoordinator.ResolveDetentionRescue(
+                state, state.Players[0].Id, victim.Id);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.RoundTransition, result.Stage);
+            Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
+            Assert.IsFalse(result.State.PendingDetentionRescue);
+            Assert.IsFalse(result.State.Players[1].IsDetained);
+            Assert.AreEqual(6, result.State.Players[0].Wellness);
+            Assert.AreEqual(4, result.State.Players[0].NeighborhoodReputation);
+        }
+
+        [Test]
+        public void ResolveInTurnRescue_KeepsRescuersTurnActive()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.PlayerTurnReady;
+            var rescuer = state.ActivePlayer;
+            rescuer.Wellness = 10;
+            var victim = state.Players[1];
+            victim.IsDetained = true;
+            victim.DetentionRoundsLeft = 1;
+
+            var result = GameTurnCoordinator.ResolveInTurnRescue(state, rescuer.Id, victim.Id);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(0, result.State.ActivePlayerIndex);
+            Assert.IsFalse(result.State.Players[1].IsDetained);
+            Assert.AreEqual(8, result.State.Players[0].Wellness);
+            Assert.AreEqual(0, state.Players[0].NeighborhoodReputation,
+                "The source state must remain unchanged.");
+        }
+
         [Test]
         public void ResolveBureaucracy_WhenSuccessful_ConvertsAndAdvances()
         {
