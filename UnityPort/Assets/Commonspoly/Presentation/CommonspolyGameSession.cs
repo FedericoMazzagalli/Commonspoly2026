@@ -27,6 +27,8 @@ namespace Commonspoly.Presentation
         [SerializeField] private GameMode gameMode = GameMode.Solo;
         [SerializeField] private DifficultyLevel difficulty = DifficultyLevel.InTransition;
         [SerializeField] private RulesetMode ruleset = RulesetMode.Official;
+        [SerializeField] private WeatherMode weatherMode = WeatherMode.Auto;
+        [SerializeField, Range(0.2f, 1f)] private float weatherIntensity = 0.85f;
 
         public GameState State { get; private set; }
 
@@ -53,6 +55,8 @@ namespace Commonspoly.Presentation
             };
 
             State = _rules.CreateNewGame(config);
+            State.WeatherMode = weatherMode;
+            State.WeatherIntensity = weatherIntensity;
             _board = GetComponent<CommonspolyBoardView3D>();
             if (_board == null) _board = gameObject.AddComponent<CommonspolyBoardView3D>();
             RefreshView();
@@ -540,6 +544,12 @@ namespace Commonspoly.Presentation
                 GUILayout.Label("CRISIS: " + State.ActiveCrisis.Title + " · " + State.ActiveCrisis.TurnsRemaining + " turnos");
             if (State.ActiveWeatherEvent != null)
                 GUILayout.Label("CLIMA: " + State.ActiveWeatherEvent.Title + " · " + State.ActiveWeatherEvent.TurnsRemaining + " turnos");
+            else
+            {
+                var currentWeather = WeatherRules.ResolveWeather(State);
+                GUILayout.Label("Clima: " + currentWeather.Label + " · intensidad " +
+                                currentWeather.Intensity.ToString("0.00"));
+            }
             GUILayout.Space(5f);
 
             if (State.Phase == GamePhase.GameOver)
