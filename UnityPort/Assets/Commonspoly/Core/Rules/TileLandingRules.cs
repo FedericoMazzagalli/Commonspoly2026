@@ -156,17 +156,37 @@ namespace Commonspoly.Core.Rules
         public static LandingResolution ResolveTragedy(GameState source, IReadOnlyCollection<int> selectedTileIds)
         {
             if (source == null) return Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.TileActionDecision)
+                return Fail("INVALID_PHASE", "No hay una decisión de Tragedia pendiente.", source);
+            if (selectedTileIds == null)
+                return Fail("INVALID_TRAGEDY_SELECTION", "La selección de bienes no puede ser nula.", source);
+
+            var activePlayer = source.ActivePlayer;
+            if (activePlayer == null)
+                return Fail("ACTIVE_PLAYER_INVALID", "No hay participante activo.", source);
+            var landedTile = source.Tiles.FirstOrDefault(t => t.Id == activePlayer.Position);
+            if (landedTile == null || landedTile.SpecialType != SpecialTileType.TragedyOfCommons)
+                return Fail("NOT_ON_TRAGEDY_TILE", "El participante no está resolviendo la Tragedia de los Comunes.", source);
+
             var candidateIds = new HashSet<int>(source.Tiles
                 .Where(t => t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon)
                 .Select(t => t.Id));
-            if (selectedTileIds.Any(id => !candidateIds.Contains(id)))
+            var selectedIds = new HashSet<int>(selectedTileIds);
+            var requiredCount = Math.Min(3, candidateIds.Count);
+
+            // The original vote modal requires exactly three goods, or every available
+            // candidate when fewer than three remain. Duplicate IDs are not a valid vote.
+            if (selectedIds.Count != selectedTileIds.Count || selectedIds.Count != requiredCount)
+                return Fail("INVALID_TRAGEDY_SELECTION",
+                    "La asamblea debe seleccionar exactamente " + requiredCount + " bienes comunes.", source);
+            if (selectedIds.Any(id => !candidateIds.Contains(id)))
                 return Fail("INVALID_TRAGEDY_TARGET", "Sólo pueden seleccionarse bienes comunes no inalienables.", source);
 
             var next = source.DeepClone();
             var changed = 0;
             foreach (var tile in next.Tiles)
             {
-                if (!selectedTileIds.Contains(tile.Id))
+                if (!selectedIds.Contains(tile.Id))
                     continue;
                 tile.State = GoodState.Private;
                 tile.HasExplicitState = true;
