@@ -77,7 +77,7 @@ namespace Commonspoly.Presentation
         private void Update()
         {
             if (_root == null || _session == null) return;
-            var compact = Screen.width < 900;
+            var compact = Screen.width < 900 || Screen.width < Screen.height;
             if (compact != _compactLayout)
             {
                 _compactLayout = compact;
@@ -97,7 +97,7 @@ namespace Commonspoly.Presentation
             var state = _session.State;
             if (state == null) return;
 
-            _compactLayout = Screen.width < 900;
+            _compactLayout = Screen.width < 900 || Screen.width < Screen.height;
             _root.Clear();
             _root.style.backgroundColor = Color.clear;
 
