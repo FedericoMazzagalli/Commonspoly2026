@@ -32,7 +32,7 @@ namespace Commonspoly.Presentation
 
         public GameState State { get; private set; }
 
-        private readonly BasicGameRules _rules = new BasicGameRules();
+        private readonly IGameRules _rules = new BasicGameRules();
         private readonly HashSet<int> _tragedySelection = new HashSet<int>();
         private CommonspolyBoardView3D _board;
         private PendingChoice _pendingChoice;
@@ -313,95 +313,40 @@ namespace Commonspoly.Presentation
 
         private void ResolveResourceDecision(bool unlock)
         {
-            var result = unlock
-                ? ResourceActionRules.UnlockCurrentTile(State)
-                : ResourceActionRules.PassCurrentTile(State);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            if (!result.GameOver) AdvanceTurn();
-            else RefreshView();
+            ApplyTurnFlow(_rules.ResolveResourceDecision(State, unlock));
         }
 
         private void ResolveSituationCard()
         {
-            var result = CardRuntimeRules.ApplyCurrentSituationCard(State);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            AdvanceTurn();
+            ApplyTurnFlow(_rules.ResolveSituationCard(State));
         }
 
         private void ResolveBureaucracy(int tileId)
         {
-            var result = TileLandingRules.ResolveBureaucracy(State, tileId);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                _pendingChoice = PendingChoice.None;
-                AdvanceTurn();
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            AdvanceTurn();
+            ApplyTurnFlow(_rules.ResolveBureaucracy(State, tileId));
         }
 
         private void ResolveCrowdfunding(string recipientId, int amount)
         {
-            var result = TileLandingRules.ResolveCrowdfunding(State, recipientId, amount);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                _pendingChoice = PendingChoice.None;
-                AdvanceTurn();
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            AdvanceTurn();
+            ApplyTurnFlow(_rules.ResolveCrowdfunding(State, recipientId, amount));
         }
 
         private void ResolveTragedy(IReadOnlyCollection<int> targets)
         {
-            var result = TileLandingRules.ResolveTragedy(State, targets);
+            var result = _rules.ResolveTragedyVote(State, targets);
             if (!result.Success)
             {
                 _status = result.Message;
+                RefreshView();
                 return;
             }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
             _tragedySelection.Clear();
-            AdvanceTurn();
+            ApplyTurnFlow(result);
         }
 
         private void ResolveAgoraVote(GoodType category)
         {
-            var result = AgoraRules.ExecuteInsurrection(State, category);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            if (State.Phase == GamePhase.RoundTransition) FinishRound();
-            RefreshView();
+            ApplyTurnFlow(_rules.ResolveAgoraVote(State, category));
         }
 
         private void TriggerNeighborhoodDecision()
@@ -437,30 +382,12 @@ namespace Commonspoly.Presentation
 
         private void ResolveRescue(string rescuerId, string victimId)
         {
-            var result = TurnCycleRules.ResolveDetentionRescue(State, rescuerId, victimId);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            FinishRound();
+            ApplyTurnFlow(_rules.ResolveDetentionRescue(State, rescuerId, victimId));
         }
 
         private void SkipRescue()
         {
-            var result = TurnCycleRules.SkipDetentionRescue(State);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            _pendingChoice = PendingChoice.None;
-            FinishRound();
+            ApplyTurnFlow(_rules.SkipDetentionRescue(State));
         }
 
         private void AdvanceTurn()
@@ -484,30 +411,56 @@ namespace Commonspoly.Presentation
 
         private void FinishRound()
         {
-            var result = TurnCycleRules.FinishSpeculatorTurnAndStartNextRound(State);
-            if (!result.Success)
-            {
-                _status = result.Message;
-                RefreshView();
-                return;
-            }
-            State = result.State;
-            _status = result.Message;
-            if (State.Phase == GamePhase.GlobalCard)
-                _pendingChoice = PendingChoice.None;
-            RefreshView();
+            ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
         }
 
         private void AcknowledgeGlobalCard()
         {
-            var result = CardRuntimeRules.AcknowledgeGlobalCard(State);
-            if (!result.Success)
+            ApplyTurnFlow(_rules.AcknowledgeGlobalCard(State));
+        }
+
+        private void ApplyTurnFlow(TurnFlowResult result)
+        {
+            if (result == null || !result.Success)
             {
-                _status = result.Message;
+                _status = result == null ? "No se recibió un resultado de turno." : result.Message;
+                RefreshView();
                 return;
             }
+
             State = result.State;
             _status = result.Message;
+            _pendingChoice = PendingChoice.None;
+
+            switch (result.Stage)
+            {
+                case TurnFlowStage.AwaitingResourceDecision:
+                    _pendingChoice = PendingChoice.Resource;
+                    break;
+                case TurnFlowStage.AwaitingSituationCard:
+                    _pendingChoice = PendingChoice.Situation;
+                    break;
+                case TurnFlowStage.AwaitingBureaucracyDecision:
+                    _pendingChoice = PendingChoice.Bureaucracy;
+                    break;
+                case TurnFlowStage.AwaitingCrowdfundingDecision:
+                    _pendingChoice = PendingChoice.Crowdfunding;
+                    break;
+                case TurnFlowStage.AwaitingTragedyVote:
+                    _pendingChoice = PendingChoice.Tragedy;
+                    _tragedySelection.Clear();
+                    break;
+                case TurnFlowStage.AwaitingAgoraCouncil:
+                    _pendingChoice = PendingChoice.AgoraVote;
+                    break;
+                case TurnFlowStage.AwaitingDetentionRescue:
+                    _pendingChoice = PendingChoice.Rescue;
+                    break;
+                case TurnFlowStage.RoundTransition:
+                    FinishRound();
+                    return;
+            }
+
             RefreshView();
         }
 
