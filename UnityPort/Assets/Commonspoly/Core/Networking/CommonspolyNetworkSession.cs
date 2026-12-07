@@ -41,6 +41,8 @@ namespace Commonspoly.Core.Networking
             if (string.IsNullOrWhiteSpace(localUid)) throw new ArgumentException("Local UID is required.", nameof(localUid));
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId)) throw new ArgumentException("Room ID must match room_[A-Z0-9]{4,8}.", nameof(roomId));
             LocalUid = localUid;
+            var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
+            if (authenticatedTransport != null) authenticatedTransport.ExpectedUid = localUid;
             SetConnectionState(NetworkConnectionState.Connecting);
             _transport.Connect();
             _transport.JoinRoom(roomId);
