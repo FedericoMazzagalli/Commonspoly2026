@@ -28,6 +28,8 @@ namespace Commonspoly.Core.Domain
         public List<string> SituationDeckIds = new List<string>();
         public int SituationDeckCursor;
         public string CurrentSituationCardId;
+        public List<SpeculatorActionRecord> SpeculatorActionLogs = new List<SpeculatorActionRecord>();
+        public bool PendingDetentionRescue;
 
         public PlayerState ActivePlayer
         {
@@ -60,13 +62,16 @@ namespace Commonspoly.Core.Domain
                 CurrentGlobalCardId = CurrentGlobalCardId,
                 SituationDeckIds = SituationDeckIds == null ? new List<string>() : new List<string>(SituationDeckIds),
                 SituationDeckCursor = SituationDeckCursor,
-                CurrentSituationCardId = CurrentSituationCardId
+                CurrentSituationCardId = CurrentSituationCardId,
+                PendingDetentionRescue = PendingDetentionRescue
             };
             if (Players != null) foreach (var player in Players) copy.Players.Add(player.Clone());
             if (Speculators != null)
                 foreach (var speculator in Speculators)
                     copy.Speculators.Add((SpeculatorState)speculator.MemberwiseClone());
             if (Tiles != null) foreach (var tile in Tiles) copy.Tiles.Add(tile.Clone());
+            if (SpeculatorActionLogs != null)
+                foreach (var action in SpeculatorActionLogs) copy.SpeculatorActionLogs.Add(action.Clone());
             return copy;
         }
     }
