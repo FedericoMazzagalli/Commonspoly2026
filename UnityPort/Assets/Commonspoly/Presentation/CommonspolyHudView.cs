@@ -53,7 +53,7 @@ namespace Commonspoly.Presentation
                 _document.panelSettings = _runtimePanelSettings;
             }
 
-            _document.sortOrder = 20;
+            _document.sortingOrder = 20;
             _root = _document.rootVisualElement;
             if (_root == null) return;
 
