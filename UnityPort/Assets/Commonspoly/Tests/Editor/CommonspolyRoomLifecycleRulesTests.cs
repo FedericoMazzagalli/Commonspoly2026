@@ -88,7 +88,7 @@ namespace Commonspoly.Tests
             {
                 ActionId = "act_01", RoomId = room.RoomId, Uid = "guest-a",
                 HostUid = room.HostUid, TargetRound = room.Round,
-                ExpectedStateVersion = room.StateVersion, PayloadJson = "ROLL_DICE"
+                PayloadJson = "ROLL_DICE"
             };
             Assert.IsTrue(CommonspolyRoomLifecycleRules.CanSubmitAction(room, action, "guest-a", out rejection), rejection);
             action.PayloadJson = string.Empty; // Algunas acciones del protocolo original no requieren payload.
