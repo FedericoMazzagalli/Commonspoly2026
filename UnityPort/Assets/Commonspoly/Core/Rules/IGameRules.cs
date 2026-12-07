@@ -12,6 +12,7 @@ namespace Commonspoly.Core.Rules
         TurnFlowResult TryRollMoveAndResolve(GameState state, int diceValue);
         TurnFlowResult ResolvePlayerLanding(GameState state);
         TurnFlowResult ResolveAgoraArrival(GameState state);
+        TurnFlowResult StayInAgora(GameState state);
         TurnFlowResult ResolveResourceDecision(GameState state, bool unlock);
         TurnFlowResult ResolveBureaucracy(GameState state, int targetTileId);
         TurnFlowResult ResolveCrowdfunding(GameState state, string recipientId, int amount);
