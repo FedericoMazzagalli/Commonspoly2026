@@ -6,6 +6,7 @@ namespace Commonspoly.Core.Rules
     public interface IGameRules
     {
         GameState CreateNewGame(NewGameConfig config);
+        RuleResult TryRollAndMove(GameState state);
         RuleResult TryRollAndMove(GameState state, int diceValue);
         RuleResult TryAdvanceTurn(GameState state);
         RuleResult ValidateState(GameState state);
