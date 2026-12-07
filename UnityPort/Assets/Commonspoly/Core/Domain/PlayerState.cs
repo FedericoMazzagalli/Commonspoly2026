@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Commonspoly.Core.Domain
 {
@@ -18,6 +17,12 @@ namespace Commonspoly.Core.Domain
         public int Occupy;
         public int Share;
         public int Regenerate;
+        public string UniqueBonusId;
+        public string UniqueBonusTitle;
+        public string UniqueBonusShortLabel;
+        public string UniqueBonusDescription;
+        public GoodType? UniqueBonusGoodType;
+
         public int Wellness = 5;
         public int Legitimacy = 5;
         public int Position;
@@ -28,11 +33,7 @@ namespace Commonspoly.Core.Domain
         public ControllerType Controller = ControllerType.Human;
         public int NeighborhoodReputation;
 
-        public PlayerState Clone()
-        {
-            var copy = (PlayerState)MemberwiseClone();
-            return copy;
-        }
+        public PlayerState Clone() => (PlayerState)MemberwiseClone();
     }
 
     [Serializable]
