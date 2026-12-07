@@ -470,6 +470,10 @@ namespace Commonspoly.Presentation
             _scroll = GUILayout.BeginScrollView(_scroll);
             GUILayout.Label("COMMONSPOLY · PROTOTIPO UNITY", TitleStyle());
             GUILayout.Label("Ronda " + State.Round + " / 20   ·   " + State.Difficulty + "   ·   " + State.Ruleset);
+            if (State.ActiveCrisis != null)
+                GUILayout.Label("CRISIS: " + State.ActiveCrisis.Title + " · " + State.ActiveCrisis.TurnsRemaining + " turnos");
+            if (State.ActiveWeatherEvent != null)
+                GUILayout.Label("CLIMA: " + State.ActiveWeatherEvent.Title + " · " + State.ActiveWeatherEvent.TurnsRemaining + " turnos");
             GUILayout.Space(5f);
 
             if (State.Phase == GamePhase.GameOver)
