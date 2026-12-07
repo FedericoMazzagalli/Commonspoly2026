@@ -61,6 +61,40 @@ namespace Commonspoly.Core.Rules
                 next);
         }
 
+
+        /// <summary>Proactive rescue performed by a bot during its own regular turn.</summary>
+        public static RuleResult ResolveInTurnRescue(GameState source, string rescuerId, string victimId)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.PlayerTurnReady || source.ActivePlayer == null ||
+                source.ActivePlayer.Id != rescuerId)
+                return RuleResult.Fail("INVALID_RESCUER_TURN", "El rescate debe realizarlo la persona activa durante su turno.", source);
+
+            var victimSource = source.Players.FirstOrDefault(p => p.Id == victimId);
+            var rescuerSource = source.ActivePlayer;
+            if (victimSource == null || victimSource.Id == rescuerSource.Id || !victimSource.IsDetained)
+                return RuleResult.Fail("INVALID_RESCUE_TARGET", "El rescate requiere otra persona que esté detenida.", source);
+
+            var perRound = ReputationRules.GetEffectiveBailCostPerRound(victimSource, rescuerSource, source.Ruleset);
+            var totalCost = victimSource.DetentionRoundsLeft * perRound;
+            if (rescuerSource.Wellness <= totalCost)
+                return RuleResult.Fail("INSUFFICIENT_WELLNESS", "El rescate requiere conservar al menos 1 Bienestar.", source);
+
+            var next = source.DeepClone();
+            var rescuer = next.ActivePlayer;
+            var victim = next.Players.First(p => p.Id == victimId);
+            var refund = rescuer.Id == "carolina" ? 1 : 0;
+            rescuer.Wellness = rescuer.Wellness - totalCost + refund;
+            ReputationRules.ApplyDelta(rescuer, 4, "Rescate solidario de " + victim.Name, next.Round);
+            victim.IsDetained = false;
+            victim.DetentionRoundsLeft = 0;
+            next.Phase = GamePhase.PlayerTurnReady;
+            return RuleResult.Ok(
+                rescuer.Name + " rescató a " + victim.Name + " pagando " + totalCost +
+                " Bienestar (+4 Reputación Vecinal). El turno del rescatador continúa.",
+                next);
+        }
+
         public static RuleResult SkipDetentionRescue(GameState source)
         {
             if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
