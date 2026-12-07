@@ -91,7 +91,7 @@ namespace Commonspoly.Core.Networking
             if (action.TargetRound != room.Round) return Reject("ROUND_MISMATCH", out rejection);
             if (action.ExpectedStateVersion != room.StateVersion) return Reject("STALE_STATE_VERSION", out rejection);
             if (string.IsNullOrWhiteSpace(action.ActionId)) return Reject("INVALID_ACTION_ID", out rejection);
-            if (string.IsNullOrWhiteSpace(action.PayloadJson) || action.PayloadJson.Length > 180)
+            if (action.PayloadJson != null && action.PayloadJson.Length > 180)
                 return Reject("INVALID_ACTION_PAYLOAD", out rejection);
             return true;
         }
