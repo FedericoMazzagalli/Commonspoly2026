@@ -454,6 +454,7 @@ namespace Commonspoly.Presentation
         }
 
         public string PendingChoiceName => _pendingChoice.ToString();
+        public string StatusMessage => _status ?? string.Empty;
         public bool IsHumanTurnReady => State != null &&
             State.ActivePlayer != null &&
             State.ActivePlayer.Controller == ControllerType.Human &&
