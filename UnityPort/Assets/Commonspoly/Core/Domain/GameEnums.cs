@@ -8,6 +8,6 @@ namespace Commonspoly.Core.Domain
     public enum DifficultyLevel { MadMax, InTransition, Comunlandia }
     public enum RulesetMode { Official, Expanded }
     public enum GamePhase { Title, Setup, GlobalCard, PlayerTurnReady, DiceRolling, MoveAnimating, TileActionDecision, AgoraCouncil, SpeculatorTurn, RoundTransition, GameOver }
-    public enum GameResult { None, Victory, Defeat }
+    public enum GameResult { None, Victory, Draw, Defeat }
     public enum GameMode { Solo, LocalMultiplayer, OnlineMultiplayer }
 }
