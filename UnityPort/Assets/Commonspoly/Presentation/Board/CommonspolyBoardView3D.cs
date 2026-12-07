@@ -20,6 +20,7 @@ namespace Commonspoly.Presentation.Board
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
         private Transform _tileRoot;
         private Transform _tokenRoot;
+        private Transform _speculatorRoot;
         private GameState _lastState;
 
         public void Render(GameState state)
@@ -29,6 +30,7 @@ namespace Commonspoly.Presentation.Board
             EnsureRoots();
             ClearChildren(_tileRoot);
             ClearChildren(_tokenRoot);
+            ClearChildren(_speculatorRoot);
 
             foreach (var tile in state.Tiles)
                 CreateTile(tile);
@@ -36,6 +38,10 @@ namespace Commonspoly.Presentation.Board
             if (state.Players != null)
                 for (var i = 0; i < state.Players.Count; i++)
                     CreatePlayerToken(state, state.Players[i], i);
+
+            if (state.Speculators != null)
+                for (var i = 0; i < state.Speculators.Count; i++)
+                    CreateSpeculatorToken(state, state.Speculators[i], i);
 
             CreateCenterDecoration();
         }
@@ -53,6 +59,12 @@ namespace Commonspoly.Presentation.Board
                 var root = new GameObject("Player Tokens");
                 root.transform.SetParent(transform, false);
                 _tokenRoot = root.transform;
+            }
+            if (_speculatorRoot == null)
+            {
+                var root = new GameObject("Speculator Tokens");
+                root.transform.SetParent(transform, false);
+                _speculatorRoot = root.transform;
             }
         }
 
@@ -122,6 +134,35 @@ namespace Commonspoly.Presentation.Board
 
             var renderer = token.GetComponent<Renderer>();
             renderer.sharedMaterial = GetMaterial("player_" + player.Id, ParseColor(player.Color, Color.cyan));
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+        }
+
+        private void CreateSpeculatorToken(GameState state, SpeculatorState speculator, int speculatorIndex)
+        {
+            var tile = state.Tiles.Find(t => t.Id == speculator.Position);
+            if (tile == null) return;
+
+            var angle = (speculatorIndex + 0.5f) * Mathf.PI * 2f /
+                        Mathf.Max(1, state.Speculators.Count);
+            var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.78f;
+
+            var token = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            token.name = "Speculator_" + speculator.Id;
+            token.transform.SetParent(_speculatorRoot, false);
+            token.transform.localPosition = new Vector3(tile.X, boardHeight + 0.34f, tile.Z) + offset;
+            token.transform.localScale = Vector3.one * 0.46f;
+
+            var collider = token.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+
+            var fallback = speculatorIndex % 2 == 0
+                ? new Color(0.88f, 0.20f, 0.12f)
+                : new Color(0.36f, 0.12f, 0.48f);
+            var renderer = token.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetMaterial(
+                "speculator_" + speculator.Id,
+                ParseColor(speculator.Color, fallback));
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             renderer.receiveShadows = true;
         }
