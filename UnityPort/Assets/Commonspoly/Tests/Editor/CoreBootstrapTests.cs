@@ -457,6 +457,34 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void GameEndRules_RecognizeTotalCommonVictory()
+        {
+            var state = CreateCardTestState();
+            foreach (var tile in state.Tiles)
+                if (tile.Category == TileCategory.Resource || tile.Category == TileCategory.AgoraEntry)
+                    tile.State = GoodState.Common;
+            var result = GameEndRules.Evaluate(state, 12);
+            Assert.IsTrue(result.IsGameOver);
+            Assert.AreEqual(GameResult.Victory, result.Result);
+            Assert.AreEqual(GamePhase.GameOver, result.State.Phase);
+        }
+
+        [Test]
+        public void GameEndRules_RecognizeRoundTwentyDrawAndDefeat()
+        {
+            var state = CreateCardTestState();
+            foreach (var tile in state.Tiles)
+                if (tile.Category == TileCategory.Resource || tile.Category == TileCategory.AgoraEntry)
+                    tile.State = GoodState.Public;
+            var draw = GameEndRules.Evaluate(state, 21);
+            Assert.AreEqual(GameResult.Draw, draw.Result);
+
+            state.Tiles.First(t => t.Category == TileCategory.Resource).State = GoodState.Private;
+            var defeat = GameEndRules.Evaluate(state, 21);
+            Assert.AreEqual(GameResult.Defeat, defeat.Result);
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
