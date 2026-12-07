@@ -156,15 +156,22 @@ namespace Commonspoly.Core.Rules
         public static LandingResolution ResolveTragedy(GameState source, IReadOnlyCollection<int> selectedTileIds)
         {
             if (source == null) return Fail("STATE_NULL", "No hay partida cargada.", null);
-            if (selectedTileIds == null) return Fail("SELECTION_REQUIRED", "Debe seleccionarse al menos un bien.", source);
+            if (selectedTileIds == null || selectedTileIds.Count == 0)
+                return Fail("SELECTION_REQUIRED", "Debe seleccionarse al menos un bien.", source);
             if (selectedTileIds.Count > 3)
                 return Fail("TOO_MANY_TILES", "La Tragedia permite seleccionar como máximo tres bienes.", source);
+
+            var candidateIds = new HashSet<int>(source.Tiles
+                .Where(t => t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon)
+                .Select(t => t.Id));
+            if (selectedTileIds.Any(id => !candidateIds.Contains(id)))
+                return Fail("INVALID_TRAGEDY_TARGET", "Sólo pueden seleccionarse bienes comunes no inalienables.", source);
 
             var next = source.DeepClone();
             var changed = 0;
             foreach (var tile in next.Tiles)
             {
-                if (!selectedTileIds.Contains(tile.Id) || tile.Category == TileCategory.InalienableCommon)
+                if (!selectedTileIds.Contains(tile.Id))
                     continue;
                 tile.State = GoodState.Private;
                 tile.HasExplicitState = true;
