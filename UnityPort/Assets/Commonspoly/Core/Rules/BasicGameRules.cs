@@ -145,6 +145,11 @@ namespace Commonspoly.Core.Rules
             return GameTurnCoordinator.ResolveAgoraArrival(state);
         }
 
+        public TurnFlowResult StayInAgora(GameState state)
+        {
+            return GameTurnCoordinator.StayInAgora(state);
+        }
+
         public TurnFlowResult ResolveResourceDecision(GameState state, bool unlock)
         {
             return GameTurnCoordinator.ResolveResourceDecision(state, unlock);
