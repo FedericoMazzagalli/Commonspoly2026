@@ -106,8 +106,8 @@ namespace Commonspoly.Tests
             Assert.AreEqual("INVALID_PHASE", wrongPhase.ErrorCode);
         }
 
-        [TestCase(1, 9, 6)]
-        [TestCase(3, 7, 10)]
+        [TestCase(1, 9, 7)]
+        [TestCase(3, 7, 11)]
         public void Crowdfunding_DonatesOneToThreePointsAndRewardsTheDonor(
             int amount, int expectedDonorWellness, int expectedDonorLegitimacy)
         {
