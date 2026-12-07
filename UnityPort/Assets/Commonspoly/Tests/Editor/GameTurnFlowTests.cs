@@ -159,6 +159,80 @@ namespace Commonspoly.Tests
 
 
 
+
+        [Test]
+        public void RollMoveAndResolve_TragedyLandingWaitsForCollectiveVote()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 18;
+            foreach (var tile in state.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry))
+                tile.State = GoodState.Private;
+            foreach (var id in new[] { 1, 2, 5 })
+                state.Tiles.Single(t => t.Id == id).State = GoodState.Common;
+
+            var result = GameTurnCoordinator.RollMoveAndResolve(state, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.AwaitingTragedyVote, result.Stage);
+            Assert.AreEqual(LandingResolutionKind.NeedsTragedyDecision, result.Landing.Kind);
+            Assert.AreEqual(0, result.State.ActivePlayerIndex);
+        }
+
+        [Test]
+        public void RollMoveAndResolve_AgoraEntryWithoutThreePlayersAdvancesTurn()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 5;
+            foreach (var player in state.Players) player.Legitimacy = 10;
+
+            var result = GameTurnCoordinator.RollMoveAndResolve(state, 4);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+            Assert.AreEqual(1, result.State.ActivePlayerIndex);
+            Assert.IsTrue(result.State.Players[0].InAgora);
+            Assert.IsFalse(result.State.PendingAgoraVote);
+        }
+
+        [Test]
+        public void RollMoveAndResolve_AgoraEntryWithThreePlayersOpensCollectiveVote()
+        {
+            var state = NewState();
+            state.ActivePlayer.Position = 5;
+            foreach (var player in state.Players) player.Legitimacy = 10;
+            state.Players[1].Position = 100;
+            state.Players[1].InAgora = true;
+            state.Players[2].Position = 100;
+            state.Players[2].InAgora = true;
+
+            var result = GameTurnCoordinator.RollMoveAndResolve(state, 4);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.AwaitingAgoraCouncil, result.Stage);
+            Assert.AreEqual(GamePhase.AgoraCouncil, result.State.Phase);
+            Assert.IsTrue(result.State.PendingAgoraVote);
+            Assert.AreEqual(0, result.State.ActivePlayerIndex);
+            Assert.IsTrue(result.State.Players.All(p => p.InAgora));
+        }
+
+        [Test]
+        public void SkipDetentionRescue_ClosesRescueAndEnablesRoundTransition()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.SpeculatorTurn;
+            state.PendingDetentionRescue = true;
+
+            var result = GameTurnCoordinator.SkipDetentionRescue(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.RoundTransition, result.Stage);
+            Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
+            Assert.IsFalse(result.State.PendingDetentionRescue);
+            Assert.AreEqual(GamePhase.SpeculatorTurn, state.Phase,
+                "The source state must remain unchanged.");
+        }
+
         [Test]
         public void LastPlayerDecision_EndsWithSpeculatorRoundTransition()
         {
