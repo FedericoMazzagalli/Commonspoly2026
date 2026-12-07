@@ -330,6 +330,133 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ResourceUnlock_TransitionsPrivateToPublicThenCommon()
+        {
+            var state = CreateCardTestState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.Players[0].Position = 2;
+            state.Players[0].Wellness = 10;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+
+            var first = ResourceActionRules.UnlockCurrentTile(state);
+            Assert.IsTrue(first.Success);
+            Assert.AreEqual(GoodState.Public, first.NewTileState);
+            Assert.AreEqual(6, first.State.Players[0].Wellness);
+            Assert.AreEqual(2, first.State.Players[0].NeighborhoodReputation);
+
+            var second = ResourceActionRules.UnlockCurrentTile(first.State);
+            Assert.IsTrue(second.Success);
+            Assert.AreEqual(GoodState.Common, second.NewTileState);
+            Assert.AreEqual(2, second.State.Players[0].Wellness);
+            Assert.AreEqual(5, second.State.Players[0].NeighborhoodReputation);
+        }
+
+        [Test]
+        public void ResourcePassOnPublicTileRewardsAndPenalizesSelfishRent()
+        {
+            var state = CreateCardTestState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.Players[0].Position = 2;
+            state.Players[0].Wellness = 10;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Public;
+
+            var result = ResourceActionRules.PassCurrentTile(state);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(1, result.WellnessReward);
+            Assert.AreEqual(1, result.LegitimacyReward);
+            Assert.AreEqual(-2, result.ReputationDelta);
+            Assert.AreEqual(11, result.State.Players[0].Wellness);
+            Assert.AreEqual(6, result.State.Players[0].Legitimacy);
+            Assert.AreEqual(-2, result.State.Players[0].NeighborhoodReputation);
+        }
+
+        [Test]
+        public void ResourceUnlock_AppliesMatsukoUniqueBonusWhenCommoning()
+        {
+            var state = CreateCardTestState();
+            var matsuko = OfficialCharacterCatalog.CreateCharacters().Single(p => p.Id == "matsuko");
+            state.Players[0] = matsuko;
+            state.Phase = GamePhase.TileActionDecision;
+            state.Players[0].Position = 6;
+            state.Players[0].Wellness = 10;
+            state.Tiles.Single(t => t.Id == 6).State = GoodState.Public;
+
+            var result = ResourceActionRules.UnlockCurrentTile(state);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(GoodState.Common, result.NewTileState);
+            Assert.AreEqual(6, result.State.Players[0].Legitimacy);
+        }
+
+        [Test]
+        public void ReputationRules_UseCorrectCostBandsAndClampRange()
+        {
+            var player = new PlayerState { Id = "test", NeighborhoodReputation = 10 };
+            Assert.AreEqual(-2, ReputationRules.GetProfile(player).TransactionCostDelta);
+            ReputationRules.ApplyDelta(player, 50, "test action", 2);
+            Assert.AreEqual(20, player.NeighborhoodReputation);
+            Assert.AreEqual(1, player.ReputationHistory.Count);
+            player.NeighborhoodReputation = -10;
+            Assert.AreEqual(2, ReputationRules.GetProfile(player).TransactionCostDelta);
+        }
+
+        [Test]
+        public void TileLanding_InalienableCommonGrantsTwoWellnessAndLegitimacy()
+        {
+            var state = CreateCardTestState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.Players[0].Position = 4;
+            var result = TileLandingRules.Resolve(state);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(LandingResolutionKind.TurnCanAdvance, result.Kind);
+            Assert.AreEqual(7, result.State.Players[0].Wellness);
+            Assert.AreEqual(7, result.State.Players[0].Legitimacy);
+        }
+
+        [Test]
+        public void TileLanding_BankAndDetentionApplyTheirOriginalPenalties()
+        {
+            var state = CreateCardTestState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.Players[0].Position = 28;
+            var bank = TileLandingRules.Resolve(state);
+            Assert.AreEqual(1, bank.State.Players[0].Wellness);
+            Assert.AreEqual(-2, bank.State.Players[0].NeighborhoodReputation);
+
+            state.Players[0].Position = 18;
+            var detention = TileLandingRules.Resolve(state);
+            Assert.IsTrue(detention.State.Players[0].IsDetained);
+            Assert.AreEqual(1, detention.State.Players[0].DetentionRoundsLeft);
+        }
+
+        [Test]
+        public void TileLanding_SituationTileDrawsPendingCard()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig { Seed = 13579u, PlayerCount = 4 });
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayer.Position = 3;
+            var result = TileLandingRules.Resolve(state);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(LandingResolutionKind.NeedsSituationCard, result.Kind);
+            Assert.IsNotNull(result.State.CurrentSituationCardId);
+            Assert.AreEqual(1, result.State.SituationDeckCursor);
+        }
+
+        [Test]
+        public void TileLanding_TragedyOffersOnlyCommonNonInalienableGoods()
+        {
+            var state = CreateCardTestState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayer.Position = 20;
+            foreach (var tile in state.Tiles) tile.State = GoodState.Private;
+            state.Tiles.Single(t => t.Id == 1).State = GoodState.Common;
+            state.Tiles.Single(t => t.Id == 4).State = GoodState.Common;
+            var result = TileLandingRules.Resolve(state);
+            Assert.AreEqual(LandingResolutionKind.NeedsTragedyDecision, result.Kind);
+            CollectionAssert.Contains(result.TragedyCandidateTileIds, 1);
+            CollectionAssert.DoesNotContain(result.TragedyCandidateTileIds, 4);
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
