@@ -21,8 +21,13 @@ namespace Commonspoly.Core.Domain
         public GameResult Result = GameResult.None;
         public string ResultDetails;
         public uint RandomSeed;
+        public uint RandomState;
+        public List<string> GlobalDeckIds = new List<string>();
         public int GlobalDeckCursor;
+        public string CurrentGlobalCardId;
+        public List<string> SituationDeckIds = new List<string>();
         public int SituationDeckCursor;
+        public string CurrentSituationCardId;
 
         public PlayerState ActivePlayer
         {
@@ -49,8 +54,13 @@ namespace Commonspoly.Core.Domain
                 Result = Result,
                 ResultDetails = ResultDetails,
                 RandomSeed = RandomSeed,
+                RandomState = RandomState,
+                GlobalDeckIds = GlobalDeckIds == null ? new List<string>() : new List<string>(GlobalDeckIds),
                 GlobalDeckCursor = GlobalDeckCursor,
-                SituationDeckCursor = SituationDeckCursor
+                CurrentGlobalCardId = CurrentGlobalCardId,
+                SituationDeckIds = SituationDeckIds == null ? new List<string>() : new List<string>(SituationDeckIds),
+                SituationDeckCursor = SituationDeckCursor,
+                CurrentSituationCardId = CurrentSituationCardId
             };
             if (Players != null) foreach (var player in Players) copy.Players.Add(player.Clone());
             if (Speculators != null)
