@@ -71,4 +71,4 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `TragedyParityTests.cs`: exactly-three selection (or all available when fewer remain), inalienable-good protection, invalid/duplicate selections, empty-candidate handling and decision-state validation.
 - `SpecialResourceDecisionParityTests.cs`: Burocracia context/cost/target checks and Crowdfunding amount, recipient, resource-transfer and decision-context checks.
 
-The resource-action suite adds 12 NUnit cases, the tragedy suite 8, and the Burocracia/Crowdfunding suite 10. All are committed as Unity EditMode tests but have not yet been executed in Unity Editor/CI. Their presence is not a claim of a passing test run.
+The resource-action suite adds 12 NUnit cases, the tragedy suite 8, and the Burocracia/Crowdfunding suite 12. All are committed as Unity EditMode tests but have not yet been executed in Unity Editor/CI. Their presence is not a claim of a passing test run.
