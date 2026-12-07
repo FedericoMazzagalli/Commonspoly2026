@@ -661,6 +661,85 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void BotWaitsInAgoraWithOneWellnessAndOneReputationGain()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 4, SpeculatorCount = 0, Mode = GameMode.Solo
+            });
+            state.ActivePlayer.Controller = ControllerType.Bot;
+            state.ActivePlayer.Position = 100;
+            state.ActivePlayer.InAgora = true;
+            state.ActivePlayer.RoundsInAgora = 1;
+            state.ActivePlayer.Wellness = 5;
+
+            Assert.IsTrue(BotDecisionRules.ShouldWaitInAgora(state.ActivePlayer));
+            var next = BotDecisionRules.WaitInAgora(state);
+            Assert.AreEqual(4, next.Players[0].Wellness);
+            Assert.AreEqual(2, next.Players[0].RoundsInAgora);
+            Assert.AreEqual(1, next.Players[0].NeighborhoodReputation);
+            Assert.AreEqual(5, state.Players[0].Wellness, "The original state must remain unchanged.");
+        }
+
+        [Test]
+        public void BotAgoraShortcut_OnlyAllowsOffColumnEntryInExpandedRules()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 4, SpeculatorCount = 0, Mode = GameMode.Solo
+            });
+            state.ActivePlayer.Controller = ControllerType.Bot;
+            state.ActivePlayer.Position = 6;
+            state.Players.ForEach(p => p.Legitimacy = 10);
+            state.Round = 4;
+
+            var official = AgoraRules.TryBotShortcut(state);
+            Assert.IsFalse(official.Success);
+            Assert.AreEqual("BOT_SHORTCUT_NOT_AVAILABLE", official.ErrorCode);
+
+            state.Ruleset = RulesetMode.Expanded;
+            var expanded = AgoraRules.TryBotShortcut(state);
+            Assert.IsTrue(expanded.Success);
+            Assert.IsTrue(expanded.State.Players[0].InAgora);
+            Assert.AreEqual(1, expanded.State.ActivePlayerIndex,
+                "With fewer than three people in the Agora, the bot's turn ends.");
+        }
+
+        [Test]
+        public void BotInTurnCanRescueDetainedTeammateAndContinueItsTurn()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                PlayerCount = 4, SpeculatorCount = 0, Mode = GameMode.Solo
+            });
+            state.Players[0].Controller = ControllerType.Bot;
+            state.Players[0].Wellness = 5;
+            state.Players[1].IsDetained = true;
+            state.Players[1].DetentionRoundsLeft = 2;
+
+            var result = TurnCycleRules.ResolveInTurnRescue(state, state.Players[0].Id, state.Players[1].Id);
+            Assert.IsTrue(result.Success);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, result.State.Phase);
+            Assert.AreEqual(2, result.State.Players[0].Wellness);
+            Assert.IsFalse(result.State.Players[1].IsDetained);
+            Assert.AreEqual(4, result.State.Players[0].NeighborhoodReputation);
+        }
+
+        [Test]
+        public void BotResourceDecisionUsesStrictWellnessReserve()
+        {
+            var state = CreateCardTestState();
+            state.ActivePlayer.Controller = ControllerType.Bot;
+            state.ActivePlayer.Position = 2;
+            state.ActivePlayer.Wellness = 4;
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Private;
+            Assert.IsFalse(BotDecisionRules.ShouldUnlockCurrentResource(state));
+
+            state.ActivePlayer.Wellness = 5;
+            Assert.IsTrue(BotDecisionRules.ShouldUnlockCurrentResource(state));
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
