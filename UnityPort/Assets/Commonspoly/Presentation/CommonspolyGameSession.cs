@@ -107,11 +107,43 @@ namespace Commonspoly.Presentation
             var player = State.ActivePlayer;
             if (player == null) return;
 
+            // The original cooperative bot attempts to rescue a detained teammate before acting.
+            var detainedTeammate = State.Players.FirstOrDefault(p => p.IsDetained && p.Id != player.Id);
+            if (detainedTeammate != null)
+            {
+                var bailPerRound = ReputationRules.GetEffectiveBailCostPerRound(
+                    detainedTeammate, player, State.Ruleset);
+                var totalBail = detainedTeammate.DetentionRoundsLeft * bailPerRound;
+                if (player.Wellness > totalBail + 2)
+                {
+                    var rescue = TurnCycleRules.ResolveInTurnRescue(State, player.Id, detainedTeammate.Id);
+                    if (rescue.Success)
+                    {
+                        State = rescue.State;
+                        _status = rescue.Message;
+                        player = State.ActivePlayer;
+                    }
+                }
+            }
+
             if (BotDecisionRules.ShouldWaitInAgora(player))
             {
                 State = BotDecisionRules.WaitInAgora(State);
                 _status = player.Name + " espera refuerzos en el Ágora (-1 Bienestar, +1 Reputación).";
                 AdvanceTurn();
+                return;
+            }
+
+            var shortcut = AgoraRules.TryBotShortcut(State);
+            if (shortcut.Success)
+            {
+                State = shortcut.State;
+                _status = shortcut.Message;
+                if (State.PendingAgoraVote)
+                    _pendingChoice = PendingChoice.AgoraVote;
+                else if (State.Phase == GamePhase.RoundTransition)
+                    FinishRound();
+                RefreshView();
                 return;
             }
 
