@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using Commonspoly.Core.Networking;
+using NUnit.Framework;
+
+namespace Commonspoly.Tests
+{
+    public sealed class CommonspolyAuthenticatedRoomTransportTests
+    {
+        private sealed class FakeAuth : ICommonspolyAuthProvider
+        {
+            public Action<NetworkAuthIdentity, string> Pending;
+            public bool SignedOut;
+            public void SignIn(Action<NetworkAuthIdentity, string> completed) { Pending = completed; }
+            public void Complete(NetworkAuthIdentity identity, string error = null) { Pending?.Invoke(identity, error); }
+            public void SignOut() { SignedOut = true; }
+        }
+
+        private sealed class FakeGateway : ICommonspolyRoomGateway
+        {
+            public event Action<NetworkGameSnapshot> SnapshotReceived;
+            public event Action<NetworkRoomDescriptor> RoomJoined;
+            public event Action<NetworkConnectionState> ConnectionStateChanged;
+            public string JoinedRoom;
+            public NetworkActionEnvelope LastAction;
+            public NetworkAuthIdentity ConnectedIdentity;
+            public void Connect(NetworkAuthIdentity identity) { ConnectedIdentity = identity; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
+            public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
+            public void JoinRoom(string roomId) { JoinedRoom = roomId; }
+            public void JoinRoomByCode(string roomCode) { }
+            public void UpdateMemberSelection(string uid, string characterId, bool ready) { }
+            public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
+            public void SendHostHeartbeat(string roomId, string hostUid) { }
+            public void ClaimHost(string roomId, string candidateUid) { }
+            public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
+            public void SubscribeToPendingActions(string roomId, Action<IList<NetworkRoomAction>> onActions) { }
+            public void MarkActionProcessed(string roomId, string actionId) { }
+            public void UpdateDisconnectedMembers(string roomId, IList<string> disconnectedUids) { }
+            public void LeaveRoom() { JoinedRoom = null; }
+            public void Disconnect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected); }
+            public void PushJoinedRoom(NetworkRoomDescriptor room) { RoomJoined?.Invoke(room); }
+            public void PushSnapshot(NetworkGameSnapshot snapshot) { SnapshotReceived?.Invoke(snapshot); }
+        }
+
+        private static NetworkAuthIdentity VerifiedIdentity()
+        {
+            return new NetworkAuthIdentity { Uid = "user-1", Email = "user@example.test", EmailVerified = true, IdToken = "token" };
+        }
+
+        [Test]
+        public void Connect_RejectsUnverifiedEmail()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                NetworkConnectionState state = NetworkConnectionState.Disconnected;
+                transport.ConnectionStateChanged += value => state = value;
+                transport.Connect();
+                auth.Complete(new NetworkAuthIdentity { Uid = "user-1", EmailVerified = false, IdToken = "token" });
+                Assert.IsTrue(auth.SignedOut);
+                Assert.IsFalse(transport.IsAuthenticated);
+                Assert.AreEqual("EMAIL_NOT_VERIFIED", transport.LastError);
+                Assert.AreEqual(NetworkConnectionState.Failed, state);
+            }
+        }
+
+        [Test]
+        public void Connect_QueuesRoomJoinUntilAuthenticationCompletes()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.Connect();
+                transport.JoinRoom("room_ABCD23");
+                Assert.IsNull(gateway.JoinedRoom);
+                auth.Complete(VerifiedIdentity());
+                Assert.AreEqual("user-1", gateway.ConnectedIdentity.Uid);
+                Assert.AreEqual("room_ABCD23", gateway.JoinedRoom);
+                Assert.IsTrue(transport.IsAuthenticated);
+            }
+        }
+
+        [Test]
+        public void SendAction_RejectsUidDifferentFromAuthenticatedIdentity()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoom("room_ABCD23");
+                var action = new NetworkActionEnvelope
+                {
+                    ActionId = "act_1", RoomId = "room_ABCD23",
+                    Uid = "attacker", HostUid = "host", TargetRound = 1
+                };
+                Assert.Throws<InvalidOperationException>(() => transport.SendAction(action));
+                Assert.IsNull(gateway.LastAction);
+            }
+        }
+
+        [Test]
+        public void RoomCodeJoin_AcceptsOnlyRoomDescriptorContainingAuthenticatedMember()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoomByCode("abcd23");
+                gateway.PushJoinedRoom(new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23",
+                    MemberUids = new List<string> { "someone-else" }
+                });
+                Assert.AreEqual("ROOM_JOIN_REJECTED", transport.LastError);
+            }
+        }
+    }
+}
