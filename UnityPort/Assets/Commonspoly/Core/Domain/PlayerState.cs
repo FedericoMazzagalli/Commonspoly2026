@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Commonspoly.Core.Domain
 {
@@ -32,8 +33,16 @@ namespace Commonspoly.Core.Domain
         public int RoundsInAgora;
         public ControllerType Controller = ControllerType.Human;
         public int NeighborhoodReputation;
+        public List<ReputationEvent> ReputationHistory = new List<ReputationEvent>();
 
-        public PlayerState Clone() => (PlayerState)MemberwiseClone();
+        public PlayerState Clone()
+        {
+            var copy = (PlayerState)MemberwiseClone();
+            copy.ReputationHistory = ReputationHistory == null
+                ? new List<ReputationEvent>()
+                : new List<ReputationEvent>(ReputationHistory);
+            return copy;
+        }
     }
 
     [Serializable]
