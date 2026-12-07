@@ -191,7 +191,7 @@ namespace Commonspoly.Core.Rules
                 (sourceTile.Category == TileCategory.Resource || sourceTile.Category == TileCategory.AgoraEntry) &&
                 (sourceTile.State == GoodState.Private || sourceTile.State == GoodState.Public);
             var cost = canTransform
-                ? GetEffectiveUnlockCost(sourceTile, active, source.Ruleset).EffectiveCost
+                ? GetEffectiveUnlockCost(sourceTile, active, source).EffectiveCost
                 : int.MaxValue;
             var passedDespiteFunds = canTransform && (active.Controller == ControllerType.Bot
                 ? active.Wellness > cost
