@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+
+namespace Commonspoly.Core.Networking
+{
+    public enum NetworkConnectionState
+    {
+        Disconnected,
+        Connecting,
+        Connected,
+        Reconnecting,
+        Failed
+    }
+
+    public enum NetworkRoomStatus
+    {
+        Waiting,
+        Playing,
+        Finished
+    }
+
+    public enum NetworkActionKind
+    {
+        RollDice,
+        UnlockTile,
+        PassTile,
+        TryAgora,
+        StayAgora,
+        ResolveCard,
+        AckGlobalCard,
+        AgoraInsurrection,
+        OpenDetentionRescue,
+        DetentionRescue,
+        TragedySelect,
+        BureaucracyTransform,
+        CrowdfundDonate,
+        OpenNeighborhoodDecision,
+        NeighborhoodVote,
+        CloseModal,
+        RescuePlayer,
+        ReclaimSeat,
+        Chat
+    }
+
+    [Serializable]
+    public sealed class NetworkMemberInfo
+    {
+        public string Uid;
+        public string DisplayAlias;
+        public string CharacterId;
+        public bool Ready;
+        public bool IsHost;
+    }
+
+    [Serializable]
+    public sealed class NetworkRoomDescriptor
+    {
+        public string RoomId;
+        public string RoomCode;
+        public string HostUid;
+        public NetworkRoomStatus Status;
+        public int StateVersion;
+        public int Round;
+        public int ActivePlayerIndex;
+        public int MaxPlayers;
+        public List<string> MemberUids = new List<string>();
+        public List<NetworkMemberInfo> Members = new List<NetworkMemberInfo>();
+    }
+
+    // Snapshot compacto para sincronización; nunca serializar GameState directamente.
+    [Serializable]
+    public sealed class NetworkGameSnapshot
+    {
+        public string RoomId;
+        public string HostUid;
+        public int StateVersion;
+        public NetworkRoomStatus Status;
+        public int Round;
+        public int ActivePlayerIndex;
+        public string Phase;
+        public string ActiveModal;
+        public string CurrentGlobalCardId;
+        public string CurrentSituationCardId;
+        public string GameResult;
+        public List<string> TileStates = new List<string>();
+        public List<NetworkPlayerSummary> Players = new List<NetworkPlayerSummary>();
+        public List<NetworkSpeculatorSummary> Speculators = new List<NetworkSpeculatorSummary>();
+    }
+
+    [Serializable]
+    public sealed class NetworkPlayerSummary
+    {
+        public string Id;
+        public string Name;
+        public int Wellness;
+        public int Legitimacy;
+        public int Position;
+        public bool IsDetained;
+        public bool InAgora;
+    }
+
+    [Serializable]
+    public sealed class NetworkSpeculatorSummary
+    {
+        public int Id;
+        public int Position;
+    }
+
+    [Serializable]
+    public sealed class NetworkActionEnvelope
+    {
+        public string ActionId;
+        public string RoomId;
+        public string Uid;
+        public string HostUid;
+        public int TargetRound;
+        public int ExpectedStateVersion;
+        public NetworkActionKind Kind;
+        public string PayloadJson;
+    }
+
+    public interface ICommonspolyTransport
+    {
+        event Action<NetworkGameSnapshot> SnapshotReceived;
+        event Action<NetworkConnectionState> ConnectionStateChanged;
+        void Connect();
+        void JoinRoom(string roomId);
+        void SendAction(NetworkActionEnvelope action);
+        void LeaveRoom();
+        void Disconnect();
+    }
+}
