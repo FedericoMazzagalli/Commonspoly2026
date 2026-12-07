@@ -253,7 +253,10 @@ namespace Commonspoly.Presentation
                     break;
 
                 case PendingChoice.Tragedy:
-                    var candidates = TileLandingRules.Resolve(State).TragedyCandidateTileIds;
+                    var candidates = State.Tiles
+                        .Where(t => t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon)
+                        .Select(t => t.Id)
+                        .ToList();
                     var targets = BotDecisionRules.ChooseTragedyTargets(State, candidates);
                     ResolveTragedy(targets);
                     break;
