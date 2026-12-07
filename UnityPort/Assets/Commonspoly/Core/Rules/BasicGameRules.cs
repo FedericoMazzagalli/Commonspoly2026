@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
+using Commonspoly.Core.Randomness;
 
 namespace Commonspoly.Core.Rules
 {
@@ -35,6 +36,10 @@ namespace Commonspoly.Core.Rules
             for (var i = 0; i < selected.Count; i++)
                 selected[i].Controller = i < humanCount ? ControllerType.Human : ControllerType.Bot;
 
+            var matchRandom = new DeterministicRandom(config.Seed);
+            var globalDeckIds = CardDeckUtility.CreateShuffledIds(CardCatalog.GlobalCards, matchRandom);
+            var situationDeckIds = CardDeckUtility.CreateShuffledIds(CardCatalog.SituationCards, matchRandom);
+
             var speculators = new List<SpeculatorState>();
             for (var i = 0; i < config.SpeculatorCount; i++)
                 speculators.Add(new SpeculatorState
@@ -58,6 +63,11 @@ namespace Commonspoly.Core.Rules
                 Speculators = speculators,
                 Tiles = BoardInitializationRules.CreateDifficultyBoard(config.SetupRolls),
                 RandomSeed = config.Seed,
+                RandomState = matchRandom.State,
+                GlobalDeckIds = globalDeckIds,
+                GlobalDeckCursor = 0,
+                SituationDeckIds = situationDeckIds,
+                SituationDeckCursor = 0,
                 Result = GameResult.None
             };
 
