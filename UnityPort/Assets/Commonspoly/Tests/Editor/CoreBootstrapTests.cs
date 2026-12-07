@@ -280,6 +280,56 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void NewGameSetup_InitializesDeterministicCardQueues()
+        {
+            var rules = new BasicGameRules();
+            var config = new NewGameConfig { Seed = 7788u, PlayerCount = 4 };
+            var first = rules.CreateNewGame(config);
+            var second = rules.CreateNewGame(config);
+            CollectionAssert.AreEqual(first.GlobalDeckIds, second.GlobalDeckIds);
+            CollectionAssert.AreEqual(first.SituationDeckIds, second.SituationDeckIds);
+            Assert.AreEqual(20, first.GlobalDeckIds.Count);
+            Assert.AreEqual(24, first.SituationDeckIds.Count);
+        }
+
+        [Test]
+        public void CardRuntime_DrawAndAcknowledgeGlobalCardUpdatesDeckAndAppliesEffect()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig { Seed = 9876u, PlayerCount = 4 });
+            var drawn = CardRuntimeRules.DrawGlobalCard(state);
+            Assert.IsTrue(drawn.Success);
+            Assert.AreEqual(GamePhase.GlobalCard, drawn.State.Phase);
+            Assert.AreEqual(1, drawn.State.GlobalDeckCursor);
+            Assert.IsNotNull(drawn.State.CurrentGlobalCardId);
+
+            var applied = CardRuntimeRules.AcknowledgeGlobalCard(drawn.State);
+            Assert.IsTrue(applied.Success);
+            Assert.IsTrue(applied.Effect.Applied);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, applied.State.Phase);
+            Assert.IsNull(applied.State.CurrentGlobalCardId);
+        }
+
+        [Test]
+        public void CardRuntime_DrawAndApplySituationCardTargetsActivePlayer()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig { Seed = 9876u, PlayerCount = 4 });
+            var activeId = state.ActivePlayer.Id;
+            var beforeW = state.ActivePlayer.Wellness;
+            var draw = CardRuntimeRules.DrawSituationCard(state);
+            Assert.IsTrue(draw.Success);
+            Assert.AreEqual(1, draw.State.SituationDeckCursor);
+            Assert.IsNotNull(draw.State.CurrentSituationCardId);
+
+            var apply = CardRuntimeRules.ApplyCurrentSituationCard(draw.State);
+            Assert.IsTrue(apply.Success);
+            Assert.IsTrue(apply.Effect.Applied);
+            Assert.AreEqual(activeId, apply.State.ActivePlayer.Id);
+            Assert.IsNull(apply.State.CurrentSituationCardId);
+            Assert.AreNotEqual(GamePhase.GameOver, apply.State.Phase);
+            Assert.AreEqual(0, state.ActivePlayer.Wellness - beforeW, "Original state should remain unchanged.");
+        }
+
+        [Test]
         public void StateValidator_RejectsRoundAboveTwenty()
         {
             var state = new GameState { Round = 21 };
