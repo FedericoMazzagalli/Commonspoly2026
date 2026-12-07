@@ -79,15 +79,27 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **136 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **149 casos NUnit declarados** (incluye los nuevos casos de networking y ciclo de vida de salas). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
 El juego web original usa Firebase Auth + Cloud Firestore, salas con código de seis caracteres, hasta cuatro participantes, anfitrión autoritativo, versiones crecientes de estado, heartbeat de anfitrión, migración controlada, acciones invitadas en una subcolección y chat reciente limitado. La especificación de seguridad original exige correo verificado, listas permitidas de campos, bloqueo de salas finalizadas y validación de membresía/autoridad en reglas de Firestore.
 
 La migración Unity prepara una capa independiente del proveedor:
-- `Core/Networking/CommonspolyNetworkContracts.cs`: DTOs serializables compactos, tipos de acciones y contrato `ICommonspolyTransport`.
+- `Core/Networking/CommonspolyNetworkContracts.cs`: DTOs serializables alineados con el esquema Firestore y contratos `ICommonspolyTransport` / `ICommonspolyRoomTransport` para crear/unirse a salas, selección de personaje, heartbeat, takeover, listado público, cola de acciones y presencia.
 - `Core/Networking/CommonspolyNetworkSession.cs`: ciclo de conexión, validación de sala, autoridad del anfitrión, miembro local, ronda y versión esperada; rechazo de snapshots obsoletos/no autorizados; deduplicación acotada de IDs de acción.
-- `Tests/Editor/CommonspolyNetworkSessionTests.cs`: casos para conexión, ID de sala, snapshots, autoridad, acciones, deduplicación y cierre de sala.
+- `Core/Networking/CommonspolyRoomLifecycleRules.cs`: reglas puras para códigos de sala, capacidad, ingreso sólo en espera, heartbeat cada 10 s, timeout de 25 s, elección ordenada de anfitrión y autorización de acciones.
+- `Tests/Editor/CommonspolyNetworkSessionTests.cs`: conexión, snapshots, autoridad, acciones, deduplicación y cierre de sala.
+- `Tests/Editor/CommonspolyRoomLifecycleRulesTests.cs`: seis casos de paridad de salas, capacidad, latido, migración y cola de acciones.
 
 **Importante:** el snapshot online es un DTO compacto; no se serializa `GameState` directamente. El transporte concreto y la autenticación todavía no están implementados. La validación local en Unity complementa, pero nunca sustituye, las reglas de seguridad del backend. No considerar el modo online operativo hasta conectar y probar un proveedor real.
+
+
+### Reglas de ciclo de vida de salas
+
+- Los códigos válidos utilizan el alfabeto sin caracteres ambiguos `I`, `O`, `0` y `1`; el identificador es `room_{CODIGO}`.
+- Capacidad de 2 a 4 participantes; los nuevos ingresos sólo se admiten en estado `WAITING`.
+- El anfitrión emite heartbeat cada 10 segundos. Se considera inactivo al superar 25 segundos sin latido; también puede migrarse inmediatamente si ya no figura entre los miembros.
+- La elección automática respeta el orden de `memberUids`, priorizando miembros no marcados como desconectados.
+- Las acciones de invitados quedan ligadas a sala, UID autenticado, anfitrión vigente, ronda y versión esperada. El anfitrión es el único que puede procesar la cola.
+- `ICommonspolyRoomTransport` define las operaciones que deberá implementar el adaptador Firebase/Firestore. Es un contrato, no una implementación conectada: las escrituras finales deberán ser atómicas y validadas también por reglas de seguridad del backend.
