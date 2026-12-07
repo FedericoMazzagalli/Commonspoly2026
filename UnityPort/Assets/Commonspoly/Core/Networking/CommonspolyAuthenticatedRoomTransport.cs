@@ -1,0 +1,256 @@
+using System;
+
+namespace Commonspoly.Core.Networking
+{
+    [Serializable]
+    public sealed class NetworkAuthIdentity
+    {
+        public string Uid;
+        public string Email;
+        public bool EmailVerified;
+        public string IdToken;
+        public long TokenExpiresAtUnixMilliseconds;
+    }
+
+    /// <summary>Platform-specific authentication bridge. Implementations must never expose passwords.</summary>
+    public interface ICommonspolyAuthProvider
+    {
+        void SignIn(Action<NetworkAuthIdentity, string> completed);
+        void SignOut();
+    }
+
+    /// <summary>
+    /// Low-level room gateway implemented by Firebase SDK adapters (mobile),
+    /// a JavaScript bridge (WebGL), or an authenticated backend client (desktop).
+    /// Every write must still be enforced by backend security rules.
+    /// </summary>
+    public interface ICommonspolyRoomGateway
+    {
+        event Action<NetworkGameSnapshot> SnapshotReceived;
+        event Action<NetworkConnectionState> ConnectionStateChanged;
+        void Connect(NetworkAuthIdentity identity);
+        void CreateRoom(NetworkRoomDescriptor room);
+        void JoinRoom(string roomId);
+        void JoinRoomByCode(string roomCode);
+        void UpdateMemberSelection(string uid, string characterId, bool ready);
+        void SendAction(NetworkActionEnvelope action);
+        void SendHostHeartbeat(string roomId, string hostUid);
+        void ClaimHost(string roomId, string candidateUid);
+        void FetchPublicWaitingRooms(int maxRows, Action<System.Collections.Generic.IList<NetworkRoomDescriptor>> completed);
+        void SubscribeToPendingActions(string roomId, Action<System.Collections.Generic.IList<NetworkRoomAction>> onActions);
+        void MarkActionProcessed(string roomId, string actionId);
+        void UpdateDisconnectedMembers(string roomId, System.Collections.Generic.IList<string> disconnectedUids);
+        void LeaveRoom();
+        void Disconnect();
+    }
+
+    /// <summary>
+    /// Authenticated transport adapter. It refuses unverified identities and
+    /// binds every guest action to the authenticated UID before reaching a gateway.
+    /// The gateway is injected so no Firebase SDK leaks into the game domain.
+    /// </summary>
+    public sealed class CommonspolyAuthenticatedRoomTransport : ICommonspolyRoomTransport, IDisposable
+    {
+        private readonly ICommonspolyAuthProvider _auth;
+        private readonly ICommonspolyRoomGateway _gateway;
+        private NetworkAuthIdentity _identity;
+        private string _activeRoomId;
+        private bool _disposed;
+
+        public event Action<NetworkGameSnapshot> SnapshotReceived;
+        public event Action<NetworkConnectionState> ConnectionStateChanged;
+
+        public NetworkAuthIdentity Identity { get { return _identity; } }
+        public string LastError { get; private set; }
+        public bool IsAuthenticated { get { return _identity != null && !string.IsNullOrEmpty(_identity.Uid) && _identity.EmailVerified; } }
+
+        public CommonspolyAuthenticatedRoomTransport(ICommonspolyAuthProvider auth, ICommonspolyRoomGateway gateway)
+        {
+            _auth = auth ?? throw new ArgumentNullException(nameof(auth));
+            _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
+            _gateway.SnapshotReceived += ForwardSnapshot;
+            _gateway.ConnectionStateChanged += ForwardConnectionState;
+        }
+
+        public void Connect()
+        {
+            ThrowIfDisposed();
+            LastError = null;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connecting);
+            _auth.SignIn((identity, error) =>
+            {
+                if (_disposed) return;
+                if (!string.IsNullOrEmpty(error))
+                {
+                    Fail(error);
+                    return;
+                }
+                if (identity == null || string.IsNullOrWhiteSpace(identity.Uid))
+                {
+                    Fail("AUTH_IDENTITY_MISSING");
+                    return;
+                }
+                if (!identity.EmailVerified)
+                {
+                    _auth.SignOut();
+                    Fail("EMAIL_NOT_VERIFIED");
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(identity.IdToken))
+                {
+                    Fail("AUTH_ID_TOKEN_MISSING");
+                    return;
+                }
+
+                _identity = identity;
+                _gateway.Connect(identity);
+            });
+        }
+
+        public void CreateRoom(NetworkRoomDescriptor room)
+        {
+            RequireAuthenticated();
+            if (room == null) throw new ArgumentNullException(nameof(room));
+            if (room.HostUid != _identity.Uid) throw new InvalidOperationException("ROOM_HOST_MUST_MATCH_AUTH_UID");
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId)) throw new ArgumentException("INVALID_ROOM_ID", nameof(room));
+            if (room.MemberUids == null || room.MemberUids.Count != 1 || room.MemberUids[0] != _identity.Uid)
+                throw new InvalidOperationException("NEW_ROOM_MUST_START_WITH_CREATOR_ONLY");
+            _activeRoomId = room.RoomId;
+            _gateway.CreateRoom(room);
+        }
+
+        public void JoinRoom(string roomId)
+        {
+            RequireAuthenticated();
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId)) throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
+            _activeRoomId = roomId;
+            _gateway.JoinRoom(roomId);
+        }
+
+        public void JoinRoomByCode(string roomCode)
+        {
+            RequireAuthenticated();
+            string normalized = CommonspolyRoomLifecycleRules.NormalizeRoomCode(roomCode);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(normalized)) throw new ArgumentException("INVALID_ROOM_CODE", nameof(roomCode));
+            _gateway.JoinRoomByCode(normalized);
+        }
+
+        public void UpdateMemberSelection(string characterId, bool ready)
+        {
+            RequireRoom();
+            if (string.IsNullOrWhiteSpace(characterId) || characterId.Length > 40)
+                throw new ArgumentException("INVALID_CHARACTER_ID", nameof(characterId));
+            _gateway.UpdateMemberSelection(_identity.Uid, characterId, ready);
+        }
+
+        public void SendAction(NetworkActionEnvelope action)
+        {
+            RequireRoom();
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            if (action.Uid != _identity.Uid) throw new InvalidOperationException("ACTION_UID_MUST_MATCH_AUTH_UID");
+            if (action.RoomId != _activeRoomId) throw new InvalidOperationException("ACTION_ROOM_MISMATCH");
+            if (action.PayloadJson != null && action.PayloadJson.Length > 180)
+                throw new ArgumentException("ACTION_PAYLOAD_TOO_LARGE", nameof(action));
+            _gateway.SendAction(action);
+        }
+
+        public void SendHostHeartbeat()
+        {
+            RequireRoom();
+            _gateway.SendHostHeartbeat(_activeRoomId, _identity.Uid);
+        }
+
+        public void ClaimHost(string newHostUid)
+        {
+            RequireRoom();
+            if (newHostUid != _identity.Uid) throw new InvalidOperationException("HOST_CLAIM_UID_MUST_MATCH_AUTH_UID");
+            _gateway.ClaimHost(_activeRoomId, _identity.Uid);
+        }
+
+        public void FetchPublicWaitingRooms(int maxRows, Action<System.Collections.Generic.IList<NetworkRoomDescriptor>> completed)
+        {
+            RequireAuthenticated();
+            if (maxRows < 1 || maxRows > 25) throw new ArgumentOutOfRangeException(nameof(maxRows));
+            _gateway.FetchPublicWaitingRooms(maxRows, completed);
+        }
+
+        public void SubscribeToPendingActions(Action<System.Collections.Generic.IList<NetworkRoomAction>> onActions)
+        {
+            RequireRoom();
+            _gateway.SubscribeToPendingActions(_activeRoomId, onActions);
+        }
+
+        public void MarkActionProcessed(string actionId)
+        {
+            RequireRoom();
+            if (string.IsNullOrWhiteSpace(actionId)) throw new ArgumentException("ACTION_ID_REQUIRED", nameof(actionId));
+            _gateway.MarkActionProcessed(_activeRoomId, actionId);
+        }
+
+        public void UpdateDisconnectedMembers(System.Collections.Generic.IList<string> disconnectedUids)
+        {
+            RequireRoom();
+            _gateway.UpdateDisconnectedMembers(_activeRoomId, disconnectedUids);
+        }
+
+        public void LeaveRoom()
+        {
+            ThrowIfDisposed();
+            _gateway.LeaveRoom();
+            _activeRoomId = null;
+        }
+
+        public void Disconnect()
+        {
+            if (_disposed) return;
+            _gateway.Disconnect();
+            _auth.SignOut();
+            _identity = null;
+            _activeRoomId = null;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
+        }
+
+        private void ForwardSnapshot(NetworkGameSnapshot snapshot)
+        {
+            if (snapshot == null || snapshot.RoomId != _activeRoomId || !IsAuthenticated) return;
+            SnapshotReceived?.Invoke(snapshot);
+        }
+
+        private void ForwardConnectionState(NetworkConnectionState state)
+        {
+            ConnectionStateChanged?.Invoke(state);
+        }
+
+        private void Fail(string error)
+        {
+            LastError = error;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Failed);
+        }
+
+        private void RequireAuthenticated()
+        {
+            ThrowIfDisposed();
+            if (!IsAuthenticated) throw new InvalidOperationException("AUTHENTICATION_REQUIRED");
+        }
+
+        private void RequireRoom()
+        {
+            RequireAuthenticated();
+            if (string.IsNullOrEmpty(_activeRoomId)) throw new InvalidOperationException("NO_ACTIVE_ROOM");
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(CommonspolyAuthenticatedRoomTransport));
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            Disconnect();
+            _gateway.SnapshotReceived -= ForwardSnapshot;
+            _gateway.ConnectionStateChanged -= ForwardConnectionState;
+            _disposed = true;
+        }
+    }
+}
