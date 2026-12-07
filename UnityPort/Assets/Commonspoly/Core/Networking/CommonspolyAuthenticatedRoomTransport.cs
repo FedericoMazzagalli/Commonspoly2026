@@ -65,6 +65,7 @@ namespace Commonspoly.Core.Networking
         public event Action<NetworkConnectionState> ConnectionStateChanged;
 
         public NetworkAuthIdentity Identity { get { return _identity; } }
+        public string ExpectedUid { get; set; }
         public string LastError { get; private set; }
         public bool IsAuthenticated { get { return _identity != null && !string.IsNullOrEmpty(_identity.Uid) && _identity.EmailVerified; } }
 
@@ -96,6 +97,13 @@ namespace Commonspoly.Core.Networking
                 {
                     _authenticationPending = false;
                     Fail("AUTH_IDENTITY_MISSING");
+                    return;
+                }
+                if (!string.IsNullOrEmpty(ExpectedUid) && identity.Uid != ExpectedUid)
+                {
+                    _authenticationPending = false;
+                    _auth.SignOut();
+                    Fail("AUTH_UID_MISMATCH");
                     return;
                 }
                 if (!identity.EmailVerified)
