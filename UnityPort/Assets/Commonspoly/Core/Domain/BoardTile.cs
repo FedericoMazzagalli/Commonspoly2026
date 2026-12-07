@@ -10,6 +10,7 @@ namespace Commonspoly.Core.Domain
         public TileCategory Category;
         public GoodType? GoodType;
         public GoodState State;
+        public bool HasExplicitState;
         public SpecialTileType SpecialType;
         public string TransformedById;
         public string TransformedByName;
@@ -22,9 +23,6 @@ namespace Commonspoly.Core.Domain
         public float Depth = 1.4f;
         public float Rotation;
 
-        public BoardTile Clone()
-        {
-            return (BoardTile)MemberwiseClone();
-        }
+        public BoardTile Clone() => (BoardTile)MemberwiseClone();
     }
 }
