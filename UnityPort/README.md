@@ -17,7 +17,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes, entrada al Ágora, avance de turno, rescates, fin de ronda y carta global; expuesto a través de `IGameRules` / `BasicGameRules`.
 - `CommonspolyGameSession`: el HUD de prototipo resuelve aterrizajes y decisiones a través de la fachada; la selección de Tragedia exige los objetivos exactos, maneja turnos detenidos sin movimiento y permite a personas y bots sostener el Ágora.
 - Interfaz runtime con UI Toolkit (`CommonspolyHudView`): barra superior, panel comunitario y centro de decisiones, con métricas, barras de progreso, cartas y controles para votaciones, rescates y acciones.
-- La interfaz se adapta a pantallas compactas y verticales mediante pestañas Comunidad/Decisiones y se conecta a la sesión sin alterar las reglas del núcleo. El generador de escena crea `CommonspolyPanelSettings.asset` con escalado por resolución y enlaza un `UIDocument`; el HUD IMGUI queda como fallback de seguridad. Los botones tienen orden de foco explícito, nombre/tooltip accesible y un contorno de alto contraste al recibir foco; la navegación estándar de UI Toolkit permite recorrerlos con Tab/Mays+Tab y activarlos con Enter/Espacio. En pantallas compactas se muestra una guía de teclado.
+- La interfaz se adapta a pantallas compactas y verticales mediante pestañas Comunidad/Decisiones y se conecta a la sesión sin alterar las reglas del núcleo. El generador de escena crea `CommonspolyPanelSettings.asset` con escalado por resolución y enlaza un `UIDocument`; el HUD IMGUI queda como fallback de seguridad. Los botones tienen orden de foco explícito, nombre/tooltip accesible y un contorno de alto contraste al recibir foco; la navegación estándar de UI Toolkit permite recorrerlos con Tab/Mays+Tab y activarlos con Enter/Espacio. Se añadió navegación con Gamepad mediante cruceta o stick izquierdo, A para activar y B para alternar pestañas en pantallas compactas; requiere el paquete Input System y que el proyecto lo habilite en Player Settings.
 - Renderer 3D procedural con casillas en capas y bordes oscuros, peones de participantes con base/cuerpo/cabeza y emblema, figuras diferenciadas de especuladores y un marco luminoso para la casilla activa. Los modelos son geometría provisional generada por código, no arte final.
 - Cámara de tablero interactiva para escritorio: rotación con botón derecho, desplazamiento con botón central o WASD/flechas, zoom con rueda y restablecimiento con INICIO.
 - Movimiento visual de fichas de participantes con interpolación suave, pequeño arco y pulso de escala al cambiar de casilla; la animación no altera el estado ni las reglas de dominio.
@@ -26,10 +26,10 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 ### Aún pendiente
 - Ejecutar importación y compilación en Unity Editor.
 - Ejecutar realmente las pruebas EditMode y corregir cualquier diferencia detectada.
-- Completar navegación de foco para teclado/gamepad, accesibilidad, localización y estilos externos USS/UXML; la interfaz UI Toolkit actual es funcional pero sigue siendo una primera versión procedural.
+- Completar verificación de navegación con Gamepad en Unity Editor y mando físico, accesibilidad, localización y estilos externos USS/UXML; la interfaz UI Toolkit actual es funcional pero sigue siendo una primera versión procedural.
 - Terminar portabilidad de reglas ampliadas: crisis dinámicas, clima avanzado, eventos, reputación contextual, votaciones vecinales, logros, estadísticas y replay.
 - Completar toma de decisiones de IA y el bucle completo de interfaz.
-- Implementar networking autoritativo, salas, reconexión, chat y persistencia multiplataforma.
+- Integrar un proveedor real de transporte online (Firestore/Relay u otro), autenticación, creación/búsqueda de salas, heartbeat, migración de anfitrión, cola de acciones, chat y persistencia. La capa neutral de contratos/sesión ya está creada; todavía no hay transporte conectado.
 - Reconstruir arte, animación, sonido, accesibilidad y localización.
 - Crear perfiles de rendimiento y builds por plataforma.
 
@@ -80,3 +80,14 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
 La suite contiene actualmente **136 casos NUnit declarados**. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+
+## Multijugador online — base de integración
+
+El juego web original usa Firebase Auth + Cloud Firestore, salas con código de seis caracteres, hasta cuatro participantes, anfitrión autoritativo, versiones crecientes de estado, heartbeat de anfitrión, migración controlada, acciones invitadas en una subcolección y chat reciente limitado. La especificación de seguridad original exige correo verificado, listas permitidas de campos, bloqueo de salas finalizadas y validación de membresía/autoridad en reglas de Firestore.
+
+La migración Unity prepara una capa independiente del proveedor:
+- `Core/Networking/CommonspolyNetworkContracts.cs`: DTOs serializables compactos, tipos de acciones y contrato `ICommonspolyTransport`.
+- `Core/Networking/CommonspolyNetworkSession.cs`: ciclo de conexión, validación de sala, autoridad del anfitrión, miembro local, ronda y versión esperada; rechazo de snapshots obsoletos/no autorizados; deduplicación acotada de IDs de acción.
+- `Tests/Editor/CommonspolyNetworkSessionTests.cs`: casos para conexión, ID de sala, snapshots, autoridad, acciones, deduplicación y cierre de sala.
+
+**Importante:** el snapshot online es un DTO compacto; no se serializa `GameState` directamente. El transporte concreto y la autenticación todavía no están implementados. La validación local en Unity complementa, pero nunca sustituye, las reglas de seguridad del backend. No considerar el modo online operativo hasta conectar y probar un proveedor real.
