@@ -25,11 +25,23 @@ namespace Commonspoly.Core.Rules
             var active = source.ActivePlayer;
             if (active == null)
                 return RuleResult.Fail("ACTIVE_PLAYER_INVALID", "No hay participante activo.", source);
-            if (active.IsDetained)
-                return RuleResult.Fail("PLAYER_DETAINED", "El participante está detenido; debe resolverse la retención antes de mover.", source);
+            if (active.IsDetained && active.DetentionRoundsLeft > 1)
+            {
+                var waiting = source.DeepClone();
+                waiting.ActivePlayer.DetentionRoundsLeft -= 1;
+                var skipped = TurnCycleRules.AdvancePlayer(waiting);
+                if (skipped.Success)
+                    skipped.Message = active.Name + " continúa detenido (" + waiting.ActivePlayer.DetentionRoundsLeft + " rondas restantes); pierde este turno. " + skipped.Message;
+                return skipped;
+            }
 
             var state = source.DeepClone();
             var player = state.ActivePlayer;
+            if (player.IsDetained)
+            {
+                player.IsDetained = false;
+                player.DetentionRoundsLeft = 0;
+            }
             var currentPosition = player.Position;
             var wasInAgora = player.InAgora;
             var passedStart = false;
