@@ -39,6 +39,7 @@ namespace Commonspoly.Presentation
         private string _status = "Partida preparada.";
         private string _lastCardText = string.Empty;
         private Vector2 _scroll;
+        private Vector2 _actionScroll;
         private int _donationAmount = 1;
         private float _nextBotActionTime;
 
@@ -457,56 +458,136 @@ namespace Commonspoly.Presentation
         private void OnGUI()
         {
             if (State == null) return;
-            GUILayout.BeginArea(new Rect(14f, 14f, 380f, Screen.height - 28f), GUI.skin.box);
-            _scroll = GUILayout.BeginScrollView(_scroll);
-            GUILayout.Label("COMMONSPOLY · PROTOTIPO UNITY", TitleStyle());
-            GUILayout.Label("Cámara: botón derecho rota · botón central desplaza · rueda acerca/aleja · INICIO restablece.",
-                WordWrapStyle());
-            GUILayout.Label("Ronda " + State.Round + " / 20   ·   " + State.Difficulty + "   ·   " + State.Ruleset);
-            if (State.ActiveCrisis != null)
-                GUILayout.Label("CRISIS: " + State.ActiveCrisis.Title + " · " + State.ActiveCrisis.TurnsRemaining + " turnos");
-            if (State.ActiveWeatherEvent != null)
-                GUILayout.Label("CLIMA: " + State.ActiveWeatherEvent.Title + " · " + State.ActiveWeatherEvent.TurnsRemaining + " turnos");
-            else
-            {
-                var currentWeather = WeatherRules.ResolveWeather(State);
-                GUILayout.Label("Clima: " + currentWeather.Label + " · intensidad " +
-                                currentWeather.Intensity.ToString("0.00"));
-            }
-            GUILayout.Space(5f);
+
+            DrawTopStatusBar();
 
             if (State.Phase == GamePhase.GameOver)
             {
-                GUILayout.Label("PARTIDA FINALIZADA: " + State.Result, TitleStyle());
-                GUILayout.Label(State.ResultDetails ?? string.Empty, WordWrapStyle());
-                GUILayout.EndScrollView();
-                GUILayout.EndArea();
+                DrawGameOverPanel();
                 return;
             }
 
+            DrawCommunityPanel();
+            DrawActionPanel();
+            DrawCameraHint();
+        }
+
+        private void DrawTopStatusBar()
+        {
+            var width = Screen.width - 28f;
+            GUILayout.BeginArea(new Rect(14f, 12f, width, 72f), GUI.skin.box);
+            GUILayout.BeginHorizontal();
+
+            GUILayout.BeginVertical(GUILayout.Width(250f));
+            GUILayout.Label("COMMONSPOLY", TitleStyle());
+            GUILayout.Label("JUEGO COOPERATIVO · PROTOTIPO UNITY", SmallStyle());
+            GUILayout.EndVertical();
+
+            GUILayout.Space(12f);
+            DrawTopMetric("RONDA", State.Round + " / 20", 92f);
+            DrawTopMetric("MODO", State.Mode.ToString(), 108f);
+            DrawTopMetric("DIFICULTAD", State.Difficulty.ToString(), 142f);
+            DrawTopMetric("REGLAS", State.Ruleset.ToString(), 108f);
+
+            GUILayout.FlexibleSpace();
             if (State.ActivePlayer != null)
             {
-                var player = State.ActivePlayer;
-                GUILayout.Label("Turno: " + player.Name + " (" + player.Controller + ")");
-                GUILayout.Label("Bienestar: " + player.Wellness + "   ·   Legitimidad: " + player.Legitimacy +
-                                "   ·   Reputación: " + player.NeighborhoodReputation);
-                GUILayout.Label("Posición: " + player.Position +
-                                (player.InAgora ? " · Ágora" : string.Empty) +
-                                (player.IsDetained ? " · Detenida (" + player.DetentionRoundsLeft + ")" : string.Empty));
-                GUILayout.Label("Habilidades: Cuidados " + player.Care + " · Ocupación " + player.Occupy +
-                                " · Compartir " + player.Share + " · Regeneración " + player.Regenerate);
+                GUILayout.BeginVertical(GUILayout.Width(190f));
+                GUILayout.Label("TURNO ACTUAL", SmallStyle());
+                GUILayout.Label(State.ActivePlayer.Name, MetricValueStyle());
+                GUILayout.EndVertical();
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            var atmosphere = GetAtmosphereSummary();
+            GUILayout.Label(atmosphere, SmallStyle(), GUILayout.ExpandWidth(true));
+            GUILayout.Label("FASE: " + GetPhaseLabel(), SmallStyle(), GUILayout.Width(180f));
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        private void DrawTopMetric(string label, string value, float width)
+        {
+            GUILayout.BeginVertical(GUILayout.Width(width));
+            GUILayout.Label(label, SmallStyle());
+            GUILayout.Label(value, MetricValueStyle());
+            GUILayout.EndVertical();
+        }
+
+        private string GetAtmosphereSummary()
+        {
+            if (State.ActiveCrisis != null)
+                return "CRISIS · " + State.ActiveCrisis.Title + " · " +
+                       State.ActiveCrisis.TurnsRemaining + " turnos";
+
+            if (State.ActiveWeatherEvent != null)
+                return "CLIMA · " + State.ActiveWeatherEvent.Title + " · " +
+                       State.ActiveWeatherEvent.TurnsRemaining + " turnos";
+
+            var weather = WeatherRules.ResolveWeather(State);
+            return "CLIMA · " + weather.Label + " · intensidad " +
+                   weather.Intensity.ToString("0.00");
+        }
+
+        private string GetPhaseLabel()
+        {
+            switch (State.Phase)
+            {
+                case GamePhase.PlayerTurnReady: return "Turno de participante";
+                case GamePhase.TileActionDecision: return "Decisión de casilla";
+                case GamePhase.GlobalCard: return "Carta global";
+                case GamePhase.RoundTransition: return "Cierre de ronda";
+                case GamePhase.GameOver: return "Partida finalizada";
+                default: return State.Phase.ToString();
+            }
+        }
+
+        private void DrawCommunityPanel()
+        {
+            var panelWidth = Mathf.Clamp(Screen.width * 0.25f, 300f, 370f);
+            var panelHeight = Mathf.Max(190f, Screen.height - 124f);
+            GUILayout.BeginArea(new Rect(14f, 94f, panelWidth, panelHeight), GUI.skin.box);
+            _scroll = GUILayout.BeginScrollView(_scroll);
+
+            GUILayout.Label("PERSONA ACTIVA", SectionStyle());
+            var active = State.ActivePlayer;
+            if (active != null)
+            {
+                GUILayout.BeginVertical(GUI.skin.box);
+                GUILayout.Label(active.Name + " · " + active.Controller, MetricValueStyle());
+                GUILayout.Label("Posición " + active.Position +
+                                (active.InAgora ? " · Ágora" : string.Empty) +
+                                (active.IsDetained ? " · Detenida (" + active.DetentionRoundsLeft + ")" : string.Empty),
+                                WordWrapStyle());
+                GUILayout.BeginHorizontal();
+                DrawCompactMetric("BIENESTAR", active.Wellness.ToString());
+                DrawCompactMetric("LEGITIMIDAD", active.Legitimacy.ToString());
+                DrawCompactMetric("REPUTACIÓN", active.NeighborhoodReputation.ToString());
+                GUILayout.EndHorizontal();
+                GUILayout.Label("Cuidados " + active.Care + " · Ocupación " + active.Occupy +
+                                " · Compartir " + active.Share + " · Regeneración " + active.Regenerate,
+                                SmallStyle());
+                GUILayout.EndVertical();
             }
 
-            GUILayout.Space(6f);
-            GUILayout.Label("COMUNIDAD", TitleStyle());
+            GUILayout.Space(8f);
+            GUILayout.Label("COMUNIDAD", SectionStyle());
             foreach (var participant in State.Players)
             {
-                var activeMarker = State.ActivePlayer != null && participant.Id == State.ActivePlayer.Id ? "▶ " : "  ";
-                var participationState = participant.InAgora ? " · Ágora" :
-                    participant.IsDetained ? " · Detenida " + participant.DetentionRoundsLeft : string.Empty;
-                GUILayout.Label(activeMarker + participant.Name + "  B:" + participant.Wellness +
-                                "  L:" + participant.Legitimacy + "  RV:" +
-                                participant.NeighborhoodReputation + participationState);
+                var isActive = active != null && participant.Id == active.Id;
+                var stateLabel = participant.InAgora ? "ÁGORA" :
+                    participant.IsDetained ? "DETENIDA " + participant.DetentionRoundsLeft : "EN TABLERO";
+                GUILayout.BeginHorizontal(GUI.skin.box);
+                GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+                GUILayout.Label((isActive ? "▶ " : string.Empty) + participant.Name,
+                    isActive ? MetricValueStyle() : WordWrapStyle());
+                GUILayout.Label(stateLabel, SmallStyle());
+                GUILayout.EndVertical();
+                GUILayout.Label("B " + participant.Wellness + "\nL " + participant.Legitimacy +
+                                "\nR " + participant.NeighborhoodReputation,
+                                SmallStyle(), GUILayout.Width(78f));
+                GUILayout.EndHorizontal();
             }
 
             var resources = State.Tiles.Where(t =>
@@ -514,75 +595,123 @@ namespace Commonspoly.Presentation
             var privateCount = resources.Count(t => t.State == GoodState.Private);
             var publicCount = resources.Count(t => t.State == GoodState.Public);
             var commonCount = resources.Count(t => t.State == GoodState.Common);
-            var totalTransformable = resources.Count;
-            var communalProgress = totalTransformable == 0 ? 1f :
-                (float)commonCount / totalTransformable;
-            GUILayout.Label("Bienes transformables · Privados " + privateCount +
-                            " / Públicos " + publicCount + " / Comunes " + commonCount);
-            GUILayout.Label("Avance de comunalización: " + (communalProgress * 100f).ToString("0") + "%");
-            GUILayout.Label("Legitimidad colectiva: " + State.Players.Sum(p => p.Legitimacy) +
-                            " / " + (State.Players.Count * 10));
-            if (State.Speculators.Count > 0)
-                GUILayout.Label("Especuladores: " + string.Join(" · ",
-                    State.Speculators.Select(s => s.Name + " (#" + s.Position + ")").ToArray()));
+            var total = resources.Count;
+            var communalProgress = total == 0 ? 1f : (float)commonCount / total;
+
+            GUILayout.Space(8f);
+            GUILayout.Label("BIENES Y COMUNALIZACIÓN", SectionStyle());
+            GUILayout.Label("Privados " + privateCount + "   ·   Públicos " + publicCount +
+                            "   ·   Comunes " + commonCount, WordWrapStyle());
+            DrawProgressBar(communalProgress, "Comunalización " + (communalProgress * 100f).ToString("0") + "%");
+
+            var totalLegitimacy = State.Players.Sum(p => p.Legitimacy);
+            var legitimacyTarget = Mathf.Max(1, State.Players.Count * 10);
+            DrawProgressBar(Mathf.Clamp01((float)totalLegitimacy / legitimacyTarget),
+                "Legitimidad colectiva " + totalLegitimacy + " / " + legitimacyTarget);
+
+            if (State.Speculators != null && State.Speculators.Count > 0)
+            {
+                GUILayout.Space(8f);
+                GUILayout.Label("ESPECULADORES", SectionStyle());
+                foreach (var speculator in State.Speculators)
+                    GUILayout.Label(speculator.Name + " · casilla " + speculator.Position, WordWrapStyle());
+            }
 
             if (State.NeighborhoodDecision != null)
             {
-                GUILayout.Label(State.NeighborhoodDecision.Title, TitleStyle());
-                GUILayout.Label("Quórum: " +
-                    State.NeighborhoodDecision.TrustAccumulated.ToString("0.00") + " / " +
-                    State.NeighborhoodDecision.RequiredTrust.ToString("0.0") +
-                    " · Votos: " + State.NeighborhoodDecision.VotesCast.Count, WordWrapStyle());
+                GUILayout.Space(8f);
+                GUILayout.Label(State.NeighborhoodDecision.Title, SectionStyle());
+                DrawProgressBar(
+                    Mathf.Clamp01((float)(State.NeighborhoodDecision.TrustAccumulated /
+                        Mathf.Max(0.01f, State.NeighborhoodDecision.RequiredTrust))),
+                    "Quórum " + State.NeighborhoodDecision.TrustAccumulated.ToString("0.00") +
+                    " / " + State.NeighborhoodDecision.RequiredTrust.ToString("0.0"));
+                GUILayout.Label("Votos emitidos: " + State.NeighborhoodDecision.VotesCast.Count,
+                    SmallStyle());
             }
 
-            GUILayout.Space(7f);
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        private void DrawCompactMetric(string label, string value)
+        {
+            GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+            GUILayout.Label(label, SmallStyle());
+            GUILayout.Label(value, MetricValueStyle());
+            GUILayout.EndVertical();
+        }
+
+        private void DrawProgressBar(float value, string label)
+        {
+            GUILayout.Label(label, SmallStyle());
+            var rect = GUILayoutUtility.GetRect(100f, 15f, GUILayout.ExpandWidth(true));
+            GUI.Box(rect, GUIContent.none);
+            var fill = new Rect(rect.x + 2f, rect.y + 2f,
+                Mathf.Max(0f, (rect.width - 4f) * Mathf.Clamp01(value)), rect.height - 4f);
+            var previousColor = GUI.color;
+            GUI.color = new Color(0.20f, 0.78f, 0.62f, 1f);
+            GUI.DrawTexture(fill, Texture2D.whiteTexture);
+            GUI.color = previousColor;
+        }
+
+        private void DrawActionPanel()
+        {
+            var panelWidth = Mathf.Clamp(Screen.width * 0.27f, 320f, 410f);
+            var panelHeight = Mathf.Max(190f, Screen.height - 124f);
+            GUILayout.BeginArea(new Rect(Screen.width - panelWidth - 14f, 94f,
+                panelWidth, panelHeight), GUI.skin.box);
+            _actionScroll = GUILayout.BeginScrollView(_actionScroll);
+
+            GUILayout.Label("CENTRO DE DECISIONES", SectionStyle());
+            GUILayout.Label(GetDecisionHeading(), TitleStyle());
+            GUILayout.Label(_status, WordWrapStyle());
+            GUILayout.Space(8f);
+
             if (State.Phase == GamePhase.GlobalCard)
             {
                 var card = CardCatalog.GlobalCards.Find(c => c.Id == State.CurrentGlobalCardId);
                 if (card != null)
                 {
-                    GUILayout.Label(card.Title, TitleStyle());
-                    GUILayout.Label(card.Description, WordWrapStyle());
+                    DrawCardPanel("CARTA GLOBAL", card.Title, card.Description, null);
                 }
-                if (GUILayout.Button("Aplicar carta global"))
+                if (GUILayout.Button("Aplicar carta global", PrimaryButtonStyle()))
                     AcknowledgeGlobalCard();
             }
             else if (_pendingChoice == PendingChoice.NeighborhoodVote)
             {
-                GUILayout.Label("Urna vecinal", TitleStyle());
-                GUILayout.Label("Tu reputación determina el peso y la confianza de este voto.", WordWrapStyle());
-                if (GUILayout.Button("Emitir voto vecinal"))
+                DrawDecisionDescription("CONSULTA VECINAL",
+                    "Tu reputación determina el peso y la confianza de este voto.");
+                if (GUILayout.Button("Emitir voto vecinal", PrimaryButtonStyle()))
                     ResolveNeighborhoodVote();
             }
             else if (_pendingChoice == PendingChoice.Resource)
             {
-                GUILayout.Label("Decisión sobre el bien", TitleStyle());
-                if (GUILayout.Button("Desprivatizar / comunalizar"))
+                DrawDecisionDescription("DECISIÓN SOBRE EL BIEN",
+                    "Elegí si avanzar con la desprivatización y comunalización del recurso.");
+                if (GUILayout.Button("Desprivatizar / comunalizar", PrimaryButtonStyle()))
                     ResolveResourceDecision(true);
-                if (GUILayout.Button("Pasar"))
+                if (GUILayout.Button("Pasar", SecondaryButtonStyle()))
                     ResolveResourceDecision(false);
             }
             else if (_pendingChoice == PendingChoice.Situation)
             {
                 var card = CardCatalog.SituationCards.Find(c => c.Id == State.CurrentSituationCardId);
                 if (card != null)
-                {
-                    GUILayout.Label(card.Title, TitleStyle());
-                    GUILayout.Label(card.Description, WordWrapStyle());
-                    GUILayout.Label(card.ImpactText, WordWrapStyle());
-                }
-                if (GUILayout.Button("Resolver carta de situación"))
+                    DrawCardPanel("SITUACIÓN", card.Title, card.Description, card.ImpactText);
+                if (GUILayout.Button("Resolver carta de situación", PrimaryButtonStyle()))
                     ResolveSituationCard();
             }
             else if (_pendingChoice == PendingChoice.Bureaucracy)
             {
-                GUILayout.Label("Burocracia: elegir un bien privado", TitleStyle());
+                DrawDecisionDescription("BUROCRACIA",
+                    "Elegí un bien privado para aplicar la acción.");
                 foreach (var tile in State.Tiles.Where(t =>
                     (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
                     t.State == GoodState.Private))
-                    if (GUILayout.Button(tile.DisplayName + " (#" + tile.Id + ")"))
+                    if (GUILayout.Button(tile.DisplayName + "  ·  #" + tile.Id, SecondaryButtonStyle()))
                         ResolveBureaucracy(tile.Id);
-                if (GUILayout.Button("Pasar"))
+                if (GUILayout.Button("Pasar", SecondaryButtonStyle()))
                 {
                     _pendingChoice = PendingChoice.None;
                     AdvanceTurn();
@@ -590,12 +719,16 @@ namespace Commonspoly.Presentation
             }
             else if (_pendingChoice == PendingChoice.Crowdfunding)
             {
-                GUILayout.Label("Crowdfunding: apoyar a otra persona", TitleStyle());
-                _donationAmount = GUILayout.SelectionGrid(_donationAmount - 1, new[] { "1", "2", "3" }, 3) + 1;
-                foreach (var player in State.Players.Where(p => p.Id != State.ActivePlayer.Id))
-                    if (GUILayout.Button(player.Name + " (Bienestar " + player.Wellness + ")"))
+                DrawDecisionDescription("CROWDFUNDING",
+                    "Elegí a quién apoyar y definí el aporte de Bienestar.");
+                _donationAmount = GUILayout.SelectionGrid(
+                    _donationAmount - 1, new[] { "1", "2", "3" }, 3) + 1;
+                foreach (var player in State.Players.Where(p =>
+                    State.ActivePlayer != null && p.Id != State.ActivePlayer.Id))
+                    if (GUILayout.Button(player.Name + "  ·  Bienestar " + player.Wellness,
+                        SecondaryButtonStyle()))
                         ResolveCrowdfunding(player.Id, _donationAmount);
-                if (GUILayout.Button("Pasar"))
+                if (GUILayout.Button("Pasar", SecondaryButtonStyle()))
                 {
                     _pendingChoice = PendingChoice.None;
                     AdvanceTurn();
@@ -606,65 +739,73 @@ namespace Commonspoly.Presentation
                 var candidates = State.Tiles.Where(t =>
                     t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon).ToList();
                 var requiredSelectionCount = Mathf.Min(3, candidates.Count);
-                GUILayout.Label("Tragedia: seleccionar " + requiredSelectionCount + " bienes comunes", TitleStyle());
-                GUILayout.Label("Seleccionados: " + _tragedySelection.Count + " / " + requiredSelectionCount,
-                    WordWrapStyle());
+                DrawDecisionDescription("TRAGEDIA DE LOS COMUNES",
+                    "Seleccioná exactamente " + requiredSelectionCount +
+                    " bienes comunes para confirmar la privatización.");
+                GUILayout.Label("Seleccionados: " + _tragedySelection.Count +
+                                " / " + requiredSelectionCount, SmallStyle());
                 foreach (var tile in candidates)
                 {
                     var selected = _tragedySelection.Contains(tile.Id);
-                    var nextSelected = GUILayout.Toggle(selected, tile.DisplayName + " (#" + tile.Id + ")");
+                    var nextSelected = GUILayout.Toggle(selected,
+                        tile.DisplayName + "  ·  #" + tile.Id, "Button");
                     if (nextSelected && !selected && _tragedySelection.Count < requiredSelectionCount)
                         _tragedySelection.Add(tile.Id);
                     else if (!nextSelected && selected)
                         _tragedySelection.Remove(tile.Id);
                 }
-                GUI.enabled = _tragedySelection.Count == requiredSelectionCount;
-                if (GUILayout.Button("Confirmar privatización colectiva"))
+                var wasEnabled = GUI.enabled;
+                GUI.enabled = wasEnabled && _tragedySelection.Count == requiredSelectionCount;
+                if (GUILayout.Button("Confirmar privatización colectiva", PrimaryButtonStyle()))
                     ResolveTragedy(_tragedySelection.ToList());
-                GUI.enabled = true;
+                GUI.enabled = wasEnabled;
             }
             else if (_pendingChoice == PendingChoice.AgoraVote)
             {
-                GUILayout.Label("Asamblea del Ágora: ¿qué categoría comunalizar?", TitleStyle());
+                DrawDecisionDescription("ASAMBLEA DEL ÁGORA",
+                    "¿Qué categoría de bienes querés priorizar para la comunalización?");
                 foreach (GoodType category in System.Enum.GetValues(typeof(GoodType)))
-                    if (GUILayout.Button(category.ToString()))
+                    if (GUILayout.Button(category.ToString(), SecondaryButtonStyle()))
                         ResolveAgoraVote(category);
             }
             else if (_pendingChoice == PendingChoice.Rescue)
             {
-                GUILayout.Label("Rescate solidario", TitleStyle());
+                DrawDecisionDescription("RESCATE SOLIDARIO",
+                    "La comunidad puede liberar a una persona detenida mediante Bienestar.");
                 foreach (var victim in State.Players.Where(p => p.IsDetained))
                     foreach (var rescuer in State.Players.Where(p => p.Id != victim.Id))
                     {
-                        var bail = ReputationRules.GetEffectiveBailCostPerRound(victim, rescuer, State.Ruleset) *
-                                   victim.DetentionRoundsLeft;
+                        var bail = ReputationRules.GetEffectiveBailCostPerRound(
+                            victim, rescuer, State.Ruleset) * victim.DetentionRoundsLeft;
                         if (rescuer.Wellness > bail &&
-                            GUILayout.Button(rescuer.Name + " rescata a " + victim.Name + " (" + bail + " Bienestar)"))
+                            GUILayout.Button(rescuer.Name + " rescata a " + victim.Name +
+                                "  ·  " + bail + " Bienestar", SecondaryButtonStyle()))
                             ResolveRescue(rescuer.Id, victim.Id);
                     }
-                if (GUILayout.Button("Continuar sin rescatar"))
+                if (GUILayout.Button("Continuar sin rescatar", SecondaryButtonStyle()))
                     SkipRescue();
             }
             else if (State.Phase == GamePhase.PlayerTurnReady && State.ActivePlayer != null &&
                      State.ActivePlayer.Controller == ControllerType.Human)
             {
+                DrawDecisionDescription("TU TURNO",
+                    "Elegí una acción. También podés pulsar ESPACIO para lanzar el dado.");
                 if (State.ActivePlayer.InAgora &&
-                    GUILayout.Button("Permanecer en el Ágora (-1 Bienestar, +1 Reputación)"))
+                    GUILayout.Button("Permanecer en el Ágora", SecondaryButtonStyle()))
                     ApplyTurnFlow(_rules.StayInAgora(State));
 
                 if (State.NeighborhoodDecision == null && State.Ruleset == RulesetMode.Expanded &&
-                    GUILayout.Button("Convocar referéndum vecinal"))
+                    GUILayout.Button("Convocar referéndum vecinal", SecondaryButtonStyle()))
                     TriggerNeighborhoodDecision();
 
                 if (State.NeighborhoodDecision != null &&
                     NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) &&
                     !State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id) &&
-                    GUILayout.Button("Votar en esta urna"))
+                    GUILayout.Button("Votar en esta urna", SecondaryButtonStyle()))
                     ResolveNeighborhoodVote();
 
-                if (GUILayout.Button("Lanzar dado"))
+                if (GUILayout.Button("LANZAR DADO", PrimaryButtonStyle()))
                     RollActivePlayer();
-                GUILayout.Label("También puedes pulsar ESPACIO para tirar.", WordWrapStyle());
                 if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Space)
                 {
                     Event.current.Use();
@@ -673,13 +814,74 @@ namespace Commonspoly.Presentation
             }
             else
             {
-                GUILayout.Label("Resolviendo turno de la comunidad…");
+                DrawDecisionDescription("TURNO DE LA COMUNIDAD",
+                    "La partida está procesando una acción de otro participante.");
             }
 
-            GUILayout.Space(8f);
-            GUILayout.Label(_status, WordWrapStyle());
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        private string GetDecisionHeading()
+        {
+            if (State.Phase == GamePhase.GlobalCard) return "Momento colectivo";
+            switch (_pendingChoice)
+            {
+                case PendingChoice.NeighborhoodVote: return "Votación en urna";
+                case PendingChoice.Resource: return "Transformar un bien";
+                case PendingChoice.Situation: return "Carta de situación";
+                case PendingChoice.Bureaucracy: return "Intervención burocrática";
+                case PendingChoice.Crowdfunding: return "Apoyo entre participantes";
+                case PendingChoice.Tragedy: return "Defensa de los comunes";
+                case PendingChoice.AgoraVote: return "Decisión asamblearia";
+                case PendingChoice.Rescue: return "Liberación solidaria";
+                default: return State.Phase == GamePhase.PlayerTurnReady
+                    ? "Preparar movimiento" : GetPhaseLabel();
+            }
+        }
+
+        private void DrawDecisionDescription(string title, string description)
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(title, SectionStyle());
+            GUILayout.Label(description, WordWrapStyle());
+            GUILayout.EndVertical();
+        }
+
+        private void DrawCardPanel(string kicker, string title, string description, string impact)
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(kicker, SmallStyle());
+            GUILayout.Label(title, TitleStyle());
+            GUILayout.Label(description, WordWrapStyle());
+            if (!string.IsNullOrEmpty(impact))
+            {
+                GUILayout.Space(4f);
+                GUILayout.Label("IMPACTO", SectionStyle());
+                GUILayout.Label(impact, WordWrapStyle());
+            }
+            GUILayout.EndVertical();
+        }
+
+        private void DrawGameOverPanel()
+        {
+            var rect = new Rect(Screen.width * 0.5f - 230f, Screen.height * 0.5f - 150f, 460f, 300f);
+            GUILayout.BeginArea(rect, GUI.skin.window);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("COMMONSPOLY", TitleStyle());
+            GUILayout.Label("PARTIDA FINALIZADA", SectionStyle());
+            GUILayout.Label(State.Result.ToString(), TitleStyle());
+            GUILayout.Label(State.ResultDetails ?? string.Empty, WordWrapStyle());
+            GUILayout.FlexibleSpace();
+            GUILayout.EndArea();
+        }
+
+        private void DrawCameraHint()
+        {
+            var rect = new Rect(14f, Screen.height - 28f, Screen.width - 28f, 20f);
+            GUI.Label(rect,
+                "CÁMARA · Botón derecho: rotar   ·   Botón central: desplazar   ·   Rueda: zoom   ·   INICIO: restablecer",
+                SmallStyle());
         }
 
         private static GUIStyle TitleStyle()
@@ -692,9 +894,59 @@ namespace Commonspoly.Presentation
             };
         }
 
+        private static GUIStyle SectionStyle()
+        {
+            return new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                fontSize = 12,
+                wordWrap = true
+            };
+        }
+
+        private static GUIStyle MetricValueStyle()
+        {
+            return new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                fontSize = 13,
+                wordWrap = true
+            };
+        }
+
+        private static GUIStyle SmallStyle()
+        {
+            return new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 10,
+                wordWrap = true
+            };
+        }
+
         private static GUIStyle WordWrapStyle()
         {
             return new GUIStyle(GUI.skin.label) { wordWrap = true };
+        }
+
+        private static GUIStyle PrimaryButtonStyle()
+        {
+            return new GUIStyle(GUI.skin.button)
+            {
+                fontStyle = FontStyle.Bold,
+                fixedHeight = 38f,
+                wordWrap = true,
+                margin = new RectOffset(3, 3, 4, 4)
+            };
+        }
+
+        private static GUIStyle SecondaryButtonStyle()
+        {
+            return new GUIStyle(GUI.skin.button)
+            {
+                fixedHeight = 30f,
+                wordWrap = true,
+                margin = new RectOffset(3, 3, 3, 3)
+            };
         }
     }
 }
