@@ -41,7 +41,7 @@ namespace Commonspoly.Core.Rules
                 (tile.State != GoodState.Private && tile.State != GoodState.Public))
                 return false;
 
-            var cost = ResourceActionRules.GetEffectiveUnlockCost(tile, player, state.Ruleset);
+            var cost = ResourceActionRules.GetEffectiveUnlockCost(tile, player, state);
             // The original BOT path uses a strict comparison: it must retain at least one point.
             return player.Wellness > cost.EffectiveCost;
         }
