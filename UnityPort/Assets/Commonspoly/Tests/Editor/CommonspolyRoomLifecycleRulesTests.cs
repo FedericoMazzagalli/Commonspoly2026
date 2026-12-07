@@ -91,6 +91,8 @@ namespace Commonspoly.Tests
                 ExpectedStateVersion = room.StateVersion, PayloadJson = "ROLL_DICE"
             };
             Assert.IsTrue(CommonspolyRoomLifecycleRules.CanSubmitAction(room, action, "guest-a", out rejection), rejection);
+            action.PayloadJson = string.Empty; // Algunas acciones del protocolo original no requieren payload.
+            Assert.IsTrue(CommonspolyRoomLifecycleRules.CanSubmitAction(room, action, "guest-a", out rejection), rejection);
             Assert.IsTrue(CommonspolyRoomLifecycleRules.CanHostProcessAction(room, "host", action, out rejection), rejection);
             Assert.IsFalse(CommonspolyRoomLifecycleRules.CanHostProcessAction(room, "guest-a", action, out rejection));
             Assert.AreEqual("HOST_ONLY", rejection);
