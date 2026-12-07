@@ -130,6 +130,41 @@ namespace Commonspoly.Core.Rules
             return TurnCycleRules.AdvancePlayer(state);
         }
 
+        public TurnFlowResult TryRollMoveAndResolve(GameState state, int diceValue)
+        {
+            return GameTurnCoordinator.RollMoveAndResolve(state, diceValue);
+        }
+
+        public TurnFlowResult ResolveResourceDecision(GameState state, bool unlock)
+        {
+            return GameTurnCoordinator.ResolveResourceDecision(state, unlock);
+        }
+
+        public TurnFlowResult ResolveBureaucracy(GameState state, int targetTileId)
+        {
+            return GameTurnCoordinator.ResolveBureaucracy(state, targetTileId);
+        }
+
+        public TurnFlowResult ResolveCrowdfunding(GameState state, string recipientId, int amount)
+        {
+            return GameTurnCoordinator.ResolveCrowdfunding(state, recipientId, amount);
+        }
+
+        public TurnFlowResult ResolveTragedyVote(GameState state, IReadOnlyCollection<int> selectedTileIds)
+        {
+            return GameTurnCoordinator.ResolveTragedyVote(state, selectedTileIds);
+        }
+
+        public TurnFlowResult ResolveSituationCard(GameState state)
+        {
+            return GameTurnCoordinator.ResolveSituationCard(state);
+        }
+
+        public TurnFlowResult ResolveAgoraVote(GameState state, GoodType category)
+        {
+            return GameTurnCoordinator.ResolveAgoraVote(state, category);
+        }
+
         public RuleResult ValidateState(GameState state)
         {
             if (state == null) return RuleResult.Fail("STATE_NULL", "Estado nulo.", null);
