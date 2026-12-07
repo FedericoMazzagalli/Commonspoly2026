@@ -17,7 +17,8 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - `GameTurnCoordinator`: conecta tirada, movimiento, aterrizaje automático, decisiones pendientes, entrada al Ágora, avance de turno, rescates, fin de ronda y carta global; expuesto a través de `IGameRules` / `BasicGameRules`.
 - `CommonspolyGameSession`: el HUD de prototipo resuelve aterrizajes y decisiones a través de la fachada; la selección de Tragedia exige los objetivos exactos, maneja turnos detenidos sin movimiento y permite a personas y bots sostener el Ágora.
 - Panel comunitario con recursos y estado de los participantes, posiciones de especuladores, legitimidad colectiva y progreso de comunalización.
-- Primer renderer 3D procedural que crea casillas, fichas de personajes y marcadores diferenciados de especuladores a partir del estado de dominio.
+- Renderer 3D procedural con casillas, fichas de personajes, marcadores de especuladores y un marco luminoso que identifica la casilla de la persona activa.
+- Cámara de tablero interactiva para escritorio: rotación con botón derecho, desplazamiento con botón central o WASD/flechas, zoom con rueda y restablecimiento con INICIO.
 - Pruebas EditMode para datos y transiciones centrales, más casos de movimiento: paso por SALIDA, llegada exacta a SALIDA, entrada al Ágora, dado inválido y fase inválida.
 
 ### Aún pendiente
