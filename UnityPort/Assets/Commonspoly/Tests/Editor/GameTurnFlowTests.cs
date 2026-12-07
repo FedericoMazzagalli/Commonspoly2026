@@ -181,6 +181,7 @@ namespace Commonspoly.Tests
             var state = NewState();
             state.ActivePlayer.Position = 38;
             state.ActivePlayer.Wellness = 10;
+            state.ActivePlayer.Legitimacy = 5;
             state.Players[1].Wellness = 5;
             state.Phase = GamePhase.TileActionDecision;
 
@@ -200,6 +201,9 @@ namespace Commonspoly.Tests
             var state = NewState();
             state.ActivePlayer.Position = 20;
             state.Phase = GamePhase.TileActionDecision;
+            foreach (var tile in state.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry))
+                tile.State = GoodState.Private;
             foreach (var id in new[] { 1, 2, 5 })
                 state.Tiles.Single(t => t.Id == id).State = GoodState.Common;
 
