@@ -155,7 +155,7 @@ namespace Commonspoly.Tests
                 {
                     ActionId = "act_001", RoomId = room.RoomId, Uid = "guest",
                     HostUid = room.HostUid, TargetRound = room.Round,
-                    ExpectedStateVersion = room.StateVersion, Kind = NetworkActionKind.Chat
+                    Kind = NetworkActionKind.Chat
                 };
                 string rejection;
                 Assert.IsFalse(session.TrySubmitAction(action, out rejection));
