@@ -415,7 +415,7 @@ namespace Commonspoly.Presentation
                         () => _session.UiToggleTragedyTarget(tileId, !selected), selected));
                 }
                 content.Add(MakeButton("CONFIRMAR PRIVATIZACIÓN COLECTIVA",
-                    _session.UiConfirmTragedy,
+                    _session.UiConfirmTragedy, true,
                     _session.TragedySelectionCount == required));
             }
             else if (choice == "AgoraVote")
@@ -620,6 +620,11 @@ namespace Commonspoly.Presentation
 
         private static Button MakeButton(string text, Action callback, bool primary)
         {
+            return MakeButton(text, callback, primary, true);
+        }
+
+        private static Button MakeButton(string text, Action callback, bool primary, bool enabled)
+        {
             var button = new Button(callback) { text = text };
             button.style.minHeight = primary ? 40 : 32;
             button.style.marginTop = 4;
@@ -634,7 +639,7 @@ namespace Commonspoly.Presentation
             button.style.borderTopRightRadius = 6;
             button.style.borderBottomLeftRadius = 6;
             button.style.borderBottomRightRadius = 6;
-            button.SetEnabled(callback != null);
+            button.SetEnabled(callback != null && enabled);
             return button;
         }
 
