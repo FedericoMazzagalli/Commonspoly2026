@@ -166,7 +166,10 @@ namespace Commonspoly.Presentation.Board
             if (_materials.TryGetValue(key, out var material) && material != null)
                 return material;
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var hasScriptablePipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+            var shader = hasScriptablePipeline
+                ? Shader.Find("Universal Render Pipeline/Lit")
+                : Shader.Find("Standard");
             if (shader == null) shader = Shader.Find("Standard");
             material = new Material(shader) { name = "Commonspoly_" + key };
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
