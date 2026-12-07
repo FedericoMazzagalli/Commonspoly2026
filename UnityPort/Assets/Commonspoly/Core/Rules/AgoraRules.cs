@@ -1,0 +1,124 @@
+using System;
+using System.Linq;
+using Commonspoly.Core.Domain;
+
+namespace Commonspoly.Core.Rules
+{
+    public static class AgoraRules
+    {
+        private static readonly GoodType[] Categories =
+        {
+            GoodType.Health, GoodType.Urban, GoodType.Knowledge, GoodType.Environment
+        };
+
+        private static readonly int[] ExitCorners = { 0, 10, 20, 30 };
+
+        /// <summary>
+        /// Resolves arrival after a pawn reaches Agora Central.
+        /// Below the three-person threshold, the arrival ends the active player's turn.
+        /// At three people, the full table assembles and must choose a category to common.
+        /// </summary>
+        public static RuleResult ResolveArrival(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.AgoraCouncil)
+                return RuleResult.Fail("INVALID_PHASE", "No hay una entrada al Ágora pendiente.", source);
+            if (source.ActivePlayer == null || !source.ActivePlayer.InAgora || source.ActivePlayer.Position != 100)
+                return RuleResult.Fail("ACTIVE_PLAYER_NOT_IN_AGORA", "La persona activa no está en el Ágora Central.", source);
+
+            var totalLegitimacy = source.Players.Sum(p => p.Legitimacy);
+            var required = source.Players.Count * 10;
+            if (totalLegitimacy < required)
+                return RuleResult.Fail("INSUFFICIENT_COLLECTIVE_LEGITIMACY",
+                    "La legitimidad colectiva es insuficiente (" + totalLegitimacy + "/" + required + ").", source);
+
+            var next = source.DeepClone();
+            var insideCount = next.Players.Count(p => p.InAgora || p.Position == 100);
+            if (insideCount >= 3)
+            {
+                foreach (var player in next.Players)
+                {
+                    player.Position = 100;
+                    player.InAgora = true;
+                    if (player.RoundsInAgora <= 0) player.RoundsInAgora = 1;
+                }
+                next.PendingAgoraVote = true;
+                next.Phase = GamePhase.AgoraCouncil;
+                return RuleResult.Ok(
+                    "¡Insurrección colectiva! Tres participantes alcanzaron el Ágora; toda la comunidad se reúne para elegir qué categoría comunalizar.",
+                    next);
+            }
+
+            next.ActivePlayer.InAgora = true;
+            next.ActivePlayer.Position = 100;
+            next.ActivePlayer.RoundsInAgora = Math.Max(1, next.ActivePlayer.RoundsInAgora);
+            next.Phase = GamePhase.TileActionDecision;
+            return TurnCycleRules.AdvancePlayer(next);
+        }
+
+        /// <summary>Chooses the category with the most not-yet-common goods; ties keep the first source order.</summary>
+        public static GoodType ChooseBestCategory(GameState state)
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            var best = GoodType.Health;
+            var bestCount = -1;
+            foreach (var category in Categories)
+            {
+                var count = state.Tiles.Count(t => t.GoodType == category && t.State != GoodState.Common);
+                if (count > bestCount)
+                {
+                    best = category;
+                    bestCount = count;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Collectivizes every good in the selected category and returns players to perimeter exits.</summary>
+        public static RuleResult ExecuteInsurrection(GameState source, GoodType category)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.AgoraCouncil || !source.PendingAgoraVote)
+                return RuleResult.Fail("NO_AGORA_VOTE_PENDING", "No hay una votación del Ágora pendiente.", source);
+            if (!Enum.IsDefined(typeof(GoodType), category))
+                return RuleResult.Fail("INVALID_GOOD_CATEGORY", "La categoría seleccionada no existe.", source);
+
+            var next = source.DeepClone();
+            var convertedCount = 0;
+            foreach (var tile in next.Tiles)
+            {
+                if (tile.GoodType != category || tile.State == GoodState.Common) continue;
+                tile.State = GoodState.Common;
+                tile.HasExplicitState = true;
+                tile.TransformedById = "agora_assembly";
+                tile.TransformedByName = "Ágora Asamblearia";
+                tile.TransformedAtRound = next.Round;
+                convertedCount++;
+            }
+
+            for (var i = 0; i < next.Players.Count; i++)
+            {
+                var player = next.Players[i];
+                player.InAgora = false;
+                player.RoundsInAgora = 0;
+                player.Position = ExitCorners[i % ExitCorners.Length];
+                ReputationRules.ApplyDelta(player, 3,
+                    "Insurrección colectiva en el Ágora Central", next.Round);
+            }
+
+            next.PendingAgoraVote = false;
+            next.Phase = GamePhase.TileActionDecision;
+
+            var ending = GameEndRules.Evaluate(next, next.Round);
+            if (ending.IsGameOver)
+                return RuleResult.Ok(ending.State.ResultDetails, ending.State);
+
+            var advance = TurnCycleRules.AdvancePlayer(next);
+            if (!advance.Success) return advance;
+            return RuleResult.Ok(
+                "¡Voto colectivo triunfante! Se comunalizaron " + convertedCount +
+                " bienes de la categoría " + category + ". Toda la comunidad salió del Ágora con +3 Reputación Vecinal.",
+                advance.State);
+        }
+    }
+}
