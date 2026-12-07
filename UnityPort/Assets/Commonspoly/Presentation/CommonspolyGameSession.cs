@@ -623,7 +623,7 @@ namespace Commonspoly.Presentation
                 GUILayout.Label(State.NeighborhoodDecision.Title, SectionStyle());
                 DrawProgressBar(
                     Mathf.Clamp01((float)(State.NeighborhoodDecision.TrustAccumulated /
-                        Mathf.Max(0.01f, State.NeighborhoodDecision.RequiredTrust))),
+                        System.Math.Max(0.01, State.NeighborhoodDecision.RequiredTrust))),
                     "Quórum " + State.NeighborhoodDecision.TrustAccumulated.ToString("0.00") +
                     " / " + State.NeighborhoodDecision.RequiredTrust.ToString("0.0"));
                 GUILayout.Label("Votos emitidos: " + State.NeighborhoodDecision.VotesCast.Count,
