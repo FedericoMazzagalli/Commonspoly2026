@@ -41,7 +41,6 @@ namespace Commonspoly.Tests
                 RoomId = "room_ABCD23",
                 RoomCode = "ABCD23",
                 HostUid = "host",
-                RoomCode = "ABCD23",
                 Status = NetworkRoomStatus.Playing,
                 StateVersion = 4,
                 Round = 2,
