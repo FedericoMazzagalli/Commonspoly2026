@@ -156,6 +156,67 @@ namespace Commonspoly.Tests
             Assert.AreEqual("Especulador", snapshot.Speculators[0].Name);
         }
 
+        [Test]
+        public void Create_MapsFullReferendumAndDynamicWeatherState()
+        {
+            var state = new GameState
+            {
+                TurnsSinceLastWeatherEvent = 3,
+                LastWeatherKind = DynamicWeatherEventKind.SolarBloom,
+                TurnsSinceLastCrisis = 2,
+                LastCrisisId = "crisis_water_stress",
+                ActiveWeatherEvent = new DynamicWeatherEvent
+                {
+                    Id = "weather_heatwave_3_41",
+                    Kind = DynamicWeatherEventKind.Heatwave,
+                    WeatherType = WeatherType.Drought,
+                    Title = "Ola de Calor Urbano",
+                    Description = "Impacto térmico",
+                    AlertMessage = "Alerta de calor",
+                    AffectedTileIds = new List<int> { 2, 3, 4 },
+                    AffectedTileNames = new List<string> { "Hospital", "Centro", "Cooperativa" },
+                    AffectedGoodTypes = new List<GoodType> { GoodType.Urban, GoodType.Health },
+                    UnlockCostDelta = 2,
+                    ResourceYieldDelta = -1,
+                    TurnsRemaining = 2,
+                    TotalTurns = 3,
+                    Severity = DynamicWeatherSeverity.Hazard,
+                    TriggeredAtRound = 2
+                },
+                NeighborhoodDecision = new NeighborhoodDecisionState
+                {
+                    Id = "nd_round_2",
+                    VotesCast = new List<string> { "carolina", "soraya" },
+                    TrustAccumulated = 1.75,
+                    RequiredTrust = 2.5
+                },
+                WeatherAdvancedConfig = new WeatherAdvancedConfig
+                {
+                    EventFrequencyMultiplier = 1.4,
+                    MinCooldownTurns = 4,
+                    ParticleDensityScale = 1.2,
+                    AtmosphereImpactScale = 1.1,
+                    HudOverlayOpacity = 0.7
+                }
+            };
+
+            var snapshot = CommonspolySnapshotMapper.Create(state, Room(), 7);
+
+            Assert.IsTrue(snapshot.HasActiveDecisionVoteDetails);
+            CollectionAssert.AreEqual(new[] { "carolina", "soraya" }, snapshot.ActiveDecisionVoterIds);
+            Assert.AreEqual(1.75, snapshot.ActiveDecisionTrustAccumulated, 0.0001);
+            Assert.AreEqual(2.5, snapshot.ActiveDecisionRequiredTrust, 0.0001);
+            Assert.IsTrue(snapshot.HasActiveWeatherEventDetails);
+            Assert.AreEqual("weather_heatwave_3_41", snapshot.ActiveWeatherEvent.Id);
+            CollectionAssert.AreEqual(new[] { 2, 3, 4 }, snapshot.ActiveWeatherEvent.AffectedTileIds);
+            CollectionAssert.AreEqual(new[] { "URBAN", "HEALTH" }, snapshot.ActiveWeatherEvent.AffectedGoodTypes);
+            Assert.AreEqual(3, snapshot.TurnsSinceLastWeatherEvent);
+            Assert.AreEqual("SOLAR_BLOOM", snapshot.LastWeatherKind);
+            Assert.AreEqual("crisis_water_stress", snapshot.LastCrisisId);
+            Assert.AreEqual(1.4, snapshot.WeatherEventFrequencyMultiplier, 0.0001);
+            Assert.AreEqual(4, snapshot.WeatherMinCooldownTurns);
+        }
+
         [TestCase(WeatherMode.Drought)]
         [TestCase(WeatherMode.Temperate)]
         public void Create_MapsLocalOnlyWeatherModesToFirestoreAuto(WeatherMode mode)
