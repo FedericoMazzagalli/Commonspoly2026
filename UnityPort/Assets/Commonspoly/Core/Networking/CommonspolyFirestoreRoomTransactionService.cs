@@ -51,7 +51,7 @@ namespace Commonspoly.Core.Networking
             NetworkGameSnapshot snapshot,
             Action<bool, string> completed)
         {
-            Run(roomId, completed, (current, out IDictionary<string, object> patch, out string rejection) =>
+            Run(roomId, completed, (IDictionary<string, object> current, out IDictionary<string, object> patch, out string rejection) =>
             {
                 NetworkRoomDescriptor room;
                 if (!TryReadRoom(roomId, current, out room, out rejection))
@@ -78,7 +78,7 @@ namespace Commonspoly.Core.Networking
             string authenticatedUid,
             Action<bool, string> completed)
         {
-            Run(roomId, completed, (current, out IDictionary<string, object> patch, out string rejection) =>
+            Run(roomId, completed, (IDictionary<string, object> current, out IDictionary<string, object> patch, out string rejection) =>
             {
                 NetworkRoomDescriptor room;
                 if (!TryReadRoom(roomId, current, out room, out rejection))
@@ -105,7 +105,7 @@ namespace Commonspoly.Core.Networking
             string authenticatedUid,
             Action<bool, string> completed)
         {
-            Run(roomId, completed, (current, out IDictionary<string, object> patch, out string rejection) =>
+            Run(roomId, completed, (IDictionary<string, object> current, out IDictionary<string, object> patch, out string rejection) =>
             {
                 NetworkRoomDescriptor room;
                 if (!TryReadRoom(roomId, current, out room, out rejection))
