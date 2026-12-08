@@ -25,6 +25,16 @@ namespace Commonspoly.Platforms.Firebase
             return result;
         }
 
+        public static Dictionary<string, object> FromFirestoreFields(
+            IDictionary<string, object> fields)
+        {
+            if (fields == null) throw new ArgumentNullException(nameof(fields));
+            var result = new Dictionary<string, object>();
+            foreach (KeyValuePair<string, object> pair in fields)
+                result.Add(pair.Key, NormalizeReadValue(pair.Value));
+            return result;
+        }
+
         private static object ConvertValue(object value)
         {
             if (ReferenceEquals(value, CommonspolyFirestoreServerTimestamp.Value))
@@ -40,6 +50,27 @@ namespace Commonspoly.Platforms.Firebase
                 var converted = new List<object>(list.Count);
                 for (int i = 0; i < list.Count; i++)
                     converted.Add(ConvertValue(list[i]));
+                return converted;
+            }
+
+            return value;
+        }
+
+        private static object NormalizeReadValue(object value)
+        {
+            if (value is Timestamp)
+                return ((Timestamp)value).ToDateTimeOffset();
+
+            var dictionary = value as IDictionary<string, object>;
+            if (dictionary != null)
+                return FromFirestoreFields(dictionary);
+
+            var list = value as IList;
+            if (list != null)
+            {
+                var converted = new List<object>(list.Count);
+                for (int i = 0; i < list.Count; i++)
+                    converted.Add(NormalizeReadValue(list[i]));
                 return converted;
             }
 
@@ -83,7 +114,7 @@ namespace Commonspoly.Platforms.Firebase
             {
                 DocumentSnapshot current = await transaction.GetSnapshotAsync(roomRef);
                 IDictionary<string, object> currentFields =
-                    current.Exists ? current.ToDictionary() : null;
+                    current.Exists ? FirebaseFirestoreValueConverter.FromFirestoreFields(current.ToDictionary()) : null;
 
                 IDictionary<string, object> patch;
                 string rejection;
@@ -149,7 +180,7 @@ namespace Commonspoly.Platforms.Firebase
                 DocumentSnapshot actionSnapshot = await transaction.GetSnapshotAsync(actionRef);
 
                 IDictionary<string, object> roomFields =
-                    roomSnapshot.Exists ? roomSnapshot.ToDictionary() : null;
+                    roomSnapshot.Exists ? FirebaseFirestoreValueConverter.FromFirestoreFields(roomSnapshot.ToDictionary()) : null;
                 IDictionary<string, object> createFields;
                 string rejection;
                 if (!buildCreate(roomFields, actionSnapshot.Exists,
@@ -185,9 +216,9 @@ namespace Commonspoly.Platforms.Firebase
                 DocumentSnapshot actionSnapshot = await transaction.GetSnapshotAsync(actionRef);
 
                 IDictionary<string, object> roomFields =
-                    roomSnapshot.Exists ? roomSnapshot.ToDictionary() : null;
+                    roomSnapshot.Exists ? FirebaseFirestoreValueConverter.FromFirestoreFields(roomSnapshot.ToDictionary()) : null;
                 IDictionary<string, object> actionFields =
-                    actionSnapshot.Exists ? actionSnapshot.ToDictionary() : null;
+                    actionSnapshot.Exists ? FirebaseFirestoreValueConverter.FromFirestoreFields(actionSnapshot.ToDictionary()) : null;
 
                 IDictionary<string, object> updateFields;
                 string rejection;
