@@ -492,13 +492,11 @@ namespace Commonspoly.Presentation
 
                 case NetworkActionKind.UnlockTile:
                     if (_pendingChoice != PendingChoice.Resource) return RejectNetworkAction("RESOURCE_DECISION_NOT_PENDING", out rejection);
-                    ResolveResourceDecision(true);
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.ResolveResourceDecision(State, true), out rejection);
 
                 case NetworkActionKind.PassTile:
                     if (_pendingChoice != PendingChoice.Resource) return RejectNetworkAction("RESOURCE_DECISION_NOT_PENDING", out rejection);
-                    ResolveResourceDecision(false);
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.ResolveResourceDecision(State, false), out rejection);
 
                 case NetworkActionKind.TryAgora:
                     if (!IsHumanTurnReady) return RejectNetworkAction("TURN_NOT_READY", out rejection);
@@ -507,20 +505,17 @@ namespace Commonspoly.Presentation
                 case NetworkActionKind.StayAgora:
                     if (!IsHumanTurnReady || State.ActivePlayer == null || !State.ActivePlayer.InAgora)
                         return RejectNetworkAction("ACTIVE_PLAYER_NOT_IN_AGORA", out rejection);
-                    ApplyTurnFlow(_rules.StayInAgora(State));
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.StayInAgora(State), out rejection);
 
                 case NetworkActionKind.ResolveCard:
                     if (_pendingChoice != PendingChoice.Situation)
                         return RejectNetworkAction("SITUATION_CARD_NOT_PENDING", out rejection);
-                    ResolveSituationCard();
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.ResolveSituationCard(State), out rejection);
 
                 case NetworkActionKind.AckGlobalCard:
                     if (State.Phase != GamePhase.GlobalCard)
                         return RejectNetworkAction("GLOBAL_CARD_NOT_PENDING", out rejection);
-                    AcknowledgeGlobalCard();
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.AcknowledgeGlobalCard(State), out rejection);
 
                 case NetworkActionKind.AgoraInsurrection:
                     GoodType category;
@@ -547,8 +542,7 @@ namespace Commonspoly.Presentation
                         !State.Players.Any(p => p.Id == rescue.rescuerId) ||
                         !State.Players.Any(p => p.Id == rescue.victimId && p.IsDetained))
                         return RejectNetworkAction("INVALID_DETENTION_RESCUE", out rejection);
-                    ResolveRescue(rescue.rescuerId, rescue.victimId);
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.ResolveDetentionRescue(State, rescue.rescuerId, rescue.victimId), out rejection);
 
                 case NetworkActionKind.TragedySelect:
                     if (_pendingChoice != PendingChoice.Tragedy)
@@ -562,10 +556,12 @@ namespace Commonspoly.Presentation
                         .Select(t => t.Id));
                     if (tileIds.Any(id => !eligibleTiles.Contains(id)))
                         return RejectNetworkAction("INELIGIBLE_TRAGEDY_TILE", out rejection);
+                    var tragedyResult = _rules.ResolveTragedyVote(State, tileIds);
+                    if (tragedyResult == null || !tragedyResult.Success || tragedyResult.State == null)
+                        return RejectNetworkAction(tragedyResult == null ? "TRAGEDY_RESULT_MISSING" :
+                            (string.IsNullOrEmpty(tragedyResult.ErrorCode) ? "TRAGEDY_REJECTED" : tragedyResult.ErrorCode), out rejection);
                     _tragedySelection.Clear();
-                    foreach (int tileId in tileIds) _tragedySelection.Add(tileId);
-                    UiConfirmTragedy();
-                    return true;
+                    return ApplyNetworkTurnFlow(tragedyResult, out rejection);
 
                 case NetworkActionKind.BureaucracyTransform:
                     int bureaucracyTileId;
@@ -573,8 +569,7 @@ namespace Commonspoly.Presentation
                         !int.TryParse(action.PayloadText, NumberStyles.Integer, CultureInfo.InvariantCulture, out bureaucracyTileId) ||
                         bureaucracyTileId < 0 || bureaucracyTileId >= 40)
                         return RejectNetworkAction("INVALID_BUREAUCRACY_TARGET", out rejection);
-                    ResolveBureaucracy(bureaucracyTileId);
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.ResolveBureaucracy(State, bureaucracyTileId), out rejection);
 
                 case NetworkActionKind.CrowdfundDonate:
                     NetworkCrowdfundingPayload donation;
@@ -584,8 +579,7 @@ namespace Commonspoly.Presentation
                         donation.amount < 1 || donation.amount > 3 ||
                         !State.Players.Any(p => p.Id == donation.targetPlayerId))
                         return RejectNetworkAction("INVALID_CROWDFUNDING_DONATION", out rejection);
-                    ResolveCrowdfunding(donation.targetPlayerId, donation.amount);
-                    return true;
+                    return ApplyNetworkTurnFlow(_rules.ResolveCrowdfunding(State, donation.targetPlayerId, donation.amount), out rejection);
 
                 case NetworkActionKind.OpenNeighborhoodDecision:
                     if (!IsHumanTurnReady || State.Ruleset != RulesetMode.Expanded || State.NeighborhoodDecision != null)
@@ -596,10 +590,10 @@ namespace Commonspoly.Presentation
                 case NetworkActionKind.NeighborhoodVote:
                     if (State.NeighborhoodDecision == null || State.ActivePlayer == null ||
                         !NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) ||
+                        State.NeighborhoodDecision.VotesCast == null ||
                         State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id))
                         return RejectNetworkAction("NEIGHBORHOOD_VOTE_NOT_AVAILABLE", out rejection);
-                    UiVoteAtPollingStation();
-                    return true;
+                    return ApplyNetworkNeighborhoodVote(out rejection);
 
                 case NetworkActionKind.CloseModal:
                     if (_pendingChoice != PendingChoice.Bureaucracy && _pendingChoice != PendingChoice.Crowdfunding)
@@ -628,6 +622,49 @@ namespace Commonspoly.Presentation
             State = next;
             _status = player.Name + " vuelve a estar controlada por " + controller + ".";
             RefreshView();
+            return true;
+        }
+
+        private bool ApplyNetworkTurnFlow(TurnFlowResult result, out string rejection)
+        {
+            rejection = null;
+            if (result == null || !result.Success || result.State == null)
+            {
+                rejection = result == null ? "TURN_RESULT_MISSING" :
+                    (string.IsNullOrEmpty(result.ErrorCode) ? "TURN_ACTION_REJECTED" : result.ErrorCode);
+                if (result != null && !string.IsNullOrEmpty(result.Message))
+                    _status = result.Message;
+                RefreshView();
+                return false;
+            }
+
+            ApplyTurnFlow(result);
+            return true;
+        }
+
+        private bool ApplyNetworkNeighborhoodVote(out string rejection)
+        {
+            rejection = null;
+            var phaseBeforeVote = State.Phase;
+            var vote = NeighborhoodDecisionRules.CastCurrentPlayerVote(State);
+            if (vote == null || !vote.Success || vote.State == null)
+            {
+                rejection = vote == null ? "NEIGHBORHOOD_VOTE_RESULT_MISSING" :
+                    (string.IsNullOrEmpty(vote.ErrorCode) ? "NEIGHBORHOOD_VOTE_REJECTED" : vote.ErrorCode);
+                if (vote != null && !string.IsNullOrEmpty(vote.Message)) _status = vote.Message;
+                RefreshView();
+                return false;
+            }
+
+            State = vote.State;
+            _status = vote.Message;
+            _pendingChoice = PendingChoice.None;
+            if (State.Phase == GamePhase.GameOver)
+                RefreshView();
+            else if (phaseBeforeVote == GamePhase.TileActionDecision)
+                ResolveLanding();
+            else
+                RefreshView();
             return true;
         }
 
