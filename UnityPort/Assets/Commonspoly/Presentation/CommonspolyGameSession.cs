@@ -490,8 +490,19 @@ namespace Commonspoly.Presentation
             out string rejection,
             out IList<string> warnings)
         {
+            GameState replicaBase = State;
+            if (!HasSnapshotCharacterRoster(replicaBase, snapshot))
+            {
+                replicaBase = CreateSnapshotCompatibleBase(room, snapshot, out rejection);
+                if (replicaBase == null)
+                {
+                    warnings = new List<string>();
+                    return false;
+                }
+            }
+
             GameState next;
-            if (!CommonspolySnapshotApplier.TryApply(State, room, snapshot,
+            if (!CommonspolySnapshotApplier.TryApply(replicaBase, room, snapshot,
                 out next, out rejection, out warnings))
                 return false;
 
@@ -520,6 +531,83 @@ namespace Commonspoly.Presentation
                 : "Estado online actualizado desde el anfitrión (versión " + snapshot.StateVersion + ").";
             RefreshView();
             return true;
+        }
+
+        private static bool HasSnapshotCharacterRoster(GameState state, NetworkGameSnapshot snapshot)
+        {
+            if (state == null || state.Players == null || snapshot == null || snapshot.Players == null ||
+                state.Players.Count != snapshot.Players.Count)
+                return false;
+
+            var ids = new HashSet<string>(state.Players.Where(p => p != null).Select(p => p.Id));
+            return ids.Count == state.Players.Count &&
+                   snapshot.Players.All(p => p != null && ids.Contains(p.Id));
+        }
+
+        private GameState CreateSnapshotCompatibleBase(
+            NetworkRoomDescriptor room,
+            NetworkGameSnapshot snapshot,
+            out string rejection)
+        {
+            rejection = null;
+            if (room == null || snapshot == null || snapshot.Players == null ||
+                snapshot.Players.Count < 2 || snapshot.Players.Count > 8 ||
+                snapshot.Speculators == null || snapshot.Speculators.Count > 3)
+            {
+                rejection = "INVALID_REPLICA_SETUP_ROSTER";
+                return null;
+            }
+
+            var selectedIds = snapshot.Players.Select(p => p == null ? null : p.Id).ToList();
+            if (selectedIds.Any(string.IsNullOrWhiteSpace) ||
+                selectedIds.Distinct().Count() != selectedIds.Count)
+            {
+                rejection = "INVALID_REPLICA_CHARACTER_IDS";
+                return null;
+            }
+
+            var replicaDifficulty = difficulty;
+            if (!string.IsNullOrWhiteSpace(room.Difficulty))
+            {
+                switch (room.Difficulty)
+                {
+                    case "MAD_MAX": replicaDifficulty = DifficultyLevel.MadMax; break;
+                    case "EN_TRANSICION": replicaDifficulty = DifficultyLevel.InTransition; break;
+                    case "COMUNLANDIA": replicaDifficulty = DifficultyLevel.Comunlandia; break;
+                    default:
+                        rejection = "UNKNOWN_ROOM_DIFFICULTY";
+                        return null;
+                }
+            }
+
+            RulesetMode replicaRuleset;
+            if (room.RulesetMode == "OFFICIAL") replicaRuleset = RulesetMode.Official;
+            else if (room.RulesetMode == "EXPANDED") replicaRuleset = RulesetMode.Expanded;
+            else
+            {
+                rejection = "UNKNOWN_ROOM_RULESET";
+                return null;
+            }
+
+            try
+            {
+                return _rules.CreateNewGame(new NewGameConfig
+                {
+                    Seed = randomSeed,
+                    Mode = GameMode.OnlineMultiplayer,
+                    Difficulty = replicaDifficulty,
+                    Ruleset = replicaRuleset,
+                    PlayerCount = selectedIds.Count,
+                    HumanPlayerCount = selectedIds.Count,
+                    SpeculatorCount = snapshot.Speculators.Count,
+                    SelectedCharacterIds = selectedIds
+                });
+            }
+            catch (Exception exception)
+            {
+                rejection = "REPLICA_BASE_CREATION_FAILED: " + exception.Message;
+                return null;
+            }
         }
 
         public bool UiApplyNetworkAction(NetworkRoomAction action, out string rejection)
