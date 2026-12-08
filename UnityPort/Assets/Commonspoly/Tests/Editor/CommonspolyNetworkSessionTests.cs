@@ -166,6 +166,63 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Snapshot_AcceptsInitialSnapshotAtSameVersionAsRoomDescriptor()
+        {
+            using (var session = new CommonspolyNetworkSession(new FakeTransport()))
+            {
+                session.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.StateVersion = 5;
+                room.Round = 2;
+                room.ActivePlayerIndex = 1;
+                session.SetRoomDescriptor(room);
+
+                string rejection;
+                Assert.IsTrue(session.TryAcceptSnapshot(CreateSnapshot(5), out rejection), rejection);
+                Assert.AreEqual(5, session.LatestSnapshot.StateVersion);
+                Assert.IsFalse(session.TryAcceptSnapshot(CreateSnapshot(5), out rejection));
+                Assert.AreEqual("STALE_OR_DUPLICATE_VERSION", rejection);
+            }
+        }
+
+        [Test]
+        public void Snapshot_AcceptsFinalGameOverStateAndClosesRoom()
+        {
+            using (var session = new CommonspolyNetworkSession(new FakeTransport()))
+            {
+                session.Connect("guest", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                var snapshot = CreateSnapshot(5);
+                snapshot.Status = NetworkRoomStatus.Finished;
+                snapshot.Phase = "GAME_OVER";
+                snapshot.GameResult = "VICTORY";
+
+                string rejection;
+                Assert.IsTrue(session.TryAcceptSnapshot(snapshot, out rejection), rejection);
+                Assert.AreEqual(NetworkRoomStatus.Finished, session.Room.Status);
+                Assert.AreEqual(GameResult.Victory, session.LatestSnapshot.GameResult);
+            }
+        }
+
+        [Test]
+        public void Snapshot_RejectsPlayingStateAfterRoomHasFinished()
+        {
+            using (var session = new CommonspolyNetworkSession(new FakeTransport()))
+            {
+                session.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Finished;
+                session.SetRoomDescriptor(room);
+                var snapshot = CreateSnapshot(5);
+                snapshot.Status = NetworkRoomStatus.Playing;
+
+                string rejection;
+                Assert.IsFalse(session.TryAcceptSnapshot(snapshot, out rejection));
+                Assert.AreEqual("ROOM_ALREADY_FINISHED", rejection);
+            }
+        }
+
+        [Test]
         public void Snapshot_RejectsSnapshotFromNonHost()
         {
             using (var session = new CommonspolyNetworkSession(new FakeTransport()))
