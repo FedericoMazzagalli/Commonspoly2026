@@ -16,6 +16,8 @@ namespace Commonspoly.Presentation
     {
         private readonly object _queueLock = new object();
         private readonly Queue<NetworkRoomAction> _pendingActions = new Queue<NetworkRoomAction>();
+        private NetworkGameSnapshot _pendingSnapshot;
+        private bool _hasPendingSnapshot;
         private CommonspolyNetworkSession _network;
         private CommonspolyGameSession _game;
         private string _subscribedRoomKey;
@@ -24,6 +26,7 @@ namespace Commonspoly.Presentation
 
         public event Action<string, string> ChatReceived;
         public event Action<string, string> ActionRejected;
+        public event Action<IList<string>> SnapshotWarnings;
 
         public void Initialize(CommonspolyNetworkSession network, CommonspolyGameSession game)
         {
@@ -35,6 +38,7 @@ namespace Commonspoly.Presentation
             _game = game;
             _network.RoomChanged += HandleRoomChanged;
             _network.PendingActionsReceived += EnqueueActions;
+            _network.SnapshotApplied += EnqueueSnapshot;
             _initialized = true;
             lock (_queueLock) _roomChangedPending = true;
         }
@@ -43,6 +47,8 @@ namespace Commonspoly.Presentation
         {
             if (!_initialized) return;
             ProcessRoomChange();
+
+            ProcessPendingSnapshot();
 
             while (true)
             {
@@ -72,6 +78,7 @@ namespace Commonspoly.Presentation
             if (!changed || _network == null) return;
 
             var room = _network.Room;
+            _game?.UiSetNetworkReplica(room != null && !_network.IsHost);
             if (room == null || room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
@@ -90,6 +97,48 @@ namespace Commonspoly.Presentation
             {
                 ActionRejected?.Invoke(string.Empty, "ACTION_SUBSCRIPTION_FAILED: " + exception.Message);
             }
+        }
+
+        private void EnqueueSnapshot(NetworkGameSnapshot snapshot)
+        {
+            if (snapshot == null || _network == null || _network.IsHost) return;
+            lock (_queueLock)
+            {
+                if (_pendingSnapshot == null ||
+                    snapshot.StateVersion > _pendingSnapshot.StateVersion)
+                    _pendingSnapshot = snapshot;
+                _hasPendingSnapshot = true;
+            }
+        }
+
+        private void ProcessPendingSnapshot()
+        {
+            NetworkGameSnapshot snapshot = null;
+            lock (_queueLock)
+            {
+                if (_hasPendingSnapshot)
+                {
+                    snapshot = _pendingSnapshot;
+                    _pendingSnapshot = null;
+                    _hasPendingSnapshot = false;
+                }
+            }
+
+            if (snapshot == null || _network == null || _game == null || _network.IsHost)
+                return;
+
+            _game.UiSetNetworkReplica(true);
+            string rejection;
+            IList<string> warnings;
+            if (!_game.UiApplyNetworkSnapshot(_network.Room, snapshot, out rejection, out warnings))
+            {
+                ActionRejected?.Invoke("snapshot_" + snapshot.StateVersion,
+                    "SNAPSHOT_APPLY_FAILED: " + rejection);
+                return;
+            }
+
+            if (warnings != null && warnings.Count > 0)
+                SnapshotWarnings?.Invoke(warnings);
         }
 
         private void EnqueueActions(IList<NetworkRoomAction> actions)
@@ -278,14 +327,18 @@ namespace Commonspoly.Presentation
             {
                 _network.RoomChanged -= HandleRoomChanged;
                 _network.PendingActionsReceived -= EnqueueActions;
+                _network.SnapshotApplied -= EnqueueSnapshot;
             }
 
             lock (_queueLock)
             {
                 _pendingActions.Clear();
+                _pendingSnapshot = null;
+                _hasPendingSnapshot = false;
                 _roomChangedPending = false;
             }
 
+            _game?.UiSetNetworkReplica(false);
             _network = null;
             _game = null;
             _subscribedRoomKey = null;
