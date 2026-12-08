@@ -162,7 +162,6 @@ namespace Commonspoly.Core.Rules
                 {
                     participant.Position = 100;
                     participant.InAgora = true;
-                    if (participant.RoundsInAgora <= 0) participant.RoundsInAgora = 1;
                 }
                 next.PendingAgoraVote = true;
                 next.Phase = GamePhase.AgoraCouncil;
