@@ -444,6 +444,8 @@ export interface GameEngineState {
   // Motor de eventos meteorológicos dinámicos
   activeWeatherEvent?: DynamicWeatherEvent | null;
   turnsSinceLastWeatherEvent?: number;
+  lastWeatherKind?: DynamicWeatherEventKind | null;
+  lastCrisisId?: string;
 
   // Metadatos de sesión (Sandbox, Reto Diario determinista, Multijugador Online, Modo de Reglas y Game Master)
   rulesetMode?: RulesetMode;
