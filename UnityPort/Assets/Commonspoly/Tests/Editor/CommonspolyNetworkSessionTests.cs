@@ -331,9 +331,35 @@ namespace Commonspoly.Tests
                 };
                 string rejection;
                 Assert.IsTrue(session.TrySubmitAction(action, out rejection), rejection);
+
+                action.DisplayAlias = "Fake";
+                Assert.IsFalse(session.TrySubmitAction(action, out rejection));
+                Assert.AreEqual("DISPLAY_ALIAS_MISMATCH", rejection);
+                action.DisplayAlias = "Guest";
+
                 action.TargetRound = 1;
                 Assert.IsFalse(session.TrySubmitAction(action, out rejection));
                 Assert.AreEqual("ROUND_MISMATCH", rejection);
+            }
+
+            using (var hostSession = new CommonspolyNetworkSession(new FakeTransport()))
+            {
+                hostSession.Connect("host", "room_ABCD23");
+                hostSession.SetRoomDescriptor(CreateRoom());
+                var hostAction = new NetworkActionEnvelope
+                {
+                    ActionId = "act_host",
+                    RoomId = "room_ABCD23",
+                    Uid = "host",
+                    HostUid = "host",
+                    DisplayAlias = "Host",
+                    TargetRound = 2,
+                    Kind = NetworkActionKind.RollDice,
+                    PayloadJson = string.Empty
+                };
+                string rejection;
+                Assert.IsFalse(hostSession.TrySubmitAction(hostAction, out rejection));
+                Assert.AreEqual("HOST_ACTIONS_ARE_LOCAL", rejection);
             }
         }
 
