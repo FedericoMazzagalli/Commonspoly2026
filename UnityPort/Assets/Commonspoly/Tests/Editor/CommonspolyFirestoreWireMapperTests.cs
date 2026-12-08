@@ -263,6 +263,81 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void FirestoreReaders_RoundTripSnapshotAndRoomDescriptor()
+        {
+            var room = new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23", RoomCode = "ABCD23", HostUid = "host-1",
+                Status = NetworkRoomStatus.Playing, IsPublic = true,
+                Difficulty = "COMUNLANDIA", RulesetMode = "OFFICIAL", MaxPlayers = 4,
+                StateVersion = 7, Round = 3, ActivePlayerIndex = 1,
+                MemberUids = new List<string> { "host-1" },
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo { Uid = "host-1", DisplayAlias = "Host", CharacterId = "carolina", Ready = true, IsHost = true }
+                }
+            };
+            var snapshot = Snapshot();
+            snapshot.RoomId = room.RoomId;
+            snapshot.HostUid = room.HostUid;
+
+            var roomRead = CommonspolyFirestoreWireMapper.FromRoomDescriptorFields(
+                room.RoomId, CommonspolyFirestoreWireMapper.ToRoomDescriptorFields(room));
+            var snapshotRead = CommonspolyFirestoreWireMapper.FromRoomSnapshotFields(
+                snapshot.RoomId, CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(snapshot));
+
+            Assert.AreEqual(room.RoomCode, roomRead.RoomCode);
+            Assert.AreEqual(room.HostUid, roomRead.HostUid);
+            Assert.AreEqual(room.MemberUids[0], roomRead.Members[0].Uid);
+            Assert.AreEqual(snapshot.StateVersion, snapshotRead.StateVersion);
+            Assert.AreEqual(snapshot.Players[0].Name, snapshotRead.Players[0].Name);
+            Assert.AreEqual(snapshot.Players[0].Regenerate, snapshotRead.Players[0].Regenerate);
+            Assert.AreEqual("COMMON", snapshotRead.TileStates[2]);
+            Assert.AreEqual(40, snapshotRead.TileStates.Count);
+        }
+
+        [Test]
+        public void FirestoreActionReader_UsesDocumentIdAndParsesKnownActionKind()
+        {
+            var fields = new Dictionary<string, object>
+            {
+                { "uid", "guest-1" }, { "hostUid", "host-1" },
+                { "displayAlias", "Invitada" }, { "actionType", "STAY_AGORA" },
+                { "payloadText", "" }, { "targetRound", 4 }, { "processed", true },
+                { "createdAt", 123456789L }
+            };
+
+            var action = CommonspolyFirestoreWireMapper.FromActionFields("action-42", fields);
+
+            Assert.AreEqual("action-42", action.ActionId);
+            Assert.AreEqual("guest-1", action.Uid);
+            Assert.AreEqual(NetworkActionKind.StayAgora, action.Kind);
+            Assert.AreEqual(4, action.TargetRound);
+            Assert.IsTrue(action.Processed);
+            Assert.AreEqual(123456789L, action.CreatedAtUnixMilliseconds);
+        }
+
+        [Test]
+        public void FirestoreReaders_UseSafeDefaultsForUnknownEnumsAndMissingFields()
+        {
+            var snapshot = CommonspolyFirestoreWireMapper.FromRoomSnapshotFields(
+                "room_ABCD23", new Dictionary<string, object>
+                {
+                    { "status", "UNKNOWN" }, { "weatherMode", "DROUGHT" },
+                    { "gameResult", "NOT_A_RESULT" }
+                });
+            var action = CommonspolyFirestoreWireMapper.FromActionFields(
+                "action-1", new Dictionary<string, object> { { "actionType", "NOT_ALLOWED" } });
+
+            Assert.AreEqual(NetworkRoomStatus.Waiting, snapshot.Status);
+            Assert.AreEqual("AUTO", snapshot.WeatherMode);
+            Assert.AreEqual("NONE", snapshot.GameResult);
+            Assert.AreEqual(NetworkActionKind.Chat, action.Kind);
+            Assert.AreEqual(1, snapshot.Round);
+            Assert.AreEqual("PLAYER_TURN_READY", snapshot.Phase);
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
