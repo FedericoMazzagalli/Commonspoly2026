@@ -401,6 +401,38 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void RoomDescriptor_RejectsOlderHeartbeatAfterHostTakeover()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.HostHeartbeatAtUnixMilliseconds = 1000;
+                session.SetRoomDescriptor(room);
+
+                string rejection;
+                Assert.IsTrue(session.TryClaimHost(26001, out rejection), rejection);
+
+                var migratedRoom = CreateRoom();
+                migratedRoom.HostUid = "guest";
+                migratedRoom.StateVersion = 5;
+                migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
+                transport.PushRoom(migratedRoom);
+                Assert.IsTrue(session.IsHost);
+
+                var staleRoom = CreateRoom();
+                staleRoom.StateVersion = 5;
+                staleRoom.HostHeartbeatAtUnixMilliseconds = 1000;
+                transport.PushRoom(staleRoom);
+
+                Assert.AreEqual("guest", session.Room.HostUid,
+                    "A delayed descriptor from the previous host cannot reverse a confirmed takeover.");
+                Assert.AreEqual("STALE_HOST_HEARTBEAT", session.LastError);
+            }
+        }
+
+        [Test]
         public void TryClaimHost_RejectsFinishedRoom()
         {
             var transport = new FakeTransport();
