@@ -166,6 +166,31 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostCannotPublishSnapshotWhileRoomIsStillWaiting()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Waiting;
+                session.SetRoomDescriptor(room);
+
+                var snapshot = CreateSnapshot(5);
+                snapshot.Players = new List<NetworkPlayerSummary>
+                {
+                    new NetworkPlayerSummary { Id = "carolina", Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "soraya", Controller = "HUMAN" }
+                };
+
+                string rejection;
+                Assert.IsFalse(session.TryPublishSnapshot(snapshot, out rejection));
+                Assert.AreEqual("ROOM_NOT_PLAYING", rejection);
+                Assert.IsNull(transport.PublishedSnapshot);
+            }
+        }
+
+        [Test]
         public void Snapshot_AcceptsInitialSnapshotAtSameVersionAsRoomDescriptor()
         {
             using (var session = new CommonspolyNetworkSession(new FakeTransport()))
