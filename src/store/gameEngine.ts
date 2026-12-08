@@ -154,9 +154,16 @@ export interface RemoteMultiplayerStatePayload {
   weatherIntensity?: number;
   activeCrisisId?: string;
   activeCrisisTurns?: number;
+  turnsSinceLastCrisis?: number;
+  lastCrisisId?: string;
   activeDecisionId?: string;
   activeDecisionVotesCount?: number;
   neighborhoodDecision?: NeighborhoodDecision | null;
+  activeWeatherEvent?: GameEngineState['activeWeatherEvent'];
+  turnsSinceLastWeatherEvent?: number;
+  lastWeatherKind?: GameEngineState['lastWeatherKind'];
+  weatherEventFrequencyMultiplier?: number;
+  weatherMinCooldownTurns?: number;
   recentLogs?: GameLogEntry[];
   recentChats?: CooperativeChatMessage[];
 }
@@ -4633,6 +4640,11 @@ export function useCommonspolyGame() {
 
   const hydrateMultiplayerState = useCallback(
     (remote: RemoteMultiplayerStatePayload) => {
+      if (remote.lastWeatherKind !== undefined)
+        lastWeatherKindRef.current = remote.lastWeatherKind ?? null;
+      if (remote.lastCrisisId !== undefined)
+        lastCrisisIdRef.current = remote.lastCrisisId || null;
+
       setState(prev => {
         const nextTiles = prev.tiles.map(tile => {
           const remoteState = remote.tileStates[String(tile.id)];
@@ -4732,7 +4744,38 @@ export function useCommonspolyGame() {
           weatherIntensity:
             remote.weatherIntensity !== undefined ? remote.weatherIntensity : prev.weatherIntensity,
           activeCrisis: nextCrisis,
+          turnsSinceLastCrisis:
+            remote.turnsSinceLastCrisis !== undefined ? remote.turnsSinceLastCrisis : prev.turnsSinceLastCrisis,
+          lastCrisisId:
+            remote.lastCrisisId !== undefined ? remote.lastCrisisId : prev.lastCrisisId,
           neighborhoodDecision: nextDecision,
+          activeWeatherEvent:
+            remote.activeWeatherEvent !== undefined ? remote.activeWeatherEvent : prev.activeWeatherEvent,
+          turnsSinceLastWeatherEvent:
+            remote.turnsSinceLastWeatherEvent !== undefined
+              ? remote.turnsSinceLastWeatherEvent
+              : prev.turnsSinceLastWeatherEvent,
+          lastWeatherKind:
+            remote.lastWeatherKind !== undefined ? remote.lastWeatherKind : prev.lastWeatherKind,
+          weatherAdvancedConfig:
+            remote.weatherEventFrequencyMultiplier !== undefined ||
+            remote.weatherMinCooldownTurns !== undefined
+              ? {
+                  ...(prev.weatherAdvancedConfig ?? {
+                    eventFrequencyMultiplier: 1,
+                    minCooldownTurns: 2,
+                    particleDensityScale: 1,
+                    atmosphereImpactScale: 1,
+                    hudOverlayOpacity: 0.85
+                  }),
+                  eventFrequencyMultiplier:
+                    remote.weatherEventFrequencyMultiplier ??
+                    prev.weatherAdvancedConfig?.eventFrequencyMultiplier ?? 1,
+                  minCooldownTurns:
+                    remote.weatherMinCooldownTurns ??
+                    prev.weatherAdvancedConfig?.minCooldownTurns ?? 2
+                }
+              : prev.weatherAdvancedConfig,
           setupConfig: prev.setupConfig
             ? {
                 ...prev.setupConfig,
