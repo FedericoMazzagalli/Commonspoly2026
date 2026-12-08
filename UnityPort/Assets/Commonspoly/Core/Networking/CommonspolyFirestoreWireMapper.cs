@@ -73,9 +73,28 @@ namespace Commonspoly.Core.Networking
                 throw new ArgumentException("Firestore room snapshots require between one and three speculators.", nameof(snapshot));
             if (snapshot.TileStates == null || snapshot.TileStates.Count != TileStateCount)
                 throw new ArgumentException("Firestore room snapshots require exactly forty tile states.", nameof(snapshot));
-            if (room.MemberUids == null || room.MemberUids.Count > 4 ||
-                room.Members == null || room.Members.Count > 4)
-                throw new ArgumentException("Firestore rooms support at most four members.", nameof(room));
+            if (room.MemberUids == null || room.MemberUids.Count < 1 || room.MemberUids.Count > 4 ||
+                room.Members == null || room.Members.Count != room.MemberUids.Count)
+                throw new ArgumentException("Firestore room membership requires one to four matching member UIDs and member records.", nameof(room));
+            if (room.MaxPlayers < 2 || room.MaxPlayers > 4 || room.MemberUids.Count > room.MaxPlayers)
+                throw new ArgumentException("Firestore room capacity must be between two and four and cannot be exceeded.", nameof(room));
+            if (string.IsNullOrWhiteSpace(room.RoomCode) || room.RoomCode.Length < 4 ||
+                room.RoomCode.Length > 8 || !IsUpperAlphaNumeric(room.RoomCode))
+                throw new ArgumentException("Firestore room code must contain four to eight uppercase letters or digits.", nameof(room));
+            if (!IsValidWireId(room.HostUid) || !room.MemberUids.Contains(room.HostUid))
+                throw new ArgumentException("Firestore room host must be a valid ID included in room membership.", nameof(room));
+            for (int i = 0; i < room.MemberUids.Count; i++)
+            {
+                if (!IsValidWireId(room.MemberUids[i]) || room.Members[i] == null ||
+                    room.Members[i].Uid != room.MemberUids[i])
+                    throw new ArgumentException("Firestore member records must match the ordered member UID list.", nameof(room));
+            }
+            for (int i = 0; i < snapshot.Players.Count; i++)
+                if (snapshot.Players[i] == null)
+                    throw new ArgumentException("Firestore player summaries cannot contain null entries.", nameof(snapshot));
+            for (int i = 0; i < snapshot.Speculators.Count; i++)
+                if (snapshot.Speculators[i] == null)
+                    throw new ArgumentException("Firestore speculator summaries cannot contain null entries.", nameof(snapshot));
 
             var fields = ToRoomDescriptorFields(room);
             var stateFields = ToRoomSnapshotFields(snapshot);
@@ -313,6 +332,30 @@ namespace Commonspoly.Core.Networking
                 case NetworkRoomStatus.Finished: return "FINISHED";
                 default: return "WAITING";
             }
+        }
+
+        private static bool IsValidWireId(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length > 128) return false;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char ch = value[i];
+                if (!(ch >= 'a' && ch <= 'z') && !(ch >= 'A' && ch <= 'Z') &&
+                    !(ch >= '0' && ch <= '9') && ch != '_' && ch != '-')
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsUpperAlphaNumeric(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                char ch = value[i];
+                if (!(ch >= 'A' && ch <= 'Z') && !(ch >= '0' && ch <= '9'))
+                    return false;
+            }
+            return true;
         }
 
         private static int Clamp(int value, int min, int max)
