@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **245 casos NUnit declarados** (incluye los 9 casos parametrizados) (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **246 casos NUnit declarados** (incluye los 9 casos parametrizados) (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
@@ -90,7 +90,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - `Core/Networking/CommonspolyFirestoreActionMutations.cs`: construye documentos de acción con los ocho campos admitidos por Firestore, `processed=false` y timestamp de servidor; valida UID, host epoch, ronda, alias, tipo y límite de 180 caracteres.
 - `Core/Networking/CommonspolyFirestoreActionBatchMapper.cs`: valida lotes de hasta 25 acciones, descarta documentos ya procesados y ordena pendientes por `createdAt` ascendente con desempate por ID.
 - `Tests/Editor/CommonspolyFirestoreActionMutationsTests.cs`: seis casos declarados para esquema de creación, UID/host/alias/ronda, duplicados, límites y confirmación exclusiva del anfitrión.
-- `Tests/Editor/CommonspolyFirestoreActionQueueServiceTests.cs`: cuatro casos declarados para envío transaccional, documentos duplicados, confirmación del anfitrión y rechazo de doble ACK.
+- `Tests/Editor/CommonspolyFirestoreActionQueueServiceTests.cs`: cinco casos declarados para envío transaccional, documentos duplicados, confirmación del anfitrión, rechazo de doble ACK y propagación de errores del runner.
 - `Tests/Editor/CommonspolyFirestoreActionBatchMapperTests.cs`: cuatro casos declarados para orden estable, filtrado de procesadas, límite de lote y rechazo de documentos malformados.
 - `Core/Networking/CommonspolyFirestoreRoomTransactionService.cs`: coordina publicación de snapshots, heartbeat y takeover leyendo el documento actual dentro del contrato de transacción; aborta ante versión obsoleta, autoridad incorrecta o snapshot ausente. `ICommonspolyFirestoreRoomTransactionRunner` fija el contrato que el driver Firebase real debe cumplir, incluida la traducción recursiva del marcador a `FieldValue.ServerTimestamp` y el reintento ante conflictos.
 - `Tests/Editor/CommonspolyFirestoreRoomTransactionServiceTests.cs`: siete casos declarados para publicación basada en lectura transaccional reciente, rechazo de versión avanzada, heartbeat con timestamps del servidor, takeover desde el documento actual, recuperación en lobby con un solo personaje y propagación de fallos del runner.
