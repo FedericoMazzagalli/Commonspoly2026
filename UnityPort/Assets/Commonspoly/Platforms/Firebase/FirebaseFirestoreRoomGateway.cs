@@ -347,6 +347,7 @@ namespace Commonspoly.Platforms.Firebase
             }
 
             string roomId = _activeRoomId;
+            int operation = ++_roomOperationVersion;
             TransactRoom(roomId,
                 (NetworkRoomDescriptor room, out Dictionary<string, object> patch, out string rejection) =>
                     CommonspolyFirestoreRoomMutations.TryBuildLeaveUpdate(
@@ -354,6 +355,11 @@ namespace Commonspoly.Platforms.Firebase
                 "FIRESTORE_LEAVE_ROOM_FAILED",
                 (success, error) =>
                 {
+                    // A later create/join operation owns the gateway now. Do not
+                    // let this stale leave callback tear down its fresh listeners.
+                    if (_disposed || operation != _roomOperationVersion)
+                        return;
+
                     StopRoomListeners();
                     _activeRoomId = null;
                     _currentRoom = null;
