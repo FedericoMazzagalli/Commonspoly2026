@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using Commonspoly.Core.Networking;
+using NUnit.Framework;
+
+namespace Commonspoly.Tests
+{
+    public sealed class CommonspolyFirestoreWireMapperTests
+    {
+        private static NetworkGameSnapshot Snapshot()
+        {
+            return new NetworkGameSnapshot
+            {
+                RoomId = "room_ABCD23",
+                HostUid = "host-1",
+                StateVersion = 9,
+                Status = NetworkRoomStatus.Playing,
+                Round = 3,
+                ActivePlayerIndex = 1,
+                Phase = "PLAYER_TURN_READY",
+                CurrentDiceRoll = 4,
+                ActiveModal = "NONE",
+                WeatherMode = "RAIN",
+                WeatherIntensityPercent = 75,
+                Players = new List<NetworkPlayerSummary>
+                {
+                    new NetworkPlayerSummary
+                    {
+                        Id = "soraya", Name = "Soraya", Color = "#12ABEF",
+                        Controller = "BOT", Care = 2, Occupy = 3, Share = 4, Regenerate = 5,
+                        NeighborhoodReputation = 30, Wellness = 8, Legitimacy = 7,
+                        Position = 11, IsDetained = true, DetentionRoundsLeft = 2,
+                        InAgora = true, RoundsInAgora = 3
+                    }
+                },
+                Speculators = new List<NetworkSpeculatorSummary>
+                {
+                    new NetworkSpeculatorSummary { Id = 2, Name = "Fondo", Position = 14, Color = "#AA2233" }
+                },
+                TileStates = new List<string> { "PRIVATE", "PUBLIC", "COMMON" }
+            };
+        }
+
+        [Test]
+        public void Snapshot_UsesOriginalFirestoreRoomFieldNamesAndValues()
+        {
+            var fields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(Snapshot());
+
+            Assert.AreEqual("host-1", fields["hostUid"]);
+            Assert.AreEqual("PLAYING", fields["status"]);
+            Assert.AreEqual(9, fields["stateVersion"]);
+            Assert.AreEqual(3, fields["round"]);
+            Assert.AreEqual(4, fields["currentDiceRoll"]);
+            Assert.AreEqual(75, fields["weatherIntensityPct"]);
+            Assert.IsTrue(fields.ContainsKey("playersSummary"));
+            Assert.IsTrue(fields.ContainsKey("speculatorsSummary"));
+            Assert.IsTrue(fields.ContainsKey("tileStates"));
+            Assert.IsFalse(fields.ContainsKey("weatherIntensityPercent"));
+            Assert.IsFalse(fields.ContainsKey("createdAt"));
+            Assert.IsFalse(fields.ContainsKey("updatedAt"));
+        }
+
+        [Test]
+        public void Snapshot_MapsNestedPlayerSkillsAndTileStates()
+        {
+            var fields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(Snapshot());
+            var players = (List<Dictionary<string, object>>)fields["playersSummary"];
+            var player = players[0];
+            var skills = (Dictionary<string, object>)player["skills"];
+            var tiles = (List<string>)fields["tileStates"];
+
+            Assert.AreEqual("BOT", player["controller"]);
+            Assert.AreEqual(5, skills["regenerate"]);
+            Assert.AreEqual(20, player["neighborhoodReputation"]);
+            Assert.AreEqual(true, player["isDetained"]);
+            Assert.AreEqual(40, tiles.Count);
+            Assert.AreEqual("PRIVATE", tiles[0]);
+            Assert.AreEqual("PUBLIC", tiles[1]);
+            Assert.AreEqual("COMMON", tiles[2]);
+            Assert.AreEqual("NONE", tiles[39]);
+        }
+
+        [Test]
+        public void Action_UsesOriginalActionDocumentSchema()
+        {
+            var action = new NetworkActionEnvelope
+            {
+                ActionId = "act_1", RoomId = "room_ABCD23", Uid = "guest-1",
+                HostUid = "host-1", DisplayAlias = "Activista Uno",
+                TargetRound = 2, Kind = NetworkActionKind.StayAgora, PayloadJson = ""
+            };
+
+            var fields = CommonspolyFirestoreWireMapper.ToActionFields(action);
+
+            Assert.AreEqual("guest-1", fields["uid"]);
+            Assert.AreEqual("host-1", fields["hostUid"]);
+            Assert.AreEqual("Activista Uno", fields["displayAlias"]);
+            Assert.AreEqual("STAY_AGORA", fields["actionType"]);
+            Assert.AreEqual("", fields["payloadText"]);
+            Assert.AreEqual(2, fields["targetRound"]);
+            Assert.AreEqual(false, fields["processed"]);
+            Assert.IsFalse(fields.ContainsKey("actionId"));
+            Assert.IsFalse(fields.ContainsKey("createdAt"));
+        }
+
+        [Test]
+        public void Member_MapsOnlyTheFiveOriginalMemberFields()
+        {
+            var fields = CommonspolyFirestoreWireMapper.ToMemberFields(new NetworkMemberInfo
+            {
+                Uid = "user-1", DisplayAlias = "Federico", CharacterId = "marcos",
+                Ready = true, IsHost = true, Connected = false, LastSeenAtUnixMilliseconds = 123
+            });
+
+            Assert.AreEqual(5, fields.Count);
+            Assert.AreEqual("user-1", fields["uid"]);
+            Assert.AreEqual(true, fields["ready"]);
+            Assert.IsFalse(fields.ContainsKey("connected"));
+        }
+
+        [Test]
+        public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
+        {
+            var action = new NetworkActionEnvelope
+            {
+                ActionId = "act_1", Uid = "guest", HostUid = "host",
+                PayloadJson = new string('x', 181)
+            };
+            Assert.Throws<ArgumentException>(() => CommonspolyFirestoreWireMapper.ToActionFields(action));
+            action.PayloadJson = "";
+            action.Uid = "";
+            Assert.Throws<ArgumentException>(() => CommonspolyFirestoreWireMapper.ToActionFields(action));
+        }
+    }
+}
