@@ -154,6 +154,13 @@ namespace Commonspoly.Tests
             var snapshot = CreateSnapshot(source, room);
             snapshot.ActiveDecisionId = "nd_round_1";
             snapshot.ActiveDecisionVotesCount = 2;
+            snapshot.HasActiveDecisionVoteDetails = true;
+            snapshot.ActiveDecisionVoterIds = new List<string>
+            {
+                source.Players[0].Id, source.Players[1].Id
+            };
+            snapshot.ActiveDecisionTrustAccumulated = 1.5;
+            snapshot.ActiveDecisionRequiredTrust = 2.0;
             snapshot.ActiveModal = "NEIGHBORHOOD_DECISION";
 
             GameState updated;
@@ -163,8 +170,89 @@ namespace Commonspoly.Tests
                 out updated, out rejection, out warnings), rejection);
 
             Assert.AreEqual("nd_round_1", updated.NeighborhoodDecision.Id);
-            Assert.AreEqual(2, updated.NeighborhoodDecision.VotesCast.Count);
-            Assert.IsTrue(warnings.Any(w => w == "NEIGHBORHOOD_VOTE_IDENTITIES_NOT_INCLUDED_IN_SNAPSHOT"));
+            CollectionAssert.AreEqual(snapshot.ActiveDecisionVoterIds, updated.NeighborhoodDecision.VotesCast);
+            Assert.AreEqual(1.5, updated.NeighborhoodDecision.TrustAccumulated, 0.0001);
+            Assert.AreEqual(2.0, updated.NeighborhoodDecision.RequiredTrust, 0.0001);
+            Assert.IsFalse(warnings.Any(w => w == "NEIGHBORHOOD_VOTE_IDENTITIES_AND_TRUST_NOT_INCLUDED_IN_SNAPSHOT"));
+        }
+
+        [Test]
+        public void Apply_RehydratesCompleteDynamicWeatherEventAndCooldownState()
+        {
+            var source = CreateState();
+            source.TurnsSinceLastWeatherEvent = 3;
+            source.LastWeatherKind = DynamicWeatherEventKind.SolarBloom;
+            source.TurnsSinceLastCrisis = 2;
+            source.LastCrisisId = "crisis_water_stress";
+            source.WeatherAdvancedConfig.EventFrequencyMultiplier = 1.4;
+            source.WeatherAdvancedConfig.MinCooldownTurns = 4;
+            source.ActiveWeatherEvent = new DynamicWeatherEvent
+            {
+                Id = "weather_heatwave_3_41",
+                Kind = DynamicWeatherEventKind.Heatwave,
+                WeatherType = WeatherType.Drought,
+                Title = "Ola de Calor Urbano",
+                Description = "Impacto climático en nodos urbanos",
+                AlertMessage = "Se activó una ola de calor",
+                AffectedTileIds = new List<int> { 2, 3, 4 },
+                AffectedTileNames = new List<string> { "Hospital", "Centro", "Cooperativa" },
+                AffectedGoodTypes = new List<GoodType> { GoodType.Urban, GoodType.Health },
+                UnlockCostDelta = 2,
+                ResourceYieldDelta = -1,
+                TurnsRemaining = 2,
+                TotalTurns = 3,
+                Severity = DynamicWeatherSeverity.Hazard,
+                TriggeredAtRound = 2
+            };
+
+            var room = CreateRoom(source);
+            var snapshot = CreateSnapshot(source, room);
+
+            GameState updated;
+            string rejection;
+            IList<string> warnings;
+            Assert.IsTrue(CommonspolySnapshotApplier.TryApply(source, room, snapshot,
+                out updated, out rejection, out warnings), rejection);
+
+            Assert.IsNotNull(updated.ActiveWeatherEvent);
+            Assert.AreEqual("weather_heatwave_3_41", updated.ActiveWeatherEvent.Id);
+            Assert.AreEqual(DynamicWeatherEventKind.Heatwave, updated.ActiveWeatherEvent.Kind);
+            CollectionAssert.AreEqual(new[] { 2, 3, 4 }, updated.ActiveWeatherEvent.AffectedTileIds);
+            CollectionAssert.AreEqual(new[] { GoodType.Urban, GoodType.Health }, updated.ActiveWeatherEvent.AffectedGoodTypes);
+            Assert.AreEqual(2, updated.ActiveWeatherEvent.UnlockCostDelta);
+            Assert.AreEqual(-1, updated.ActiveWeatherEvent.ResourceYieldDelta);
+            Assert.AreEqual(2, updated.ActiveWeatherEvent.TurnsRemaining);
+            Assert.AreEqual(3, updated.TurnsSinceLastWeatherEvent);
+            Assert.AreEqual(DynamicWeatherEventKind.SolarBloom, updated.LastWeatherKind);
+            Assert.AreEqual(2, updated.TurnsSinceLastCrisis);
+            Assert.AreEqual("crisis_water_stress", updated.LastCrisisId);
+            Assert.AreEqual(1.4, updated.WeatherAdvancedConfig.EventFrequencyMultiplier, 0.0001);
+            Assert.AreEqual(4, updated.WeatherAdvancedConfig.MinCooldownTurns);
+            Assert.IsFalse(warnings.Any(w => w == "DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_SNAPSHOT"));
+        }
+
+        [Test]
+        public void Apply_LegacySnapshotUsesExplicitWeatherAndVoteWarnings()
+        {
+            var source = CreateState();
+            source.ActiveWeatherEvent = new DynamicWeatherEvent { Id = "local_weather" };
+            var room = CreateRoom(source);
+            var snapshot = CreateSnapshot(source, room);
+            snapshot.HasActiveWeatherEventDetails = false;
+            snapshot.HasActiveDecisionVoteDetails = false;
+            snapshot.ActiveDecisionId = "nd_legacy";
+            snapshot.ActiveDecisionVotesCount = 1;
+            snapshot.ActiveDecisionVoterIds.Clear();
+
+            GameState updated;
+            string rejection;
+            IList<string> warnings;
+            Assert.IsTrue(CommonspolySnapshotApplier.TryApply(source, room, snapshot,
+                out updated, out rejection, out warnings), rejection);
+
+            Assert.IsNull(updated.ActiveWeatherEvent);
+            Assert.IsTrue(warnings.Any(w => w == "DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_LEGACY_SNAPSHOT"));
+            Assert.IsTrue(warnings.Any(w => w == "NEIGHBORHOOD_VOTE_IDENTITIES_AND_TRUST_NOT_INCLUDED_IN_SNAPSHOT"));
         }
 
         [Test]
