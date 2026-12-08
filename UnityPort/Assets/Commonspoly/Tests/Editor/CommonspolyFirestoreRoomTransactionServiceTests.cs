@@ -174,6 +174,33 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ClaimHost_SupportsWaitingRoomWithOnlyTheCreatorPlayer()
+        {
+            var room = CreateRoom();
+            room.Status = NetworkRoomStatus.Waiting;
+            room.StateVersion = 1;
+            room.Round = 1;
+            var snapshot = CreateSnapshot(room);
+            snapshot.Players.RemoveAt(1);
+            var runner = new FakeTransactionRunner
+            {
+                RoomFields = CreateRoomDocument(room, snapshot)
+            };
+            var service = new CommonspolyFirestoreRoomTransactionService(runner);
+            bool success = false;
+            string error = null;
+
+            service.ClaimHost(room.RoomId, "guest",
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual("guest", runner.LastUpdate["hostUid"]);
+            var players = (List<Dictionary<string, object>>)runner.LastUpdate["playersSummary"];
+            Assert.AreEqual(1, players.Count);
+            Assert.AreEqual("BOT", players[0]["controller"]);
+        }
+
+        [Test]
         public void ClaimHost_AbortsWhenTheLatestSnapshotIsMissingOrStale()
         {
             var room = CreateRoom();
