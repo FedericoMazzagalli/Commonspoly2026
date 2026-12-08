@@ -115,6 +115,65 @@ namespace Commonspoly.Core.Rules
             return ResolveArrival(next);
         }
 
+        /// <summary>
+        /// Resolves the original online "TRY_AGORA" action: the active participant
+        /// enters the central Agora when the collective legitimacy and access rules allow it.
+        /// </summary>
+        public static RuleResult TryEnterAgora(GameState source)
+        {
+            if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
+            if (source.Phase != GamePhase.PlayerTurnReady || source.ActivePlayer == null)
+                return RuleResult.Fail("INVALID_PHASE", "No hay un turno listo para entrar al Ágora.", source);
+
+            var player = source.ActivePlayer;
+            if (player.IsDetained)
+                return RuleResult.Fail("PLAYER_DETAINED", "Una persona detenida no puede entrar al Ágora.", source);
+            if (player.InAgora || player.Position == 100)
+                return RuleResult.Fail("PLAYER_ALREADY_IN_AGORA", "La persona ya está en el Ágora Central.", source);
+
+            var totalLegitimacy = source.Players.Sum(p => p.Legitimacy);
+            var requiredLegitimacy = source.Players.Count * 10;
+            if (totalLegitimacy < requiredLegitimacy)
+                return RuleResult.Fail("INSUFFICIENT_COLLECTIVE_LEGITIMACY",
+                    "La legitimidad colectiva es insuficiente (" + totalLegitimacy + "/" + requiredLegitimacy + ").", source);
+
+            if (source.Ruleset == RulesetMode.Official &&
+                !BoardInitializationRules.IsAgoraEntryOrColumnTile(player.Position))
+                return RuleResult.Fail("NOT_AGORA_ACCESS_TILE",
+                    "En las reglas oficiales hay que alcanzar una casilla de acceso al Ágora.", source);
+
+            var hasNonCommonGoods = source.Tiles.Any(t =>
+                (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
+                t.State != GoodState.Common);
+            var someoneAlreadyInside = source.Players.Any(p => p.InAgora || p.Position == 100);
+            if (!hasNonCommonGoods || (!someoneAlreadyInside && source.Round < 4))
+                return RuleResult.Fail("AGORA_SHORTCUT_NOT_AVAILABLE",
+                    "Todavía no se cumplen las condiciones colectivas para entrar al Ágora.", source);
+
+            var next = source.DeepClone();
+            next.ActivePlayer.Position = 100;
+            next.ActivePlayer.InAgora = true;
+            next.ActivePlayer.RoundsInAgora = 1;
+
+            var insideCount = next.Players.Count(p => p.InAgora || p.Position == 100);
+            if (insideCount >= 3)
+            {
+                foreach (var participant in next.Players)
+                {
+                    participant.Position = 100;
+                    participant.InAgora = true;
+                    if (participant.RoundsInAgora <= 0) participant.RoundsInAgora = 1;
+                }
+                next.PendingAgoraVote = true;
+                next.Phase = GamePhase.AgoraCouncil;
+                return RuleResult.Ok(
+                    "¡Insurrección colectiva! Tres participantes alcanzaron el Ágora; la comunidad puede elegir qué categoría comunalizar.",
+                    next);
+            }
+
+            return TurnCycleRules.AdvancePlayer(next);
+        }
+
         /// <summary>Chooses the category with the most not-yet-common goods; ties keep the first source order.</summary>
         public static GoodType ChooseBestCategory(GameState state)
         {
