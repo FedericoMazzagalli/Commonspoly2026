@@ -172,6 +172,111 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void NewHostRecoversLastAuthoritativeSnapshotBeforePublishingAfterTakeover()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.StateVersion = 4;
+                room.Round = 1;
+                room.HostHeartbeatAtUnixMilliseconds = 1000;
+                network.SetRoomDescriptor(room);
+
+                var root = new GameObject("CommonspolyHostTakeoverRecoveryTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+
+                    var snapshot = CreateSnapshot("carolina");
+                    snapshot.Players[0].Wellness = 13;
+                    string rejection;
+                    Assert.IsTrue(network.TryAcceptSnapshot(snapshot, out rejection), rejection);
+
+                    var migratedRoom = CreateRoom();
+                    migratedRoom.HostUid = "guest";
+                    migratedRoom.StateVersion = snapshot.StateVersion;
+                    migratedRoom.Round = snapshot.Round;
+                    migratedRoom.ActivePlayerIndex = snapshot.ActivePlayerIndex;
+                    migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
+                    migratedRoom.Members[0].IsHost = false;
+                    migratedRoom.Members[1].IsHost = true;
+                    transport.PushRoom(migratedRoom);
+
+                    // The room switches authority before the queued guest snapshot has
+                    // been applied on Unity's main thread. The successor must hydrate it
+                    // instead of publishing an empty or stale local state.
+                    bridge.SendMessage("Update");
+
+                    Assert.IsTrue(network.IsHost);
+                    Assert.IsNotNull(transport.PublishedSnapshot);
+                    Assert.AreEqual(snapshot.StateVersion + 1, transport.PublishedSnapshot.StateVersion);
+                    Assert.AreEqual("guest", transport.PublishedSnapshot.HostUid);
+                    Assert.AreEqual(13, game.State.Players[0].Wellness);
+                    Assert.AreEqual(13, transport.PublishedSnapshot.Players[0].Wellness);
+                    Assert.AreEqual(snapshot.StateVersion + 1, network.Room.StateVersion);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void NewHostDoesNotPublishWhenRecoverySnapshotIsBehindRoomVersion()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.StateVersion = 4;
+                room.Round = 1;
+                room.HostHeartbeatAtUnixMilliseconds = 1000;
+                network.SetRoomDescriptor(room);
+
+                var root = new GameObject("CommonspolyHostTakeoverVersionGapTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    string failure = null;
+                    bridge.ActionRejected += (id, reason) => failure = reason;
+                    bridge.Initialize(network, game);
+
+                    var snapshot = CreateSnapshot("carolina");
+                    string snapshotRejection;
+                    Assert.IsTrue(network.TryAcceptSnapshot(snapshot, out snapshotRejection), snapshotRejection);
+
+                    var migratedRoom = CreateRoom();
+                    migratedRoom.HostUid = "guest";
+                    migratedRoom.StateVersion = snapshot.StateVersion + 1;
+                    migratedRoom.Round = snapshot.Round;
+                    migratedRoom.ActivePlayerIndex = snapshot.ActivePlayerIndex;
+                    migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
+                    migratedRoom.Members[0].IsHost = false;
+                    migratedRoom.Members[1].IsHost = true;
+                    transport.PushRoom(migratedRoom);
+
+                    bridge.SendMessage("Update");
+
+                    Assert.IsTrue(network.IsHost);
+                    Assert.IsNull(transport.PublishedSnapshot,
+                        "A host without the exact latest authoritative version must not overwrite the room.");
+                    StringAssert.Contains("HOST_RECOVERY_SNAPSHOT_VERSION_MISMATCH", failure);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void HostAcknowledgesActionWhenAHandlerThrowsSoQueueCanContinue()
         {
             var transport = new FakeTransport();
