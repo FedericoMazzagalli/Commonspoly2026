@@ -709,6 +709,12 @@ namespace Commonspoly.Core.Networking
             return true;
         }
 
+        private static double Clamp(double value, double min, double max)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) return min;
+            return value < min ? min : value > max ? max : value;
+        }
+
         private static int Clamp(int value, int min, int max)
         {
             return value < min ? min : value > max ? max : value;
