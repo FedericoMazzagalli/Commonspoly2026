@@ -115,9 +115,24 @@ namespace Commonspoly.Tests
                 Assert.IsNull(session.Room);
 
                 var room = CreateRoom();
-                session.ConnectByRoomCode("guest", "ABCD23");
                 transport.PushRoom(room);
                 Assert.AreEqual(room.RoomId, session.Room.RoomId);
+            }
+        }
+
+        [Test]
+        public void RoomDescriptor_RejectsRoomCodeThatDoesNotMatchDocumentId()
+        {
+            using (var session = new CommonspolyNetworkSession(new FakeTransport()))
+            {
+                session.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.RoomCode = "WXYZ89";
+
+                var error = Assert.Throws<InvalidOperationException>(() => session.SetRoomDescriptor(room));
+
+                Assert.AreEqual("ROOM_CODE_ID_MISMATCH", error.Message);
+                Assert.IsNull(session.Room);
             }
         }
 
