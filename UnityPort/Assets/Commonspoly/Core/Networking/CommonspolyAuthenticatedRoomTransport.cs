@@ -263,6 +263,7 @@ namespace Commonspoly.Core.Networking
 
             _activeRoomId = room.RoomId;
             _expectedRoomCode = null;
+            LastError = null;
             RoomDescriptorReceived?.Invoke(room);
         }
 
@@ -271,7 +272,14 @@ namespace Commonspoly.Core.Networking
             if (room == null || !IsAuthenticated ||
                 !CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
                 !CommonspolyRoomLifecycleRules.IsValidRoomCode(room.RoomCode) ||
+                room.RoomCode != room.RoomId.Substring(5) ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(room.HostUid) ||
+                (room.Status != NetworkRoomStatus.Waiting &&
+                 room.Status != NetworkRoomStatus.Playing &&
+                 room.Status != NetworkRoomStatus.Finished) ||
+                room.StateVersion < 1 || room.StateVersion > 999999 ||
+                room.Round < 1 || room.Round > 20 ||
+                room.ActivePlayerIndex < 0 || room.ActivePlayerIndex > 7 ||
                 room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers ||
                 room.MemberUids == null || room.MemberUids.Count < 1 ||
                 room.MemberUids.Count > room.MaxPlayers ||
