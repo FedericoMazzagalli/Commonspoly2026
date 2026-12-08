@@ -67,7 +67,8 @@ namespace Commonspoly.Core.Networking
             if (!Enum.IsDefined(typeof(NetworkRoomStatus), snapshot.Status))
                 return Reject("UNKNOWN_ROOM_STATUS", out rejection);
             if ((snapshot.Status == NetworkRoomStatus.Finished) != (phase == GamePhase.GameOver) ||
-                (phase == GamePhase.GameOver && gameResult == GameResult.None))
+                (phase == GamePhase.GameOver && gameResult == GameResult.None) ||
+                (snapshot.Status == NetworkRoomStatus.Playing && gameResult != GameResult.None))
                 return Reject("GAME_RESULT_STATUS_MISMATCH", out rejection);
             if (room.Round != snapshot.Round || room.ActivePlayerIndex != snapshot.ActivePlayerIndex ||
                 room.StateVersion != snapshot.StateVersion || room.Status != snapshot.Status)
