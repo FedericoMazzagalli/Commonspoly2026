@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Commonspoly.Core.Domain;
 using Commonspoly.Core.Networking;
+using Commonspoly.Core.Rules;
 using Commonspoly.Presentation;
 using NUnit.Framework;
 using UnityEngine;
@@ -47,6 +49,8 @@ namespace Commonspoly.Tests
                 Round = 2,
                 ActivePlayerIndex = 0,
                 MaxPlayers = 4,
+                Difficulty = "EN_TRANSICION",
+                RulesetMode = "EXPANDED",
                 MemberUids = new List<string> { "host", "guest" },
                 DisconnectedUids = guestDisconnected
                     ? new List<string> { "guest" }
@@ -54,30 +58,29 @@ namespace Commonspoly.Tests
                 Members = new List<NetworkMemberInfo>
                 {
                     new NetworkMemberInfo { Uid = "host", DisplayAlias = "Host", CharacterId = "carolina", IsHost = true },
-                    new NetworkMemberInfo { Uid = "guest", DisplayAlias = "Guest", CharacterId = "soraya", IsHost = false }
+                    new NetworkMemberInfo { Uid = "guest", DisplayAlias = "Guest", CharacterId = "chelsea", IsHost = false }
                 }
             };
         }
 
         private static NetworkGameSnapshot CreateSnapshot(string activeCharacterId)
         {
-            var snapshot = new NetworkGameSnapshot
+            var otherCharacterId = activeCharacterId == "carolina" ? "chelsea" : "carolina";
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 77u,
+                Mode = GameMode.OnlineMultiplayer,
+                PlayerCount = 2,
+                SpeculatorCount = 0,
+                Ruleset = RulesetMode.Expanded,
+                SelectedCharacterIds = new List<string> { activeCharacterId, otherCharacterId }
+            });
+            var room = new NetworkRoomDescriptor
             {
                 RoomId = "room_ABCD23",
-                HostUid = "host",
-                StateVersion = 5,
-                Status = NetworkRoomStatus.Playing,
-                Round = 2,
-                ActivePlayerIndex = 0,
-                Players = new List<NetworkPlayerSummary>
-                {
-                    new NetworkPlayerSummary { Id = activeCharacterId, Controller = "HUMAN" },
-                    new NetworkPlayerSummary { Id = "soraya", Controller = "HUMAN" }
-                },
-                TileStates = new List<string>()
+                HostUid = "host"
             };
-            for (int i = 0; i < 40; i++) snapshot.TileStates.Add("COMMON");
-            return snapshot;
+            return CommonspolySnapshotMapper.Create(state, room, 5);
         }
 
         private static CommonspolyNetworkGameBridge CreateBridge(
@@ -101,7 +104,7 @@ namespace Commonspoly.Tests
                 network.Connect("guest", "room_ABCD23");
                 network.SetRoomDescriptor(CreateRoom());
                 string snapshotRejection;
-                Assert.IsTrue(network.TryAcceptSnapshot(CreateSnapshot("soraya"), out snapshotRejection), snapshotRejection);
+                Assert.IsTrue(network.TryAcceptSnapshot(CreateSnapshot("chelsea"), out snapshotRejection), snapshotRejection);
 
                 GameObject root;
                 var bridge = CreateBridge(network, out root);
@@ -165,7 +168,7 @@ namespace Commonspoly.Tests
                     string rejection;
                     Assert.IsTrue(bridge.TrySendGuestAction(NetworkActionKind.Chat, "Hola", out rejection), rejection);
                     Assert.AreEqual(NetworkActionKind.Chat, transport.LastAction.Kind);
-                    Assert.IsTrue(bridge.TrySendGuestAction(NetworkActionKind.ReclaimSeat, "soraya", out rejection), rejection);
+                    Assert.IsTrue(bridge.TrySendGuestAction(NetworkActionKind.ReclaimSeat, "chelsea", out rejection), rejection);
                     Assert.AreEqual(NetworkActionKind.ReclaimSeat, transport.LastAction.Kind);
                 }
                 finally
