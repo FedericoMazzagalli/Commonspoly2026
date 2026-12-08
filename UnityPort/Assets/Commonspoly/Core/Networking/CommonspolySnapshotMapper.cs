@@ -163,8 +163,11 @@ namespace Commonspoly.Core.Networking
                 case WeatherMode.Rain: return "RAIN";
                 case WeatherMode.Snow: return "SNOW";
                 case WeatherMode.Sunny: return "SUNNY";
-                case WeatherMode.Drought: return "DROUGHT";
-                case WeatherMode.Temperate: return "TEMPERATE";
+                // Firestore security rules intentionally allow only the four
+                // canonical wire values. Local-only weather variants collapse
+                // to AUTO so they cannot invalidate an otherwise valid room write.
+                case WeatherMode.Drought:
+                case WeatherMode.Temperate:
                 default: return "AUTO";
             }
         }
