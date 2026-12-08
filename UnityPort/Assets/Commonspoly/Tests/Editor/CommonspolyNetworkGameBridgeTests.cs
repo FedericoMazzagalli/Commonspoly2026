@@ -98,6 +98,56 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostBridgePublishesNextVersionWheneverItAttachesToPlayingRoom()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                var room = CreateRoom();
+                room.StateVersion = 5;
+                room.Round = 1;
+                room.ActivePlayerIndex = 0;
+                network.SetRoomDescriptor(room);
+
+                var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+                {
+                    Seed = 321u,
+                    Mode = GameMode.OnlineMultiplayer,
+                    PlayerCount = 2,
+                    SpeculatorCount = 0,
+                    Ruleset = RulesetMode.Expanded,
+                    SelectedCharacterIds = new List<string> { "carolina", "chelsea" }
+                });
+                var snapshot = CommonspolySnapshotMapper.Create(state, room, 5);
+
+                var root = new GameObject("CommonspolyHostSnapshotPublishTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    string rejection;
+                    System.Collections.Generic.IList<string> warnings;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(room, snapshot,
+                        out rejection, out warnings), rejection);
+
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsNotNull(transport.PublishedSnapshot);
+                    Assert.AreEqual(6, transport.PublishedSnapshot.StateVersion);
+                    Assert.AreEqual("host", transport.PublishedSnapshot.HostUid);
+                    Assert.AreEqual("room_ABCD23", transport.PublishedSnapshot.RoomId);
+                    Assert.AreEqual(6, network.Room.StateVersion);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void GuestCanSubmitTurnActionOnlyWhenTheirCharacterIsActive()
         {
             var transport = new FakeTransport();
