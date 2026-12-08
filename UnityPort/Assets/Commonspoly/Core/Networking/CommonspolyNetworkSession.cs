@@ -114,6 +114,13 @@ namespace Commonspoly.Core.Networking
                 return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId))
                 return Reject("INVALID_ROOM_ID", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(room.RoomCode) ||
+                room.RoomCode != room.RoomId.Substring(5))
+                return Reject("ROOM_CODE_ID_MISMATCH", out rejection);
+            if (room.Status != NetworkRoomStatus.Waiting &&
+                room.Status != NetworkRoomStatus.Playing &&
+                room.Status != NetworkRoomStatus.Finished)
+                return Reject("INVALID_ROOM_STATUS", out rejection);
             if (!string.IsNullOrEmpty(_requestedRoomId) && room.RoomId != _requestedRoomId)
                 return Reject("ROOM_ID_MISMATCH", out rejection);
             if (!string.IsNullOrEmpty(_requestedRoomCode) &&
