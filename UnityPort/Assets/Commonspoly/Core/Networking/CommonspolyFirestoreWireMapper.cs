@@ -35,7 +35,7 @@ namespace Commonspoly.Core.Networking
                 { "activeModal", Limit(snapshot.ActiveModal, 32, "NONE") },
                 { "currentGlobalCardId", Limit(snapshot.CurrentGlobalCardId, 64, string.Empty) },
                 { "currentSituationCardId", Limit(snapshot.CurrentSituationCardId, 64, string.Empty) },
-                { "weatherMode", Limit(snapshot.WeatherMode, 16, "AUTO") },
+                { "weatherMode", NormalizeWeatherMode(snapshot.WeatherMode) },
                 { "weatherIntensityPct", Clamp(snapshot.WeatherIntensityPercent, 20, 100) },
                 { "activeCrisisId", Limit(snapshot.ActiveCrisisId, 64, string.Empty) },
                 { "activeCrisisTurns", Clamp(snapshot.ActiveCrisisTurns, 0, 20) },
@@ -45,7 +45,7 @@ namespace Commonspoly.Core.Networking
                 { "playersSummary", MapPlayers(snapshot.Players) },
                 { "speculatorsSummary", MapSpeculators(snapshot.Speculators) },
                 { "tileStates", MapTileStates(snapshot.TileStates) },
-                { "gameResult", Limit(snapshot.GameResult, 16, "NONE") },
+                { "gameResult", NormalizeGameResult(snapshot.GameResult) },
                 { "gameResultDetails", Limit(snapshot.GameResultDetails, 240, string.Empty) }
             };
             return fields;
@@ -111,8 +111,8 @@ namespace Commonspoly.Core.Networking
                 { "hostUid", room.HostUid },
                 { "status", StatusToWire(room.Status) },
                 { "isPublic", room.IsPublic },
-                { "difficulty", Limit(room.Difficulty, 24, "EN_TRANSICION") },
-                { "rulesetMode", Limit(room.RulesetMode, 16, "EXPANDED") },
+                { "difficulty", NormalizeDifficulty(room.Difficulty) },
+                { "rulesetMode", NormalizeRulesetMode(room.RulesetMode) },
                 { "maxPlayers", Clamp(room.MaxPlayers, 2, 4) },
                 { "memberUids", memberUids },
                 { "members", members },
@@ -259,6 +259,50 @@ namespace Commonspoly.Core.Networking
                 if (!string.IsNullOrWhiteSpace(values[i]))
                     result.Add(Limit(values[i], maxLength, string.Empty));
             return result;
+        }
+
+        private static string NormalizeWeatherMode(string value)
+        {
+            switch (value)
+            {
+                case "RAIN":
+                case "SNOW":
+                case "SUNNY":
+                    return value;
+                default:
+                    return "AUTO";
+            }
+        }
+
+        private static string NormalizeGameResult(string value)
+        {
+            switch (value)
+            {
+                case "VICTORY":
+                case "DRAW":
+                case "DEFEAT":
+                    return value;
+                default:
+                    return "NONE";
+            }
+        }
+
+        private static string NormalizeDifficulty(string value)
+        {
+            switch (value)
+            {
+                case "COMUNLANDIA":
+                case "EN_TRANSICION":
+                case "MAD_MAX":
+                    return value;
+                default:
+                    return "EN_TRANSICION";
+            }
+        }
+
+        private static string NormalizeRulesetMode(string value)
+        {
+            return value == "OFFICIAL" ? "OFFICIAL" : "EXPANDED";
         }
 
         private static string StatusToWire(NetworkRoomStatus status)
