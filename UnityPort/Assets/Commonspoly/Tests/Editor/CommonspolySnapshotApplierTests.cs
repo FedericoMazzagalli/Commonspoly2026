@@ -195,7 +195,7 @@ namespace Commonspoly.Tests
             IList<string> warnings;
             Assert.IsFalse(CommonspolySnapshotApplier.TryApply(source, room, snapshot,
                 out updated, out rejection, out warnings));
-            Assert.AreEqual("STATE_ASSIGNED_TO_NON_RESOURCE_TILE", rejection);
+            Assert.AreEqual("STATE_ASSIGNED_TO_STATELESS_TILE", rejection);
         }
 
         [Test]
