@@ -18,6 +18,8 @@ namespace Commonspoly.Tests
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public NetworkActionEnvelope LastAction;
             public NetworkGameSnapshot PublishedSnapshot;
+            public Action<IList<NetworkRoomAction>> PendingActionsCallback;
+            public readonly List<string> ProcessedActionIds = new List<string>();
 
             public void Connect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { }
@@ -31,8 +33,11 @@ namespace Commonspoly.Tests
             {
                 completed?.Invoke(new List<NetworkRoomDescriptor>());
             }
-            public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { }
-            public void MarkActionProcessed(string actionId) { }
+            public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions)
+            {
+                PendingActionsCallback = onActions;
+            }
+            public void MarkActionProcessed(string actionId) { ProcessedActionIds.Add(actionId); }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
             public void LeaveRoom() { }
@@ -153,6 +158,58 @@ namespace Commonspoly.Tests
                     bridge.SendMessage("Update");
                     Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion,
                         "A room notification caused by publication must not trigger another publish.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void HostAcknowledgesActionWhenAHandlerThrowsSoQueueCanContinue()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                GameObject root = new GameObject("CommonspolyActionExceptionTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+                    Assert.IsNotNull(transport.PendingActionsCallback,
+                        "The host should subscribe to pending room actions.");
+
+                    bridge.ChatReceived += (alias, message) =>
+                    {
+                        throw new InvalidOperationException("simulated chat listener failure");
+                    };
+
+                    const string actionId = "act_chat_exception_1";
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = actionId,
+                            Uid = "guest",
+                            HostUid = "host",
+                            DisplayAlias = "Guest",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = "Hola",
+                            TargetRound = 2,
+                            Processed = false,
+                            CreatedAtUnixMilliseconds = 10
+                        }
+                    });
+
+                    bridge.SendMessage("Update");
+
+                    CollectionAssert.Contains(transport.ProcessedActionIds, actionId);
                 }
                 finally
                 {
