@@ -219,7 +219,15 @@ namespace Commonspoly.Tests
                     {
                         ActionId = "act_valid", Uid = "guest", HostUid = "host",
                         DisplayAlias = "Invitada", Kind = NetworkActionKind.RollDice,
-                        PayloadText = "", TargetRound = 2, Processed = false
+                        PayloadText = "", TargetRound = 2, Processed = false,
+                        CreatedAtUnixMilliseconds = 200
+                    },
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_earlier", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Invitada", Kind = NetworkActionKind.StayAgora,
+                        PayloadText = "", TargetRound = 2, Processed = false,
+                        CreatedAtUnixMilliseconds = 100
                     },
                     new NetworkRoomAction
                     {
@@ -242,10 +250,11 @@ namespace Commonspoly.Tests
                 });
 
                 Assert.IsNotNull(received);
-                Assert.AreEqual(1, received.Count);
-                Assert.AreEqual("act_valid", received[0].ActionId);
-                transport.PushActions(new List<NetworkRoomAction> { received[0] });
-                Assert.AreEqual(1, received.Count);
+                Assert.AreEqual(2, received.Count);
+                Assert.AreEqual("act_earlier", received[0].ActionId);
+                Assert.AreEqual("act_valid", received[1].ActionId);
+                transport.PushActions(new List<NetworkRoomAction> { received[0], received[1] });
+                Assert.AreEqual(2, received.Count);
             }
 
             using (var guestSession = new CommonspolyNetworkSession(new FakeTransport()))
