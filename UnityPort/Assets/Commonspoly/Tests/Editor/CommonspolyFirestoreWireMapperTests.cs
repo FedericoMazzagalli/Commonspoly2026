@@ -370,6 +370,29 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void RoomDescriptorReader_RestoresUtcHostHeartbeatForMigration()
+        {
+            const long expectedMilliseconds = 1760000000123L;
+            var fields = new Dictionary<string, object>
+            {
+                { "hostHeartbeatAt", DateTimeOffset.FromUnixTimeMilliseconds(expectedMilliseconds) }
+            };
+
+            var room = CommonspolyFirestoreWireMapper.FromRoomDescriptorFields("room_ABCD23", fields);
+            Assert.AreEqual(expectedMilliseconds, room.HostHeartbeatAtUnixMilliseconds);
+
+            fields["hostHeartbeatAt"] = DateTime.SpecifyKind(
+                DateTimeOffset.FromUnixTimeMilliseconds(expectedMilliseconds).UtcDateTime,
+                DateTimeKind.Unspecified);
+            room = CommonspolyFirestoreWireMapper.FromRoomDescriptorFields("room_ABCD23", fields);
+            Assert.AreEqual(expectedMilliseconds, room.HostHeartbeatAtUnixMilliseconds);
+
+            fields["hostHeartbeatAt"] = expectedMilliseconds;
+            room = CommonspolyFirestoreWireMapper.FromRoomDescriptorFields("room_ABCD23", fields);
+            Assert.AreEqual(expectedMilliseconds, room.HostHeartbeatAtUnixMilliseconds);
+        }
+
+        [Test]
         public void FirestoreActionReader_UsesDocumentIdAndParsesKnownActionKind()
         {
             var fields = new Dictionary<string, object>
