@@ -174,8 +174,14 @@ namespace Commonspoly.Core.Networking
                 return Reject("NO_ACTIVE_ROOM", out rejection);
             if (Room.Status == NetworkRoomStatus.Finished)
                 return Reject("ROOM_FINISHED", out rejection);
-            if (string.IsNullOrWhiteSpace(action.ActionId) || string.IsNullOrWhiteSpace(action.Uid))
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(action.ActionId) ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(action.Uid) ||
+                !Enum.IsDefined(typeof(NetworkActionKind), action.Kind))
                 return Reject("INVALID_ACTION_IDENTITY", out rejection);
+            if (action.DisplayAlias == null || action.DisplayAlias.Length < 1 ||
+                action.DisplayAlias.Length > 32 ||
+                action.PayloadJson == null || action.PayloadJson.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength)
+                return Reject("INVALID_ACTION_PAYLOAD", out rejection);
             if (action.RoomId != Room.RoomId || action.Uid != LocalUid)
                 return Reject("ACTION_IDENTITY_MISMATCH", out rejection);
             if (!Room.MemberUids.Contains(LocalUid))
