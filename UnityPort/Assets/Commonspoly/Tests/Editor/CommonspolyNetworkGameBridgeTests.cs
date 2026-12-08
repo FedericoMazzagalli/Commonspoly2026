@@ -139,6 +139,16 @@ namespace Commonspoly.Tests
                     Assert.AreEqual("host", transport.PublishedSnapshot.HostUid);
                     Assert.AreEqual("room_ABCD23", transport.PublishedSnapshot.RoomId);
                     Assert.AreEqual(6, network.Room.StateVersion);
+
+                    var nextSnapshot = CommonspolySnapshotMapper.Create(game.State, network.Room, 6);
+                    nextSnapshot.Players[0].Wellness = 9;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(network.Room, nextSnapshot,
+                        out rejection, out warnings), rejection);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion);
+                    Assert.AreEqual(9, transport.PublishedSnapshot.Players[0].Wellness);
+                    Assert.AreEqual(7, network.Room.StateVersion);
                 }
                 finally
                 {
