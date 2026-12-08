@@ -16,6 +16,8 @@ namespace Commonspoly.Tests
             public string JoinedRoom;
             public string JoinedRoomCode;
             public bool Connected;
+            public Action<IList<NetworkRoomAction>> PendingActionsCallback;
+            public readonly List<string> ProcessedActionIds = new List<string>();
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
@@ -24,14 +26,15 @@ namespace Commonspoly.Tests
             public void SendHostHeartbeat() { }
             public void ClaimHost(string newHostUid) { }
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
-            public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { }
-            public void MarkActionProcessed(string actionId) { }
+            public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { PendingActionsCallback = onActions; }
+            public void MarkActionProcessed(string actionId) { ProcessedActionIds.Add(actionId); }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
             public void LeaveRoom() { JoinedRoom = null; }
             public void Disconnect() { Connected = false; ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected); }
             public void Push(NetworkGameSnapshot snapshot) { SnapshotReceived?.Invoke(snapshot); }
             public void PushRoom(NetworkRoomDescriptor room) { RoomDescriptorReceived?.Invoke(room); }
+            public void PushActions(IList<NetworkRoomAction> actions) { PendingActionsCallback?.Invoke(actions); }
         }
 
         private static NetworkRoomDescriptor CreateRoom()
@@ -195,6 +198,86 @@ namespace Commonspoly.Tests
                 action.TargetRound = 1;
                 Assert.IsFalse(session.TrySubmitAction(action, out rejection));
                 Assert.AreEqual("ROUND_MISMATCH", rejection);
+            }
+        }
+
+        [Test]
+        public void PendingActions_AreHostOnlyAndFilterInvalidOrDuplicateGuestIntents()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                IList<NetworkRoomAction> received = null;
+                session.PendingActionsReceived += actions => received = actions;
+                session.SubscribeToPendingActions();
+
+                transport.PushActions(new List<NetworkRoomAction>
+                {
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_valid", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Invitada", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 2, Processed = false
+                    },
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_intruder", Uid = "intruder", HostUid = "host",
+                        DisplayAlias = "Intruso", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 2, Processed = false
+                    },
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_old_round", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Invitada", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 1, Processed = false
+                    },
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_processed", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Invitada", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 2, Processed = true
+                    }
+                });
+
+                Assert.IsNotNull(received);
+                Assert.AreEqual(1, received.Count);
+                Assert.AreEqual("act_valid", received[0].ActionId);
+                transport.PushActions(new List<NetworkRoomAction> { received[0] });
+                Assert.AreEqual(1, received.Count);
+            }
+
+            using (var guestSession = new CommonspolyNetworkSession(new FakeTransport()))
+            {
+                guestSession.Connect("guest", "room_ABCD23");
+                guestSession.SetRoomDescriptor(CreateRoom());
+                Assert.Throws<InvalidOperationException>(() => guestSession.SubscribeToPendingActions());
+            }
+        }
+
+        [Test]
+        public void CompletePendingAction_MarksOnlyDeliveredActionAndPreventsDuplicateAck()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                session.SubscribeToPendingActions();
+                var action = new NetworkRoomAction
+                {
+                    ActionId = "act_ack", Uid = "guest", HostUid = "host",
+                    DisplayAlias = "Invitada", Kind = NetworkActionKind.StayAgora,
+                    PayloadText = "", TargetRound = 2, Processed = false
+                };
+                transport.PushActions(new List<NetworkRoomAction> { action });
+
+                Assert.IsTrue(session.TryCompletePendingAction("act_ack"));
+                Assert.AreEqual(1, transport.ProcessedActionIds.Count);
+                Assert.AreEqual("act_ack", transport.ProcessedActionIds[0]);
+                Assert.IsFalse(session.TryCompletePendingAction("act_ack"));
+                Assert.AreEqual(1, transport.ProcessedActionIds.Count);
             }
         }
 
