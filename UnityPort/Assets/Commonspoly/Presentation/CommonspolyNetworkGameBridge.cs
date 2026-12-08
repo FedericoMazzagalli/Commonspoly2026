@@ -63,6 +63,7 @@ namespace Commonspoly.Presentation
             ProcessPendingSnapshot();
             ProcessHostRecovery();
             ProcessHostStateChange();
+            if (_hostRecoveryPending) return;
 
             while (true)
             {
