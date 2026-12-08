@@ -176,6 +176,8 @@ namespace Commonspoly.Core.Networking
                 return Reject("ROOM_FINISHED", out rejection);
             if (Room.Status != NetworkRoomStatus.Playing)
                 return Reject("ROOM_NOT_PLAYING", out rejection);
+            if (IsHost)
+                return Reject("HOST_ACTIONS_ARE_LOCAL", out rejection);
             if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(action.ActionId) ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(action.Uid) ||
                 !Enum.IsDefined(typeof(NetworkActionKind), action.Kind))
@@ -188,6 +190,20 @@ namespace Commonspoly.Core.Networking
                 return Reject("ACTION_IDENTITY_MISMATCH", out rejection);
             if (!Room.MemberUids.Contains(LocalUid))
                 return Reject("NOT_ROOM_MEMBER", out rejection);
+            NetworkMemberInfo localMember = null;
+            if (Room.Members != null)
+            {
+                for (int i = 0; i < Room.Members.Count; i++)
+                {
+                    if (Room.Members[i] != null && Room.Members[i].Uid == LocalUid)
+                    {
+                        localMember = Room.Members[i];
+                        break;
+                    }
+                }
+            }
+            if (localMember == null || localMember.DisplayAlias != action.DisplayAlias)
+                return Reject("DISPLAY_ALIAS_MISMATCH", out rejection);
             if (action.HostUid != Room.HostUid)
                 return Reject("HOST_EPOCH_MISMATCH", out rejection);
             if (action.TargetRound != Room.Round)
