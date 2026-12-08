@@ -17,10 +17,12 @@ namespace Commonspoly.Tests
             public event Action<NetworkConnectionState> ConnectionStateChanged;
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public NetworkActionEnvelope LastAction;
+            public NetworkGameSnapshot PublishedSnapshot;
 
             public void Connect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { }
             public void CreateRoom(NetworkRoomDescriptor room) { }
+            public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
             public void JoinRoomByCode(string roomCode) { }
             public void UpdateMemberSelection(string characterId, bool ready) { }
             public void SendHostHeartbeat() { }
