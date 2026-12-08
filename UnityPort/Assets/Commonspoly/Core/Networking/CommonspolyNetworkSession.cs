@@ -66,6 +66,82 @@ namespace Commonspoly.Core.Networking
             _transport.JoinRoom(roomId);
         }
 
+        /// <summary>
+        /// Authenticates and opens a transport connection without joining a room.
+        /// This is the entry point for a player who intends to create a new room.
+        /// </summary>
+        public void ConnectAuthenticated(string localUid)
+        {
+            ThrowIfDisposed();
+            if (_roomTransport == null)
+                throw new NotSupportedException("ROOM_TRANSPORT_REQUIRED");
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(localUid))
+                throw new ArgumentException("INVALID_LOCAL_UID", nameof(localUid));
+
+            LocalUid = localUid;
+            Room = null;
+            PreviousHostUid = null;
+            LatestSnapshot = null;
+            ClearActionCaches();
+            RoomChanged?.Invoke(null);
+            _requestedRoomId = null;
+            _requestedRoomCode = null;
+
+            var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
+            if (authenticatedTransport != null)
+                authenticatedTransport.ExpectedUid = localUid;
+
+            SetConnectionState(NetworkConnectionState.Connecting);
+            _transport.Connect();
+        }
+
+        /// <summary>
+        /// Creates a WAITING room after ConnectAuthenticated. The room descriptor
+        /// is validated locally and remains pending until the gateway returns the
+        /// authoritative Firestore room document through RoomDescriptorReceived.
+        /// </summary>
+        public bool TryCreateRoom(NetworkRoomDescriptor room, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (Room != null)
+                return Reject("ROOM_ALREADY_ACTIVE", out rejection);
+            if (room == null)
+                return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
+            if (room.HostUid != LocalUid)
+                return Reject("ROOM_HOST_MUST_MATCH_LOCAL_UID", out rejection);
+            if (room.Status != NetworkRoomStatus.Waiting ||
+                room.MemberUids == null || room.MemberUids.Count != 1 ||
+                room.MemberUids[0] != LocalUid ||
+                room.Members == null || room.Members.Count != 1 ||
+                room.Members[0] == null || room.Members[0].Uid != LocalUid ||
+                !room.Members[0].IsHost || !room.Members[0].Ready)
+                return Reject("NEW_ROOM_MUST_START_WITH_READY_CREATOR", out rejection);
+
+            if (!TryValidateRoomDescriptor(room, out rejection))
+                return false;
+
+            try
+            {
+                _requestedRoomId = room.RoomId;
+                _requestedRoomCode = null;
+                _roomTransport.CreateRoom(room);
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                _requestedRoomId = null;
+                LastError = "ROOM_CREATE_FAILED: " + exception.Message;
+                rejection = LastError;
+                return false;
+            }
+        }
+
         public void ConnectByRoomCode(string localUid, string roomCode)
         {
             ThrowIfDisposed();
