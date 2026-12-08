@@ -115,6 +115,19 @@ namespace Commonspoly.Core.Networking
                    nowUnixMilliseconds - lastHeartbeatAtUnixMilliseconds >= HeartbeatIntervalMilliseconds;
         }
 
+        public static bool IsValidMemberUid(string uid)
+        {
+            if (string.IsNullOrEmpty(uid) || uid.Length > 128) return false;
+            for (int i = 0; i < uid.Length; i++)
+            {
+                char ch = uid[i];
+                if (!(ch >= 'a' && ch <= 'z') && !(ch >= 'A' && ch <= 'Z') &&
+                    !(ch >= '0' && ch <= '9') && ch != '_' && ch != '-')
+                    return false;
+            }
+            return true;
+        }
+
         public static bool IsValidRoomId(string roomId)
         {
             return !string.IsNullOrEmpty(roomId) &&
