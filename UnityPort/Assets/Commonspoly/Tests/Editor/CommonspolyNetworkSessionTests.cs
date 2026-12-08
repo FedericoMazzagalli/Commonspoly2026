@@ -20,6 +20,7 @@ namespace Commonspoly.Tests
             public Action<IList<NetworkRoomAction>> PendingActionsCallback;
             public readonly List<string> ProcessedActionIds = new List<string>();
             public IList<string> LastDisconnectedUids;
+            public string LastClaimedHostUid;
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
@@ -27,7 +28,7 @@ namespace Commonspoly.Tests
             public void JoinRoomByCode(string roomCode) { JoinedRoomCode = roomCode; }
             public void UpdateMemberSelection(string characterId, bool ready) { }
             public void SendHostHeartbeat() { }
-            public void ClaimHost(string newHostUid) { }
+            public void ClaimHost(string newHostUid) { LastClaimedHostUid = newHostUid; }
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
             public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { PendingActionsCallback = onActions; }
             public void MarkActionProcessed(string actionId) { ProcessedActionIds.Add(actionId); }
@@ -360,6 +361,61 @@ namespace Commonspoly.Tests
                 string rejection;
                 Assert.IsFalse(hostSession.TrySubmitAction(hostAction, out rejection));
                 Assert.AreEqual("HOST_ACTIONS_ARE_LOCAL", rejection);
+            }
+        }
+
+        [Test]
+        public void TryClaimHost_RequiresExpiredHeartbeatAndWaitsForAuthoritativeRoomUpdate()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.HostHeartbeatAtUnixMilliseconds = 1000;
+                session.SetRoomDescriptor(room);
+
+                string rejection;
+                Assert.IsFalse(session.TryClaimHost(26000, out rejection));
+                Assert.AreEqual("HOST_STILL_ACTIVE", rejection);
+                Assert.IsNull(transport.LastClaimedHostUid);
+
+                Assert.IsTrue(session.TryClaimHost(26001, out rejection), rejection);
+                Assert.AreEqual("guest", transport.LastClaimedHostUid);
+                Assert.IsFalse(session.IsHost,
+                    "The client must not grant itself authority before Firestore confirms the takeover.");
+                Assert.AreEqual("host", session.Room.HostUid);
+
+                var migratedRoom = CreateRoom();
+                migratedRoom.HostUid = "guest";
+                migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
+                migratedRoom.StateVersion = 5;
+                migratedRoom.Members[0].IsHost = false;
+                migratedRoom.Members[1].IsHost = true;
+                transport.PushRoom(migratedRoom);
+
+                Assert.IsTrue(session.IsHost,
+                    "Authority changes only after the authenticated room descriptor is received.");
+                Assert.AreEqual("guest", session.Room.HostUid);
+            }
+        }
+
+        [Test]
+        public void TryClaimHost_RejectsFinishedRoom()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Finished;
+                room.HostHeartbeatAtUnixMilliseconds = 1000;
+                session.SetRoomDescriptor(room);
+
+                string rejection;
+                Assert.IsFalse(session.TryClaimHost(26001, out rejection));
+                Assert.AreEqual("ROOM_FINISHED", rejection);
+                Assert.IsNull(transport.LastClaimedHostUid);
             }
         }
 
