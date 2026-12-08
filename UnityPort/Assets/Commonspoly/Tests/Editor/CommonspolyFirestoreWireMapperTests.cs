@@ -61,6 +61,49 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CompleteRoomDocument_ContainsAllFirestoreRequiredFieldsExceptServerTimestamps()
+        {
+            var room = new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23", RoomCode = "ABCD23", HostUid = "host-1",
+                Status = NetworkRoomStatus.Waiting, IsPublic = true,
+                Difficulty = "COMUNLANDIA", RulesetMode = "OFFICIAL",
+                MaxPlayers = 4, StateVersion = 1, Round = 1, ActivePlayerIndex = 0,
+                MemberUids = new List<string> { "host-1" },
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo { Uid = "host-1", DisplayAlias = "Host", CharacterId = "carolina", Ready = true, IsHost = true }
+                }
+            };
+            var snapshot = Snapshot();
+            snapshot.RoomId = room.RoomId;
+            snapshot.HostUid = room.HostUid;
+            snapshot.StateVersion = 1;
+            snapshot.Status = NetworkRoomStatus.Playing;
+
+            var fields = CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room, snapshot);
+            string[] required =
+            {
+                "roomCode", "hostUid", "status", "isPublic", "difficulty", "rulesetMode",
+                "maxPlayers", "memberUids", "members", "disconnectedUids", "stateVersion",
+                "phase", "round", "activePlayerIndex", "currentDiceRoll", "activeModal",
+                "currentGlobalCardId", "currentSituationCardId", "weatherMode",
+                "weatherIntensityPct", "activeCrisisId", "activeCrisisTurns", "activeDecisionId",
+                "activeDecisionVotesCount", "recentChats", "playersSummary", "speculatorsSummary",
+                "tileStates", "gameResult", "gameResultDetails"
+            };
+
+            foreach (string field in required) Assert.IsTrue(fields.ContainsKey(field), "Missing: " + field);
+            Assert.AreEqual("WAITING", fields["status"]);
+            Assert.IsFalse(fields.ContainsKey("hostHeartbeatAt"));
+            Assert.IsFalse(fields.ContainsKey("createdAt"));
+            Assert.IsFalse(fields.ContainsKey("updatedAt"));
+            Assert.Throws<ArgumentException>(() =>
+                CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room,
+                    new NetworkGameSnapshot { RoomId = "room_OTHER", HostUid = "host-1", StateVersion = 1 }));
+        }
+
+        [Test]
         public void Snapshot_MapsNestedPlayerSkillsAndTileStates()
         {
             var fields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(Snapshot());
