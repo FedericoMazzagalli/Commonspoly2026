@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Networking;
+using Commonspoly.Core.Rules;
+using NUnit.Framework;
+
+namespace Commonspoly.Tests
+{
+    public sealed class CommonspolyFirestoreRoomMutationsTests
+    {
+        private static NetworkRoomDescriptor Room()
+        {
+            return new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23",
+                RoomCode = "ABCD23",
+                HostUid = "host",
+                Status = NetworkRoomStatus.Playing,
+                StateVersion = 5,
+                Round = 2,
+                ActivePlayerIndex = 0,
+                MaxPlayers = 4,
+                Difficulty = "EN_TRANSICION",
+                RulesetMode = "EXPANDED",
+                MemberUids = new List<string> { "host", "guest" },
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo
+                    {
+                        Uid = "host", DisplayAlias = "Host", CharacterId = "carolina",
+                        Ready = true, IsHost = true
+                    },
+                    new NetworkMemberInfo
+                    {
+                        Uid = "guest", DisplayAlias = "Guest", CharacterId = "chelsea",
+                        Ready = true, IsHost = false
+                    }
+                }
+            };
+        }
+
+        private static NetworkGameSnapshot Snapshot(NetworkRoomDescriptor room)
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 77u,
+                Mode = GameMode.OnlineMultiplayer,
+                PlayerCount = 2,
+                SpeculatorCount = 0,
+                Ruleset = RulesetMode.Expanded,
+                SelectedCharacterIds = new List<string> { "carolina", "chelsea" }
+            });
+            return CommonspolySnapshotMapper.Create(state, room, room.StateVersion);
+        }
+
+        [Test]
+        public void SnapshotUpdate_UsesOnlyHostAllowedFieldsAndServerTimestamps()
+        {
+            var room = Room();
+            var snapshot = Snapshot(room);
+            snapshot.StateVersion = room.StateVersion + 1;
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "host", out fields, out rejection), rejection);
+
+            Assert.AreEqual("host", fields["hostUid"]);
+            Assert.AreEqual(6, fields["stateVersion"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["hostHeartbeatAt"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["updatedAt"]);
+            Assert.IsTrue(fields.ContainsKey("playersSummary"));
+            Assert.IsTrue(fields.ContainsKey("tileStates"));
+        }
+
+        [Test]
+        public void SnapshotUpdate_RejectsWrongHostAndNonConsecutiveVersion()
+        {
+            var room = Room();
+            var snapshot = Snapshot(room);
+            snapshot.StateVersion = room.StateVersion + 1;
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "guest", out fields, out rejection));
+            Assert.AreEqual("HOST_UID_MISMATCH", rejection);
+
+            snapshot.HostUid = "host";
+            snapshot.StateVersion++;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("SNAPSHOT_VERSION_NOT_NEXT", rejection);
+        }
+
+        [Test]
+        public void HeartbeatUpdate_ContainsOnlyServerTimestampFields()
+        {
+            var room = Room();
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreRoomMutations.TryBuildHeartbeatUpdate(
+                room, "host", out fields, out rejection), rejection);
+            CollectionAssert.AreEquivalent(
+                new[] { "hostHeartbeatAt", "updatedAt" }, fields.Keys);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["hostHeartbeatAt"]);
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildHeartbeatUpdate(
+                room, "guest", out fields, out rejection));
+        }
+
+        [Test]
+        public void HostTakeover_MapsOriginalWebProtocolAndPreservesSnapshotState()
+        {
+            var room = Room();
+            var snapshot = Snapshot(room);
+            snapshot.Players[0].Wellness = 17;
+            snapshot.Players[0].Controller = "HUMAN";
+            room.DisconnectedUids.Add("other-disconnected");
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreRoomMutations.TryBuildHostTakeoverUpdate(
+                room, snapshot, "guest", out fields, out rejection), rejection);
+
+            CollectionAssert.AreEquivalent(
+                new[] { "hostUid", "hostHeartbeatAt", "members", "disconnectedUids",
+                    "playersSummary", "stateVersion", "updatedAt" },
+                fields.Keys);
+            Assert.AreEqual("guest", fields["hostUid"]);
+            Assert.AreEqual(6, fields["stateVersion"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["hostHeartbeatAt"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["updatedAt"]);
+
+            var members = (List<Dictionary<string, object>>)fields["members"];
+            Assert.AreEqual(false, members[0]["isHost"]);
+            Assert.AreEqual(true, members[1]["isHost"]);
+
+            var disconnected = (List<string>)fields["disconnectedUids"];
+            CollectionAssert.Contains(disconnected, "host");
+            CollectionAssert.Contains(disconnected, "other-disconnected");
+            CollectionAssert.DoesNotContain(disconnected, "guest");
+
+            var players = (List<Dictionary<string, object>>)fields["playersSummary"];
+            Assert.AreEqual("BOT", players[0]["controller"]);
+            Assert.AreEqual(17, players[0]["wellness"]);
+            Assert.AreEqual("HUMAN", players[1]["controller"]);
+        }
+
+        [Test]
+        public void HostTakeover_RejectsNonMemberFinishedRoomAndOutdatedSnapshot()
+        {
+            var room = Room();
+            var snapshot = Snapshot(room);
+            Dictionary<string, object> fields;
+            string rejection;
+
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildHostTakeoverUpdate(
+                room, snapshot, "stranger", out fields, out rejection));
+            Assert.AreEqual("HOST_CLAIM_REQUIRES_ROOM_MEMBER", rejection);
+
+            room.Status = NetworkRoomStatus.Finished;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildHostTakeoverUpdate(
+                room, snapshot, "guest", out fields, out rejection));
+            Assert.AreEqual("ROOM_FINISHED", rejection);
+
+            room.Status = NetworkRoomStatus.Playing;
+            snapshot.StateVersion--;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildHostTakeoverUpdate(
+                room, snapshot, "guest", out fields, out rejection));
+            Assert.AreEqual("HOST_CLAIM_SNAPSHOT_NOT_CURRENT", rejection);
+        }
+    }
+}
