@@ -18,6 +18,7 @@ namespace Commonspoly.Tests
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public NetworkActionEnvelope LastAction;
             public NetworkGameSnapshot PublishedSnapshot;
+            public int PendingActionSubscriptionCount;
             public Action<IList<NetworkRoomAction>> PendingActionsCallback;
             public readonly List<string> ProcessedActionIds = new List<string>();
 
@@ -42,6 +43,10 @@ namespace Commonspoly.Tests
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
             public void LeaveRoom() { }
             public void Disconnect() { }
+            public void PushConnectionState(NetworkConnectionState state)
+            {
+                ConnectionStateChanged?.Invoke(state);
+            }
         }
 
         private static NetworkRoomDescriptor CreateRoom(bool guestDisconnected = false)
@@ -210,6 +215,44 @@ namespace Commonspoly.Tests
                     bridge.SendMessage("Update");
 
                     CollectionAssert.Contains(transport.ProcessedActionIds, actionId);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void HostResubscribesToPendingActionsAfterTransportReconnect()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                var root = new GameObject("CommonspolyReconnectSubscriptionTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(1, transport.PendingActionSubscriptionCount,
+                        "The host subscribes once after entering a playing room.");
+
+                    transport.PushConnectionState(NetworkConnectionState.Reconnecting);
+                    transport.PushConnectionState(NetworkConnectionState.Connected);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(2, transport.PendingActionSubscriptionCount,
+                        "A restored transport connection must recreate the pending-action listener.");
+
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(2, transport.PendingActionSubscriptionCount,
+                        "A stable connection must not create duplicate listeners every frame.");
                 }
                 finally
                 {
