@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Networking;
+using UnityEngine;
+
+namespace Commonspoly.Presentation
+{
+    /// <summary>
+    /// Connects the authoritative online room session to the Unity game session.
+    /// Transport callbacks only enqueue work; all GameObject and gameplay operations run in Update.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class CommonspolyNetworkGameBridge : MonoBehaviour
+    {
+        private readonly object _queueLock = new object();
+        private readonly Queue<NetworkRoomAction> _pendingActions = new Queue<NetworkRoomAction>();
+        private CommonspolyNetworkSession _network;
+        private CommonspolyGameSession _game;
+        private string _subscribedRoomKey;
+        private bool _roomChangedPending;
+        private bool _initialized;
+
+        public event Action<string, string> ChatReceived;
+        public event Action<string, string> ActionRejected;
+
+        public void Initialize(CommonspolyNetworkSession network, CommonspolyGameSession game)
+        {
+            if (network == null) throw new ArgumentNullException(nameof(network));
+            if (game == null) throw new ArgumentNullException(nameof(game));
+            Shutdown();
+
+            _network = network;
+            _game = game;
+            _network.RoomChanged += HandleRoomChanged;
+            _network.PendingActionsReceived += EnqueueActions;
+            _initialized = true;
+            lock (_queueLock) _roomChangedPending = true;
+        }
+
+        private void Update()
+        {
+            if (!_initialized) return;
+            ProcessRoomChange();
+
+            while (true)
+            {
+                NetworkRoomAction action;
+                lock (_queueLock)
+                {
+                    if (_pendingActions.Count == 0) break;
+                    action = _pendingActions.Dequeue();
+                }
+                ProcessAction(action);
+            }
+        }
+
+        private void HandleRoomChanged(NetworkRoomDescriptor room)
+        {
+            lock (_queueLock) _roomChangedPending = true;
+        }
+
+        private void ProcessRoomChange()
+        {
+            bool changed;
+            lock (_queueLock)
+            {
+                changed = _roomChangedPending;
+                _roomChangedPending = false;
+            }
+            if (!changed || _network == null) return;
+
+            var room = _network.Room;
+            if (room == null || room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
+            {
+                _subscribedRoomKey = null;
+                return;
+            }
+
+            var key = room.RoomId + ":" + room.HostUid;
+            if (_subscribedRoomKey == key) return;
+
+            try
+            {
+                _network.SubscribeToPendingActions();
+                _subscribedRoomKey = key;
+            }
+            catch (Exception exception)
+            {
+                ActionRejected?.Invoke(string.Empty, "ACTION_SUBSCRIPTION_FAILED: " + exception.Message);
+            }
+        }
+
+        private void EnqueueActions(IList<NetworkRoomAction> actions)
+        {
+            if (actions == null) return;
+            lock (_queueLock)
+            {
+                for (int i = 0; i < actions.Count; i++)
+                    if (actions[i] != null)
+                        _pendingActions.Enqueue(actions[i]);
+            }
+        }
+
+        private void ProcessAction(NetworkRoomAction action)
+        {
+            if (action == null || _network == null || _game == null || !_network.IsHost) return;
+            var room = _network.Room;
+            if (room == null || room.Status != NetworkRoomStatus.Playing) return;
+
+            if (action.Kind == NetworkActionKind.Chat)
+            {
+                if (string.IsNullOrWhiteSpace(action.PayloadText))
+                {
+                    RejectAndAcknowledge(action, "EMPTY_CHAT_MESSAGE");
+                    return;
+                }
+
+                ChatReceived?.Invoke(action.DisplayAlias, action.PayloadText);
+                Acknowledge(action);
+                return;
+            }
+
+            var member = room.Members.FirstOrDefault(m => m != null && m.Uid == action.Uid);
+            if (member == null)
+            {
+                RejectAndAcknowledge(action, "ACTION_MEMBER_NOT_FOUND");
+                return;
+            }
+
+            if (action.Kind == NetworkActionKind.ReclaimSeat)
+            {
+                if (!_game.UiSetPlayerControllerById(member.CharacterId, ControllerType.Human))
+                {
+                    RejectAndAcknowledge(action, "RECLAIM_CHARACTER_NOT_FOUND");
+                    return;
+                }
+
+                var remainingDisconnected = (room.DisconnectedUids ?? new List<string>())
+                    .Where(uid => uid != action.Uid)
+                    .ToList();
+                string updateError;
+                if (!_network.TryUpdateDisconnectedMembers(remainingDisconnected, out updateError))
+                {
+                    ActionRejected?.Invoke(action.ActionId, updateError ?? "RECLAIM_DISCONNECT_STATE_FAILED");
+                    return;
+                }
+
+                Acknowledge(action);
+                return;
+            }
+
+            var activePlayer = _game.State == null ? null : _game.State.ActivePlayer;
+            if (activePlayer == null || string.IsNullOrEmpty(member.CharacterId) ||
+                activePlayer.Id != member.CharacterId)
+            {
+                RejectAndAcknowledge(action, "ACTION_NOT_FROM_ACTIVE_PLAYER");
+                return;
+            }
+
+            string rejection;
+            if (!_game.UiApplyNetworkAction(action, out rejection))
+            {
+                RejectAndAcknowledge(action, rejection ?? "GAME_REJECTED_ACTION");
+                return;
+            }
+
+            Acknowledge(action);
+        }
+
+        private void RejectAndAcknowledge(NetworkRoomAction action, string reason)
+        {
+            ActionRejected?.Invoke(action == null ? string.Empty : action.ActionId, reason);
+            Acknowledge(action);
+        }
+
+        private void Acknowledge(NetworkRoomAction action)
+        {
+            if (action == null || _network == null) return;
+            try
+            {
+                if (!_network.TryCompletePendingAction(action.ActionId))
+                    ActionRejected?.Invoke(action.ActionId, "ACTION_ACKNOWLEDGEMENT_REJECTED");
+            }
+            catch (Exception exception)
+            {
+                ActionRejected?.Invoke(action.ActionId, "ACTION_ACKNOWLEDGEMENT_FAILED: " + exception.Message);
+            }
+        }
+
+        public void Shutdown()
+        {
+            if (_network != null)
+            {
+                _network.RoomChanged -= HandleRoomChanged;
+                _network.PendingActionsReceived -= EnqueueActions;
+            }
+
+            lock (_queueLock)
+            {
+                _pendingActions.Clear();
+                _roomChangedPending = false;
+            }
+
+            _network = null;
+            _game = null;
+            _subscribedRoomKey = null;
+            _initialized = false;
+        }
+
+        private void OnDisable()
+        {
+            Shutdown();
+        }
+    }
+}
