@@ -197,6 +197,56 @@ namespace Commonspoly.Core.Networking
             return true;
         }
 
+        public bool TryPublishSnapshot(NetworkGameSnapshot snapshot, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (Room == null || snapshot == null)
+                return Reject("NO_ACTIVE_ROOM", out rejection);
+            if (!IsHost)
+                return Reject("HOST_ONLY_SNAPSHOT_PUBLICATION", out rejection);
+            if (Room.Status == NetworkRoomStatus.Finished)
+                return Reject("ROOM_FINISHED", out rejection);
+            if (snapshot.RoomId != Room.RoomId || snapshot.HostUid != LocalUid || snapshot.HostUid != Room.HostUid)
+                return Reject("SNAPSHOT_AUTHORITY_MISMATCH", out rejection);
+            if (snapshot.StateVersion != Room.StateVersion + 1 ||
+                snapshot.StateVersion < 1 || snapshot.StateVersion > 999999)
+                return Reject("SNAPSHOT_VERSION_NOT_NEXT", out rejection);
+            if (snapshot.Round < 1 || snapshot.Round > 20 ||
+                snapshot.ActivePlayerIndex < 0 || snapshot.ActivePlayerIndex > 7)
+                return Reject("INVALID_SNAPSHOT_TURN", out rejection);
+            if (snapshot.TileStates == null || snapshot.TileStates.Count != CommonspolySnapshotMapper.TileStateCount)
+                return Reject("INVALID_TILE_SNAPSHOT", out rejection);
+            for (int i = 0; i < snapshot.TileStates.Count; i++)
+            {
+                string tileState = snapshot.TileStates[i];
+                if (tileState != "PRIVATE" && tileState != "PUBLIC" &&
+                    tileState != "COMMON" && tileState != "NONE")
+                    return Reject("INVALID_TILE_STATE", out rejection);
+            }
+            if (snapshot.Players == null || snapshot.Players.Count < 2 ||
+                snapshot.Players.Count > CommonspolySnapshotMapper.MaximumPlayers ||
+                snapshot.ActivePlayerIndex >= snapshot.Players.Count)
+                return Reject("INVALID_PLAYER_SNAPSHOT", out rejection);
+            if (!Enum.IsDefined(typeof(NetworkRoomStatus), snapshot.Status) ||
+                (snapshot.Status != NetworkRoomStatus.Playing && snapshot.Status != NetworkRoomStatus.Finished))
+                return Reject("INVALID_SNAPSHOT_STATUS", out rejection);
+
+            _roomTransport.PublishSnapshot(snapshot);
+
+            Room.StateVersion = snapshot.StateVersion;
+            Room.Round = snapshot.Round;
+            Room.ActivePlayerIndex = snapshot.ActivePlayerIndex;
+            Room.Status = snapshot.Status;
+            LatestSnapshot = snapshot;
+            RoomChanged?.Invoke(Room);
+            return true;
+        }
+
         public bool TryAcceptSnapshot(NetworkGameSnapshot snapshot, out string rejection)
         {
             ThrowIfDisposed();
