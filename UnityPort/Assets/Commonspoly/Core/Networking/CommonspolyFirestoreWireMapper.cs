@@ -40,6 +40,18 @@ namespace Commonspoly.Core.Networking
                 ActiveCrisisTurns = Clamp(ReadInt(fields, "activeCrisisTurns", 0), 0, 20),
                 ActiveDecisionId = ReadString(fields, "activeDecisionId", string.Empty),
                 ActiveDecisionVotesCount = Clamp(ReadInt(fields, "activeDecisionVotesCount", 0), 0, 8),
+                HasActiveDecisionVoteDetails = ReadBool(fields, "hasActiveDecisionVoteDetails", false),
+                ActiveDecisionVoterIds = ReadStringList(fields, "activeDecisionVoterIds", 8, 32),
+                ActiveDecisionTrustAccumulated = Clamp(ReadDouble(fields, "activeDecisionTrustAccumulated", 0.0), 0.0, 32.0),
+                ActiveDecisionRequiredTrust = Clamp(ReadDouble(fields, "activeDecisionRequiredTrust", 2.0), 0.1, 32.0),
+                HasActiveWeatherEventDetails = ReadBool(fields, "hasActiveWeatherEventDetails", false),
+                ActiveWeatherEvent = ReadWeatherEvent(fields),
+                TurnsSinceLastWeatherEvent = Clamp(ReadInt(fields, "turnsSinceLastWeatherEvent", 0), 0, 20),
+                LastWeatherKind = ReadString(fields, "lastWeatherKind", string.Empty),
+                TurnsSinceLastCrisis = Clamp(ReadInt(fields, "turnsSinceLastCrisis", 0), 0, 20),
+                LastCrisisId = ReadString(fields, "lastCrisisId", string.Empty),
+                WeatherEventFrequencyMultiplier = Clamp(ReadDouble(fields, "weatherEventFrequencyMultiplier", 1.0), 0.0, 2.0),
+                WeatherMinCooldownTurns = Clamp(ReadInt(fields, "weatherMinCooldownTurns", 2), 1, 6),
                 RecentChats = ReadStringList(fields, "recentChats", 12, 180),
                 GameResult = NormalizeGameResult(ReadString(fields, "gameResult", "NONE")),
                 GameResultDetails = ReadString(fields, "gameResultDetails", string.Empty),
@@ -123,6 +135,18 @@ namespace Commonspoly.Core.Networking
                 { "activeCrisisTurns", Clamp(snapshot.ActiveCrisisTurns, 0, 20) },
                 { "activeDecisionId", Limit(snapshot.ActiveDecisionId, 64, string.Empty) },
                 { "activeDecisionVotesCount", Clamp(snapshot.ActiveDecisionVotesCount, 0, 8) },
+                { "hasActiveDecisionVoteDetails", snapshot.HasActiveDecisionVoteDetails },
+                { "activeDecisionVoterIds", SafeStrings(snapshot.ActiveDecisionVoterIds, 8, 32) },
+                { "activeDecisionTrustAccumulated", Clamp(snapshot.ActiveDecisionTrustAccumulated, 0.0, 32.0) },
+                { "activeDecisionRequiredTrust", Clamp(snapshot.ActiveDecisionRequiredTrust, 0.1, 32.0) },
+                { "hasActiveWeatherEventDetails", snapshot.HasActiveWeatherEventDetails },
+                { "activeWeatherEvent", MapWeatherEvent(snapshot.ActiveWeatherEvent) },
+                { "turnsSinceLastWeatherEvent", Clamp(snapshot.TurnsSinceLastWeatherEvent, 0, 20) },
+                { "lastWeatherKind", Limit(snapshot.LastWeatherKind, 24, string.Empty) },
+                { "turnsSinceLastCrisis", Clamp(snapshot.TurnsSinceLastCrisis, 0, 20) },
+                { "lastCrisisId", Limit(snapshot.LastCrisisId, 64, string.Empty) },
+                { "weatherEventFrequencyMultiplier", Clamp(snapshot.WeatherEventFrequencyMultiplier, 0.0, 2.0) },
+                { "weatherMinCooldownTurns", Clamp(snapshot.WeatherMinCooldownTurns, 1, 6) },
                 { "recentChats", SafeStrings(snapshot.RecentChats, 12, 180) },
                 { "playersSummary", MapPlayers(snapshot.Players) },
                 { "speculatorsSummary", MapSpeculators(snapshot.Speculators) },
@@ -340,6 +364,71 @@ namespace Commonspoly.Core.Networking
             return result;
         }
 
+        private static Dictionary<string, object> MapWeatherEvent(NetworkWeatherEventSummary weather)
+        {
+            if (weather == null) return null;
+            return new Dictionary<string, object>
+            {
+                { "id", Limit(weather.Id, 64, "weather_event") },
+                { "kind", Limit(weather.Kind, 24, "DROUGHT") },
+                { "weatherType", Limit(weather.WeatherType, 16, "TEMPERATE") },
+                { "title", Limit(weather.Title, 64, "Evento meteorológico") },
+                { "description", Limit(weather.Description, 240, string.Empty) },
+                { "alertMessage", Limit(weather.AlertMessage, 180, string.Empty) },
+                { "affectedTileIds", SafeInts(weather.AffectedTileIds, 5, 0, 39) },
+                { "affectedTileNames", SafeStrings(weather.AffectedTileNames, 5, 40) },
+                { "affectedGoodTypes", SafeStrings(weather.AffectedGoodTypes, 4, 16) },
+                { "unlockCostDelta", Clamp(weather.UnlockCostDelta, -6, 6) },
+                { "resourceYieldDelta", Clamp(weather.ResourceYieldDelta, -3, 3) },
+                { "turnsRemaining", Clamp(weather.TurnsRemaining, 0, 20) },
+                { "totalTurns", Clamp(weather.TotalTurns, 1, 20) },
+                { "severity", Limit(weather.Severity, 16, "WARNING") },
+                { "triggeredAtRound", Clamp(weather.TriggeredAtRound, 1, 20) }
+            };
+        }
+
+        private static NetworkWeatherEventSummary ReadWeatherEvent(IDictionary<string, object> fields)
+        {
+            object raw;
+            if (!fields.TryGetValue("activeWeatherEvent", out raw) || raw == null) return null;
+            var row = raw as IDictionary<string, object>;
+            if (row == null) return null;
+            return new NetworkWeatherEventSummary
+            {
+                Id = ReadString(row, "id", string.Empty),
+                Kind = ReadString(row, "kind", string.Empty),
+                WeatherType = ReadString(row, "weatherType", string.Empty),
+                Title = ReadString(row, "title", string.Empty),
+                Description = ReadString(row, "description", string.Empty),
+                AlertMessage = ReadString(row, "alertMessage", string.Empty),
+                AffectedTileIds = ReadIntList(row, "affectedTileIds", 5, 0, 39),
+                AffectedTileNames = ReadStringList(row, "affectedTileNames", 5, 40),
+                AffectedGoodTypes = ReadStringList(row, "affectedGoodTypes", 4, 16),
+                UnlockCostDelta = Clamp(ReadInt(row, "unlockCostDelta", 0), -6, 6),
+                ResourceYieldDelta = Clamp(ReadInt(row, "resourceYieldDelta", 0), -3, 3),
+                TurnsRemaining = Clamp(ReadInt(row, "turnsRemaining", 0), 0, 20),
+                TotalTurns = Clamp(ReadInt(row, "totalTurns", 1), 1, 20),
+                Severity = ReadString(row, "severity", "WARNING"),
+                TriggeredAtRound = Clamp(ReadInt(row, "triggeredAtRound", 1), 1, 20)
+            };
+        }
+
+        private static List<string> ReadStringList(IDictionary<string, object> fields, string key, int maxCount, int maxLength)
+        {
+            var result = new List<string>();
+            object raw;
+            if (!fields.TryGetValue(key, out raw)) return result;
+            var rows = raw as System.Collections.IList;
+            if (rows == null) return result;
+            int start = Math.Max(0, rows.Count - maxCount);
+            for (int i = start; i < rows.Count; i++)
+            {
+                string value = rows[i] as string;
+                if (!string.IsNullOrWhiteSpace(value)) result.Add(Limit(value, maxLength, string.Empty));
+            }
+            return result;
+        }
+
         private static List<string> MapTileStates(IList<string> states)
         {
             var result = new List<string>(40);
@@ -528,6 +617,48 @@ namespace Commonspoly.Core.Networking
         {
             object value;
             return fields.TryGetValue(key, out value) && value is string ? (string)value : fallback;
+        }
+
+        private static double ReadDouble(IDictionary<string, object> fields, string key, double fallback)
+        {
+            object value;
+            if (!fields.TryGetValue(key, out value) || value == null) return fallback;
+            try
+            {
+                var parsed = Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture);
+                return double.IsNaN(parsed) || double.IsInfinity(parsed) ? fallback : parsed;
+            }
+            catch { return fallback; }
+        }
+
+        private static List<int> ReadIntList(IDictionary<string, object> fields, string key, int maxCount, int min, int max)
+        {
+            var result = new List<int>();
+            object raw;
+            if (!fields.TryGetValue(key, out raw)) return result;
+            var rows = raw as System.Collections.IList;
+            if (rows == null) return result;
+            for (int i = 0; i < rows.Count && result.Count < maxCount; i++)
+            {
+                int value;
+                try { value = Convert.ToInt32(rows[i]); }
+                catch { continue; }
+                if (value >= min && value <= max && !result.Contains(value)) result.Add(value);
+            }
+            return result;
+        }
+
+        private static List<int> SafeInts(IList<int> values, int maxCount, int min, int max)
+        {
+            var result = new List<int>();
+            if (values == null) return result;
+            foreach (var value in values)
+            {
+                if (value < min || value > max || result.Contains(value)) continue;
+                result.Add(value);
+                if (result.Count >= maxCount) break;
+            }
+            return result;
         }
 
         private static int ReadInt(IDictionary<string, object> fields, string key, int fallback)
