@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **174 casos NUnit declarados** (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **175 casos NUnit declarados** (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
