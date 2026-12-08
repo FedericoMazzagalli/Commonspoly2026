@@ -51,6 +51,7 @@ import {
   isHostHeartbeatStale,
   parseRoomChatLines,
   rehydrateCharactersFromRoom,
+  rehydrateNeighborhoodDecisionFromRoom,
   serializePlayersSummary,
   serializeRoomChatLine,
   serializeTilesToArray,
@@ -198,7 +199,35 @@ describe('Multiplayer Host Migration & Snapshot Sync', () => {
       activeCrisisId: 'crisis_energy_shock',
       activeCrisisTurns: 2,
       activeDecisionId: 'nd_round_4',
-      activeDecisionVotesCount: 3,
+      activeDecisionVotesCount: 2,
+      hasActiveDecisionVoteDetails: true,
+      activeDecisionVoterIds: ['alba', 'carlos'],
+      activeDecisionTrustAccumulated: 1.75,
+      activeDecisionRequiredTrust: 2.5,
+      hasActiveWeatherEventDetails: true,
+      activeWeatherEvent: {
+        id: 'weather_heatwave_3_41',
+        kind: 'HEATWAVE',
+        weatherType: 'DROUGHT',
+        title: 'Ola de Calor Urbano',
+        description: 'Impacto térmico',
+        alertMessage: 'Alerta de calor',
+        affectedTileIds: [2, 3, 4],
+        affectedTileNames: ['Hospital', 'Centro', 'Cooperativa'],
+        affectedGoodTypes: ['URBAN', 'HEALTH'],
+        unlockCostDelta: 2,
+        resourceYieldDelta: -1,
+        turnsRemaining: 2,
+        totalTurns: 3,
+        severity: 'HAZARD',
+        triggeredAtRound: 2
+      },
+      turnsSinceLastWeatherEvent: 3,
+      lastWeatherKind: 'SOLAR_BLOOM',
+      turnsSinceLastCrisis: 2,
+      lastCrisisId: 'crisis_water_stress',
+      weatherEventFrequencyMultiplier: 1.4,
+      weatherMinCooldownTurns: 4,
       disconnectedUids: ['u3'],
       memberUids: ['u1', 'u2', 'u3'],
       members: [],
@@ -210,7 +239,22 @@ describe('Multiplayer Host Migration & Snapshot Sync', () => {
     expect(room.activeCrisisId).toBe('crisis_energy_shock');
     expect(room.activeCrisisTurns).toBe(2);
     expect(room.activeDecisionId).toBe('nd_round_4');
-    expect(room.activeDecisionVotesCount).toBe(3);
+    expect(room.activeDecisionVotesCount).toBe(2);
+    expect(room.activeDecisionVoterIds).toEqual(['alba', 'carlos']);
+    expect(room.activeDecisionTrustAccumulated).toBe(1.75);
+    expect(room.activeDecisionRequiredTrust).toBe(2.5);
+    expect(room.activeWeatherEvent?.id).toBe('weather_heatwave_3_41');
+    expect(room.activeWeatherEvent?.affectedTileIds).toEqual([2, 3, 4]);
+    expect(room.turnsSinceLastWeatherEvent).toBe(3);
+    expect(room.lastWeatherKind).toBe('SOLAR_BLOOM');
+    expect(room.turnsSinceLastCrisis).toBe(2);
+    expect(room.lastCrisisId).toBe('crisis_water_stress');
+    expect(room.weatherEventFrequencyMultiplier).toBe(1.4);
+    expect(room.weatherMinCooldownTurns).toBe(4);
+    const decision = rehydrateNeighborhoodDecisionFromRoom(room);
+    expect(decision?.votesCast).toEqual(['alba', 'carlos']);
+    expect(decision?.trustAccumulated).toBe(1.75);
+    expect(decision?.requiredTrust).toBe(2.5);
     expect(room.disconnectedUids).toEqual(['u3']);
   });
 
@@ -259,7 +303,45 @@ describe('Multiplayer Host Migration & Snapshot Sync', () => {
       weatherIntensity: 0.9,
       timeOfDayMode: 'AUTO',
       activeCrisis: null,
-      activeWeatherEvent: null,
+      activeWeatherEvent: {
+        id: 'weather_solar_bloom_5_20',
+        kind: 'SOLAR_BLOOM',
+        weatherType: 'SUNNY',
+        title: 'Solsticio Regenerativo',
+        description: 'Luz abundante',
+        alertMessage: 'Clima benévolo',
+        affectedTileIds: [2, 3, 4],
+        affectedTileNames: ['Hospital', 'Centro', 'Cooperativa'],
+        affectedGoodTypes: ['HEALTH', 'URBAN'],
+        unlockCostDelta: -2,
+        resourceYieldDelta: 1,
+        turnsRemaining: 2,
+        totalTurns: 4,
+        severity: 'BENEFICIAL',
+        triggeredAtRound: 5
+      },
+      turnsSinceLastWeatherEvent: 0,
+      lastWeatherKind: 'FROST_WAVE',
+      turnsSinceLastCrisis: 3,
+      lastCrisisId: 'crisis_market_inflation',
+      weatherAdvancedConfig: {
+        eventFrequencyMultiplier: 1.5,
+        minCooldownTurns: 4,
+        particleDensityScale: 1,
+        atmosphereImpactScale: 1,
+        hudOverlayOpacity: 0.85
+      },
+      neighborhoodDecision: {
+        id: 'nd_round_5',
+        i18nKey: 'nd_referendum',
+        title: 'Referéndum',
+        description: 'Voto en urna',
+        targetTileIds: [4, 14, 24, 31],
+        votesCast: ['carolina', 'alba'],
+        trustAccumulated: 1.5,
+        requiredTrust: 2.5,
+        rewardSummary: '+2'
+      },
       rulesetMode: 'EXPANDED'
     };
 
@@ -269,6 +351,16 @@ describe('Multiplayer Host Migration & Snapshot Sync', () => {
     expect(lastSyncPayload.stateVersion).toBe(9);
     expect(lastSyncPayload.weatherMode).toBe('RAIN');
     expect(lastSyncPayload.weatherIntensityPct).toBe(90);
+    expect(lastSyncPayload.hasActiveDecisionVoteDetails).toBe(true);
+    expect(lastSyncPayload.activeDecisionVoterIds).toEqual(['carolina', 'alba']);
+    expect(lastSyncPayload.activeDecisionTrustAccumulated).toBe(1.5);
+    expect(lastSyncPayload.activeDecisionRequiredTrust).toBe(2.5);
+    expect(lastSyncPayload.hasActiveWeatherEventDetails).toBe(true);
+    expect((lastSyncPayload.activeWeatherEvent as { id: string }).id).toBe('weather_solar_bloom_5_20');
+    expect(lastSyncPayload.lastWeatherKind).toBe('FROST_WAVE');
+    expect(lastSyncPayload.turnsSinceLastCrisis).toBe(3);
+    expect(lastSyncPayload.weatherEventFrequencyMultiplier).toBe(1.5);
+    expect(lastSyncPayload.weatherMinCooldownTurns).toBe(4);
     expect(lastSyncPayload.disconnectedUids).toEqual(['host-uid']);
 
     const mockUser = { uid: 'guest-2', emailVerified: true, displayName: 'Guest2' } as unknown as User;
