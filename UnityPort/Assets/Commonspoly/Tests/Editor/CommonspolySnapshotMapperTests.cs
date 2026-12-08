@@ -86,7 +86,7 @@ namespace Commonspoly.Tests
             var state = new GameState();
             state.Tiles = new List<BoardTile>
             {
-                new BoardTile { Id = 4, Category = TileCategory.Resource, GoodType = GoodType.Health, State = GoodState.Common },
+                new BoardTile { Id = 6, Category = TileCategory.Resource, GoodType = GoodType.Health, State = GoodState.Common, HasExplicitState = true },
                 new BoardTile { Id = 1, Category = TileCategory.Resource, GoodType = GoodType.Urban, State = GoodState.Public },
                 new BoardTile { Id = 2, Category = TileCategory.Special, State = GoodState.Private },
                 new BoardTile { Id = 4, Category = TileCategory.InalienableCommon, State = GoodState.Common, HasExplicitState = true }
