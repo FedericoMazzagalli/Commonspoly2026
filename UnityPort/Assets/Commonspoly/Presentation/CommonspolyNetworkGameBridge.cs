@@ -133,7 +133,7 @@ namespace Commonspoly.Presentation
         {
             if (!_hostStateDirty || _network == null || _game == null ||
                 !_network.IsHost || _network.Room == null ||
-                _network.Room.Status == NetworkRoomStatus.Finished ||
+                _network.Room.Status != NetworkRoomStatus.Playing ||
                 _game.State == null || Time.unscaledTime < _nextHostPublishAttemptAt)
                 return;
 
