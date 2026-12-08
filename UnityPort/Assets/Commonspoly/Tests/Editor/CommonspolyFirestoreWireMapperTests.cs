@@ -217,6 +217,52 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CompleteRoomDocument_RejectsMemberRecordsThatDoNotMatchUidOrder()
+        {
+            var room = new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23", RoomCode = "ABCD23", HostUid = "host-1",
+                Status = NetworkRoomStatus.Waiting, MaxPlayers = 4,
+                MemberUids = new List<string> { "host-1", "guest-1" },
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo { Uid = "guest-1" },
+                    new NetworkMemberInfo { Uid = "host-1" }
+                }
+            };
+            var snapshot = Snapshot();
+            snapshot.RoomId = room.RoomId;
+            snapshot.HostUid = room.HostUid;
+
+            Assert.Throws<ArgumentException>(() =>
+                CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room, snapshot));
+        }
+
+        [Test]
+        public void CompleteRoomDocument_RejectsHostOutsideMembershipAndInvalidCapacity()
+        {
+            var room = new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23", RoomCode = "ABCD23", HostUid = "host-1",
+                Status = NetworkRoomStatus.Waiting, MaxPlayers = 2,
+                MemberUids = new List<string> { "guest-1" },
+                Members = new List<NetworkMemberInfo> { new NetworkMemberInfo { Uid = "guest-1" } }
+            };
+            var snapshot = Snapshot();
+            snapshot.RoomId = room.RoomId;
+            snapshot.HostUid = room.HostUid;
+
+            Assert.Throws<ArgumentException>(() =>
+                CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room, snapshot));
+
+            room.MemberUids[0] = "host-1";
+            room.Members[0].Uid = "host-1";
+            room.MaxPlayers = 1;
+            Assert.Throws<ArgumentException>(() =>
+                CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room, snapshot));
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
