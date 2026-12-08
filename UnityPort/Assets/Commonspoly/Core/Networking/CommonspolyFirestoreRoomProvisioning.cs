@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Commonspoly.Core.Data;
+using Commonspoly.Core.Domain;
 
 namespace Commonspoly.Core.Networking
 {
@@ -36,6 +37,9 @@ namespace Commonspoly.Core.Networking
                 return Reject("NEW_ROOM_MUST_START_WITH_READY_CREATOR", out rejection);
             if (room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers)
                 return Reject("INVALID_ROOM_CAPACITY", out rejection);
+            if (room.StateVersion < 1 || room.StateVersion > 999999 ||
+                room.Round != 1 || room.ActivePlayerIndex != 0)
+                return Reject("INVALID_INITIAL_ROOM_STATE", out rejection);
 
             string characterId = room.Members[0].CharacterId;
             var roster = OfficialCharacterCatalog.CreateCharacters();
@@ -81,10 +85,6 @@ namespace Commonspoly.Core.Networking
                 // The official web protocol creates a lobby with the creator's
                 // character only. The full roster is built when the host launches.
                 state.Players.RemoveAt(1);
-                room.StateVersion = room.StateVersion < 1 ? 1 : room.StateVersion;
-                room.Round = 1;
-                room.ActivePlayerIndex = 0;
-
                 NetworkGameSnapshot snapshot = CommonspolySnapshotMapper.Create(
                     state, room, room.StateVersion);
 
