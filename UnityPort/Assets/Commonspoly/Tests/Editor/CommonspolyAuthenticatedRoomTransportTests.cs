@@ -152,6 +152,49 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void PublishSnapshot_RequiresAuthenticatedHostAndActiveRoom()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoomByCode("ABCD23");
+                gateway.PushJoinedRoom(new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23", RoomCode = "ABCD23",
+                    HostUid = "user-1", MaxPlayers = 4, StateVersion = 1,
+                    Round = 1, ActivePlayerIndex = 0,
+                    MemberUids = new List<string> { "user-1" },
+                    Members = new List<NetworkMemberInfo>
+                    {
+                        new NetworkMemberInfo { Uid = "user-1", DisplayAlias = "Host", CharacterId = "carolina", IsHost = true }
+                    }
+                });
+
+                var snapshot = new NetworkGameSnapshot
+                {
+                    RoomId = "room_ABCD23",
+                    HostUid = "user-1",
+                    StateVersion = 2,
+                    TileStates = new List<string>()
+                };
+                for (int i = 0; i < CommonspolySnapshotMapper.TileStateCount; i++)
+                    snapshot.TileStates.Add("NONE");
+
+                transport.PublishSnapshot(snapshot);
+                Assert.AreSame(snapshot, gateway.PublishedSnapshot);
+
+                snapshot.HostUid = "someone-else";
+                Assert.Throws<InvalidOperationException>(() => transport.PublishSnapshot(snapshot));
+                snapshot.HostUid = "user-1";
+                snapshot.RoomId = "room_OTHER";
+                Assert.Throws<InvalidOperationException>(() => transport.PublishSnapshot(snapshot));
+            }
+        }
+
+        [Test]
         public void RoomCodeJoin_AcceptsOnlyRoomDescriptorContainingAuthenticatedMember()
         {
             var auth = new FakeAuth();
