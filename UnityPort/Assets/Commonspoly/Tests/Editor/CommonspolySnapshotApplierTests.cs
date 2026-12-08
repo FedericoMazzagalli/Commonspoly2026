@@ -46,7 +46,10 @@ namespace Commonspoly.Tests
 
         private static NetworkGameSnapshot CreateSnapshot(GameState state, NetworkRoomDescriptor room)
         {
-            return CommonspolySnapshotMapper.Create(state, room, 11);
+            var snapshot = CommonspolySnapshotMapper.Create(state, room, 11);
+            room.StateVersion = snapshot.StateVersion;
+            room.Status = snapshot.Status;
+            return snapshot;
         }
 
         [Test]
