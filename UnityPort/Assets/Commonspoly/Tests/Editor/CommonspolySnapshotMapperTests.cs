@@ -125,6 +125,18 @@ namespace Commonspoly.Tests
             Assert.AreEqual("Especulador", snapshot.Speculators[0].Name);
         }
 
+        [TestCase(WeatherMode.Drought)]
+        [TestCase(WeatherMode.Temperate)]
+        public void Create_MapsLocalOnlyWeatherModesToFirestoreAuto(WeatherMode mode)
+        {
+            var state = new GameState { WeatherMode = mode };
+
+            var snapshot = CommonspolySnapshotMapper.Create(state, Room(), 5);
+
+            Assert.AreEqual("AUTO", snapshot.WeatherMode);
+            Assert.Contains(snapshot.WeatherMode, new[] { "AUTO", "RAIN", "SNOW", "SUNNY" });
+        }
+
         [Test]
         public void Create_RejectsMissingRoomOrInvalidVersion()
         {
