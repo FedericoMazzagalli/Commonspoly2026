@@ -84,6 +84,34 @@ namespace Commonspoly.Core.Rules
             }
         };
 
+        /// <summary>
+        /// Rebuilds the immutable crisis template referenced by the compact multiplayer
+        /// snapshot. The snapshot carries the crisis ID and remaining turns, not its prose.
+        /// </summary>
+        public static UnexpectedCrisisEvent RecreateForSnapshot(string crisisId, int turnsRemaining, int currentRound)
+        {
+            if (string.IsNullOrWhiteSpace(crisisId) || turnsRemaining <= 0 || turnsRemaining > 20)
+                return null;
+
+            var template = Templates.FirstOrDefault(t => t.Id == crisisId);
+            if (template == null) return null;
+
+            return new UnexpectedCrisisEvent
+            {
+                Id = template.Id,
+                Title = template.Title,
+                Description = template.Description,
+                AffectedGoodType = template.GoodType,
+                AffectsAllGoods = template.AllGoods,
+                UnlockCostDelta = template.UnlockCostDelta,
+                CommonYieldDelta = template.CommonYieldDelta,
+                TurnsRemaining = Math.Min(turnsRemaining, template.TotalTurns),
+                TotalTurns = template.TotalTurns,
+                Severity = template.Severity,
+                TriggeredAtRound = Math.Max(1, currentRound - (template.TotalTurns - Math.Min(turnsRemaining, template.TotalTurns)))
+            };
+        }
+
         public static bool AffectsTile(BoardTile tile, UnexpectedCrisisEvent crisis)
         {
             if (tile == null || crisis == null) return false;
