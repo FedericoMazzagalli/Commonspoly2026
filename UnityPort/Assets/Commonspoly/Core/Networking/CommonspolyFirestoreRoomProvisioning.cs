@@ -33,13 +33,24 @@ namespace Commonspoly.Core.Networking
                 room.MemberUids[0] != room.HostUid ||
                 room.Members == null || room.Members.Count != 1 ||
                 room.Members[0] == null || room.Members[0].Uid != room.HostUid ||
-                !room.Members[0].IsHost || !room.Members[0].Ready)
+                !room.Members[0].IsHost || !room.Members[0].Ready ||
+                string.IsNullOrWhiteSpace(room.Members[0].DisplayAlias) ||
+                room.Members[0].DisplayAlias.Trim().Length > 32 ||
+                room.DisconnectedUids == null || room.DisconnectedUids.Count != 0)
                 return Reject("NEW_ROOM_MUST_START_WITH_READY_CREATOR", out rejection);
             if (room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers)
                 return Reject("INVALID_ROOM_CAPACITY", out rejection);
             if (room.StateVersion < 1 || room.StateVersion > 999999 ||
                 room.Round != 1 || room.ActivePlayerIndex != 0)
                 return Reject("INVALID_INITIAL_ROOM_STATE", out rejection);
+
+            string difficultyKey = (room.Difficulty ?? string.Empty).Trim().ToUpperInvariant();
+            if (difficultyKey != "MAD_MAX" && difficultyKey != "COMUNLANDIA" &&
+                difficultyKey != "EN_TRANSICION")
+                return Reject("INVALID_ROOM_DIFFICULTY", out rejection);
+            string rulesetKey = (room.RulesetMode ?? string.Empty).Trim().ToUpperInvariant();
+            if (rulesetKey != "OFFICIAL" && rulesetKey != "EXPANDED")
+                return Reject("INVALID_ROOM_RULESET", out rejection);
 
             string characterId = room.Members[0].CharacterId;
             var roster = OfficialCharacterCatalog.CreateCharacters();
