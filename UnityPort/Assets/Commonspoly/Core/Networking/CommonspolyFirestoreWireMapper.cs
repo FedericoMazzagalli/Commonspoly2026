@@ -94,6 +94,7 @@ namespace Commonspoly.Core.Networking
                 Round = Clamp(ReadInt(fields, "round", 1), 1, 20),
                 ActivePlayerIndex = Clamp(ReadInt(fields, "activePlayerIndex", 0), 0, 7),
                 HostHeartbeatAtUnixMilliseconds = ReadUnixMilliseconds(fields, "hostHeartbeatAt"),
+                UpdatedAtUnixMilliseconds = ReadUnixMilliseconds(fields, "updatedAt"),
                 MemberUids = ReadStringList(fields, "memberUids", 4, 128),
                 DisconnectedUids = ReadStringList(fields, "disconnectedUids", 4, 128),
                 RecentChats = ReadStringList(fields, "recentChats", 12, 180)
