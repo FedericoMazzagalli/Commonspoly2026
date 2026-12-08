@@ -119,6 +119,37 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void RoomJoinEvent_EmitsDescriptorOnlyAfterFullMembershipValidation()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                NetworkRoomDescriptor received = null;
+                transport.RoomDescriptorReceived += room => received = room;
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoomByCode("ABCD23");
+                var room = new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23", RoomCode = "ABCD23",
+                    HostUid = "user-1", MaxPlayers = 4, StateVersion = 1,
+                    Round = 1, ActivePlayerIndex = 0,
+                    MemberUids = new List<string> { "user-1" },
+                    Members = new List<NetworkMemberInfo>
+                    {
+                        new NetworkMemberInfo { Uid = "user-1", DisplayAlias = "Host", CharacterId = "carolina", IsHost = true }
+                    }
+                };
+
+                gateway.PushJoinedRoom(room);
+
+                Assert.AreSame(room, received);
+                Assert.IsNull(transport.LastError);
+            }
+        }
+
+        [Test]
         public void RoomCodeJoin_AcceptsOnlyRoomDescriptorContainingAuthenticatedMember()
         {
             var auth = new FakeAuth();
