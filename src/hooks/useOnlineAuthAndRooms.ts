@@ -473,6 +473,7 @@ export function useOnlineAuthAndRooms({
         buildSetupRollsForDifficulty,
         parseRoomChatLines,
         rehydrateCharactersFromRoom,
+        rehydrateNeighborhoodDecisionFromRoom,
         tileArrayToStateMap
       }) => {
         if (cancelled) return;
@@ -523,6 +524,14 @@ export function useOnlineAuthAndRooms({
             activeCrisisTurns: activeRoom.activeCrisisTurns,
             activeDecisionId: activeRoom.activeDecisionId,
             activeDecisionVotesCount: activeRoom.activeDecisionVotesCount,
+            neighborhoodDecision: rehydrateNeighborhoodDecisionFromRoom(activeRoom),
+            activeWeatherEvent: activeRoom.activeWeatherEvent ?? null,
+            turnsSinceLastWeatherEvent: activeRoom.turnsSinceLastWeatherEvent ?? 0,
+            lastWeatherKind: activeRoom.lastWeatherKind ?? null,
+            turnsSinceLastCrisis: activeRoom.turnsSinceLastCrisis ?? 0,
+            lastCrisisId: activeRoom.lastCrisisId ?? '',
+            weatherEventFrequencyMultiplier: activeRoom.weatherEventFrequencyMultiplier ?? 1,
+            weatherMinCooldownTurns: activeRoom.weatherMinCooldownTurns ?? 2,
             recentChats: hydratedChats
           });
           onRoomHydratedCloseLobby();
@@ -559,6 +568,14 @@ export function useOnlineAuthAndRooms({
             activeCrisisTurns: activeRoom.activeCrisisTurns,
             activeDecisionId: activeRoom.activeDecisionId,
             activeDecisionVotesCount: activeRoom.activeDecisionVotesCount,
+            neighborhoodDecision: rehydrateNeighborhoodDecisionFromRoom(activeRoom),
+            activeWeatherEvent: activeRoom.activeWeatherEvent ?? null,
+            turnsSinceLastWeatherEvent: activeRoom.turnsSinceLastWeatherEvent ?? 0,
+            lastWeatherKind: activeRoom.lastWeatherKind ?? null,
+            turnsSinceLastCrisis: activeRoom.turnsSinceLastCrisis ?? 0,
+            lastCrisisId: activeRoom.lastCrisisId ?? '',
+            weatherEventFrequencyMultiplier: activeRoom.weatherEventFrequencyMultiplier ?? 1,
+            weatherMinCooldownTurns: activeRoom.weatherMinCooldownTurns ?? 2,
             recentChats: hydratedChats
           });
         }
