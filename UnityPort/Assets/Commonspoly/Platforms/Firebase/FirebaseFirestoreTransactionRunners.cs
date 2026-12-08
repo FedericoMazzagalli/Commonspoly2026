@@ -159,7 +159,8 @@ namespace Commonspoly.Platforms.Firebase
                     throw new InvalidOperationException("EMPTY_ACTION_CREATE");
 
                 transaction.Set(actionRef,
-                    FirebaseFirestoreValueConverter.ToFirestoreFields(createFields));
+                    FirebaseFirestoreValueConverter.ToFirestoreFields(createFields),
+                    null);
             });
 
             Complete(task, completed, "FIRESTORE_ACTION_CREATE_FAILED");
