@@ -72,6 +72,11 @@ namespace Commonspoly.Tests
                 Round = 2,
                 ActivePlayerIndex = 1,
                 Phase = "PLAYER_TURN_READY",
+                ActiveModal = "NONE",
+                WeatherMode = "AUTO",
+                WeatherIntensityPercent = 85,
+                GameResult = "NONE",
+                GameResultDetails = string.Empty,
                 TileStates = new List<string>()
             };
             for (int i = 0; i < 40; i++) snapshot.TileStates.Add("COMMON");
@@ -179,8 +184,8 @@ namespace Commonspoly.Tests
                 var snapshot = CreateSnapshot(5);
                 snapshot.Players = new List<NetworkPlayerSummary>
                 {
-                    new NetworkPlayerSummary { Id = "carolina", Controller = "HUMAN" },
-                    new NetworkPlayerSummary { Id = "soraya", Controller = "HUMAN" }
+                    new NetworkPlayerSummary { Id = "carolina", Name = "Carolina", Color = "#D946EF", Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "soraya", Name = "Soraya", Color = "#3B82F6", Controller = "HUMAN" }
                 };
 
                 string rejection;
