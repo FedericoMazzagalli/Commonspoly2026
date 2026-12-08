@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using Commonspoly.Core.Networking;
+using Commonspoly.Presentation;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Commonspoly.Tests
+{
+    public sealed class CommonspolyNetworkGameBridgeTests
+    {
+        private sealed class FakeTransport : ICommonspolyRoomTransport
+        {
+            public event Action<NetworkGameSnapshot> SnapshotReceived;
+            public event Action<NetworkConnectionState> ConnectionStateChanged;
+            public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
+            public NetworkActionEnvelope LastAction;
+
+            public void Connect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
+            public void JoinRoom(string roomId) { }
+            public void CreateRoom(NetworkRoomDescriptor room) { }
+            public void JoinRoomByCode(string roomCode) { }
+            public void UpdateMemberSelection(string characterId, bool ready) { }
+            public void SendHostHeartbeat() { }
+            public void ClaimHost(string newHostUid) { }
+            public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed)
+            {
+                completed?.Invoke(new List<NetworkRoomDescriptor>());
+            }
+            public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { }
+            public void MarkActionProcessed(string actionId) { }
+            public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
+            public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
+            public void LeaveRoom() { }
+            public void Disconnect() { }
+        }
+
+        private static NetworkRoomDescriptor CreateRoom(bool guestDisconnected = false)
+        {
+            return new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23",
+                RoomCode = "ABCD23",
+                HostUid = "host",
+                Status = NetworkRoomStatus.Playing,
+                StateVersion = 4,
+                Round = 2,
+                ActivePlayerIndex = 0,
+                MaxPlayers = 4,
+                MemberUids = new List<string> { "host", "guest" },
+                DisconnectedUids = guestDisconnected
+                    ? new List<string> { "guest" }
+                    : new List<string>(),
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo { Uid = "host", DisplayAlias = "Host", CharacterId = "carolina", IsHost = true },
+                    new NetworkMemberInfo { Uid = "guest", DisplayAlias = "Guest", CharacterId = "soraya", IsHost = false }
+                }
+            };
+        }
+
+        private static NetworkGameSnapshot CreateSnapshot(string activeCharacterId)
+        {
+            var snapshot = new NetworkGameSnapshot
+            {
+                RoomId = "room_ABCD23",
+                HostUid = "host",
+                StateVersion = 5,
+                Status = NetworkRoomStatus.Playing,
+                Round = 2,
+                ActivePlayerIndex = 0,
+                Players = new List<NetworkPlayerSummary>
+                {
+                    new NetworkPlayerSummary { Id = activeCharacterId, Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "soraya", Controller = "HUMAN" }
+                },
+                TileStates = new List<string>()
+            };
+            for (int i = 0; i < 40; i++) snapshot.TileStates.Add("COMMON");
+            return snapshot;
+        }
+
+        private static CommonspolyNetworkGameBridge CreateBridge(
+            CommonspolyNetworkSession network,
+            out GameObject root)
+        {
+            root = new GameObject("CommonspolyNetworkGameBridgeTests");
+            var game = root.AddComponent<CommonspolyGameSession>();
+            var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+            bridge.Initialize(network, game);
+            return bridge;
+        }
+
+        [Test]
+        public void GuestCanSubmitTurnActionOnlyWhenTheirCharacterIsActive()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                string snapshotRejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(CreateSnapshot("soraya"), out snapshotRejection), snapshotRejection);
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    string rejection;
+                    Assert.IsTrue(bridge.TrySendGuestAction(NetworkActionKind.RollDice, string.Empty, out rejection), rejection);
+                    Assert.AreEqual("guest", transport.LastAction.Uid);
+                    Assert.AreEqual("host", transport.LastAction.HostUid);
+                    Assert.AreEqual(2, transport.LastAction.TargetRound);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void GuestCannotSubmitTurnActionForAnotherCharacter()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                string snapshotRejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(CreateSnapshot("carolina"), out snapshotRejection), snapshotRejection);
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    string rejection;
+                    Assert.IsFalse(bridge.TrySendGuestAction(NetworkActionKind.RollDice, string.Empty, out rejection));
+                    Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", rejection);
+                    Assert.IsNull(transport.LastAction);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void GuestChatAndSeatReclaimDoNotRequireActiveTurn()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom(guestDisconnected: true));
+                string snapshotRejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(CreateSnapshot("carolina"), out snapshotRejection), snapshotRejection);
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    string rejection;
+                    Assert.IsTrue(bridge.TrySendGuestAction(NetworkActionKind.Chat, "Hola", out rejection), rejection);
+                    Assert.AreEqual(NetworkActionKind.Chat, transport.LastAction.Kind);
+                    Assert.IsTrue(bridge.TrySendGuestAction(NetworkActionKind.ReclaimSeat, "soraya", out rejection), rejection);
+                    Assert.AreEqual(NetworkActionKind.ReclaimSeat, transport.LastAction.Kind);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+    }
+}
