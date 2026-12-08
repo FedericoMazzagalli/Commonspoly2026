@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Commonspoly.Core.Domain;
 
 namespace Commonspoly.Core.Networking
@@ -52,6 +53,20 @@ namespace Commonspoly.Core.Networking
                 ActiveDecisionId = Limit(state.NeighborhoodDecision == null ? null : state.NeighborhoodDecision.Id, 64, string.Empty),
                 ActiveDecisionVotesCount = Clamp(state.NeighborhoodDecision == null || state.NeighborhoodDecision.VotesCast == null
                     ? 0 : state.NeighborhoodDecision.VotesCast.Count, 0, 8),
+                HasActiveDecisionVoteDetails = true,
+                ActiveDecisionVoterIds = state.NeighborhoodDecision == null || state.NeighborhoodDecision.VotesCast == null
+                    ? new List<string>()
+                    : LimitStrings(state.NeighborhoodDecision.VotesCast, MaximumPlayers, 32),
+                ActiveDecisionTrustAccumulated = Clamp(state.NeighborhoodDecision == null ? 0.0 : state.NeighborhoodDecision.TrustAccumulated, 0.0, 32.0),
+                ActiveDecisionRequiredTrust = Clamp(state.NeighborhoodDecision == null ? 2.0 : state.NeighborhoodDecision.RequiredTrust, 0.1, 32.0),
+                HasActiveWeatherEventDetails = true,
+                ActiveWeatherEvent = MapWeatherEvent(state.ActiveWeatherEvent),
+                TurnsSinceLastWeatherEvent = Clamp(state.TurnsSinceLastWeatherEvent, 0, 20),
+                LastWeatherKind = state.LastWeatherKind.HasValue ? ToWireWeatherKind(state.LastWeatherKind.Value) : string.Empty,
+                TurnsSinceLastCrisis = Clamp(state.TurnsSinceLastCrisis, 0, 20),
+                LastCrisisId = Limit(state.LastCrisisId, 64, string.Empty),
+                WeatherEventFrequencyMultiplier = Clamp(state.WeatherAdvancedConfig == null ? 1.0 : state.WeatherAdvancedConfig.EventFrequencyMultiplier, 0.0, 2.0),
+                WeatherMinCooldownTurns = Clamp(state.WeatherAdvancedConfig == null ? 2 : state.WeatherAdvancedConfig.MinCooldownTurns, 1, 6),
                 GameResult = ToWireGameResult(state.Result),
                 GameResultDetails = Limit(state.ResultDetails, 240, string.Empty)
             };
@@ -60,6 +75,111 @@ namespace Commonspoly.Core.Networking
             MapSpeculators(state.Speculators, snapshot.Speculators);
             MapTiles(state.Tiles, snapshot.TileStates);
             return snapshot;
+        }
+
+        private static NetworkWeatherEventSummary MapWeatherEvent(DynamicWeatherEvent source)
+        {
+            if (source == null) return null;
+            return new NetworkWeatherEventSummary
+            {
+                Id = Limit(source.Id, 64, "weather_event"),
+                Kind = ToWireWeatherKind(source.Kind),
+                WeatherType = ToWireWeatherType(source.WeatherType),
+                Title = Limit(source.Title, 64, "Evento meteorológico"),
+                Description = Limit(source.Description, 240, string.Empty),
+                AlertMessage = Limit(source.AlertMessage, 180, string.Empty),
+                AffectedTileIds = LimitInts(source.AffectedTileIds, 5, 0, 39),
+                AffectedTileNames = LimitStrings(source.AffectedTileNames, 5, 40),
+                AffectedGoodTypes = source.AffectedGoodTypes == null
+                    ? new List<string>()
+                    : source.AffectedGoodTypes.Select(ToWireGoodType).Distinct().Take(4).ToList(),
+                UnlockCostDelta = Clamp(source.UnlockCostDelta, -6, 6),
+                ResourceYieldDelta = Clamp(source.ResourceYieldDelta, -3, 3),
+                TurnsRemaining = Clamp(source.TurnsRemaining, 0, 20),
+                TotalTurns = Clamp(source.TotalTurns, 1, 20),
+                Severity = ToWireWeatherSeverity(source.Severity),
+                TriggeredAtRound = Clamp(source.TriggeredAtRound, 1, 20)
+            };
+        }
+
+        private static string ToWireWeatherKind(DynamicWeatherEventKind kind)
+        {
+            switch (kind)
+            {
+                case DynamicWeatherEventKind.Drought: return "DROUGHT";
+                case DynamicWeatherEventKind.TorrentialRain: return "TORRENTIAL_RAIN";
+                case DynamicWeatherEventKind.Heatwave: return "HEATWAVE";
+                case DynamicWeatherEventKind.FrostWave: return "FROST_WAVE";
+                case DynamicWeatherEventKind.SolarBloom: return "SOLAR_BLOOM";
+                default: return "DROUGHT";
+            }
+        }
+
+        private static string ToWireWeatherType(WeatherType type)
+        {
+            switch (type)
+            {
+                case WeatherType.Rain: return "RAIN";
+                case WeatherType.Snow: return "SNOW";
+                case WeatherType.Sunny: return "SUNNY";
+                case WeatherType.Drought: return "DROUGHT";
+                case WeatherType.Temperate: return "TEMPERATE";
+                default: return "TEMPERATE";
+            }
+        }
+
+        private static string ToWireGoodType(GoodType type)
+        {
+            switch (type)
+            {
+                case GoodType.Health: return "HEALTH";
+                case GoodType.Urban: return "URBAN";
+                case GoodType.Knowledge: return "KNOWLEDGE";
+                case GoodType.Environment: return "ENVIRONMENT";
+                default: return "HEALTH";
+            }
+        }
+
+        private static string ToWireWeatherSeverity(DynamicWeatherSeverity severity)
+        {
+            switch (severity)
+            {
+                case DynamicWeatherSeverity.Hazard: return "HAZARD";
+                case DynamicWeatherSeverity.Warning: return "WARNING";
+                case DynamicWeatherSeverity.Beneficial: return "BENEFICIAL";
+                default: return "WARNING";
+            }
+        }
+
+        private static List<string> LimitStrings(IList<string> values, int maxCount, int maxLength)
+        {
+            var result = new List<string>();
+            if (values == null) return result;
+            foreach (var value in values)
+            {
+                if (string.IsNullOrWhiteSpace(value)) continue;
+                result.Add(Limit(value, maxLength, string.Empty));
+                if (result.Count >= maxCount) break;
+            }
+            return result;
+        }
+
+        private static List<int> LimitInts(IList<int> values, int maxCount, int min, int max)
+        {
+            var result = new List<int>();
+            if (values == null) return result;
+            foreach (var value in values)
+            {
+                if (value < min || value > max || result.Contains(value)) continue;
+                result.Add(value);
+                if (result.Count >= maxCount) break;
+            }
+            return result;
+        }
+
+        private static double Clamp(double value, double min, double max)
+        {
+            return value < min ? min : value > max ? max : value;
         }
 
         private static void MapPlayers(IList<PlayerState> source, List<NetworkPlayerSummary> target)
