@@ -174,6 +174,8 @@ namespace Commonspoly.Core.Networking
                 return Reject("NO_ACTIVE_ROOM", out rejection);
             if (Room.Status == NetworkRoomStatus.Finished)
                 return Reject("ROOM_FINISHED", out rejection);
+            if (Room.Status != NetworkRoomStatus.Playing)
+                return Reject("ROOM_NOT_PLAYING", out rejection);
             if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(action.ActionId) ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(action.Uid) ||
                 !Enum.IsDefined(typeof(NetworkActionKind), action.Kind))
