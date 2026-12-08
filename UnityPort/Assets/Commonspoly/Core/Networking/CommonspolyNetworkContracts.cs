@@ -69,6 +69,7 @@ namespace Commonspoly.Core.Networking
         public string Difficulty;
         public string RulesetMode;
         public long HostHeartbeatAtUnixMilliseconds;
+        public long UpdatedAtUnixMilliseconds;
         public List<string> DisconnectedUids = new List<string>();
         public List<string> RecentChats = new List<string>();
         public List<string> MemberUids = new List<string>();
