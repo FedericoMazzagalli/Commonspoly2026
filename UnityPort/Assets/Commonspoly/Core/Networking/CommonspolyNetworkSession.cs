@@ -257,14 +257,24 @@ namespace Commonspoly.Core.Networking
                 return Reject("ROOM_MISMATCH", out rejection);
             if (snapshot.HostUid != Room.HostUid)
                 return Reject("UNAUTHORIZED_HOST", out rejection);
-            if (Room.Status == NetworkRoomStatus.Finished)
-                return Reject("ROOM_FINISHED", out rejection);
-            if (snapshot.StateVersion <= Room.StateVersion)
+            if (!Enum.IsDefined(typeof(NetworkRoomStatus), snapshot.Status) ||
+                (snapshot.Status != NetworkRoomStatus.Playing && snapshot.Status != NetworkRoomStatus.Finished))
+                return Reject("INVALID_SNAPSHOT_STATUS", out rejection);
+            if (Room.Status == NetworkRoomStatus.Finished && snapshot.Status != NetworkRoomStatus.Finished)
+                return Reject("ROOM_ALREADY_FINISHED", out rejection);
+
+            int lastAppliedVersion = LatestSnapshot == null ? 0 : LatestSnapshot.StateVersion;
+            if (snapshot.StateVersion <= lastAppliedVersion || snapshot.StateVersion < Room.StateVersion)
                 return Reject("STALE_OR_DUPLICATE_VERSION", out rejection);
+            if (snapshot.StateVersion < 1 || snapshot.StateVersion > 999999)
+                return Reject("INVALID_STATE_VERSION", out rejection);
             if (snapshot.Round < 1 || snapshot.Round > 20)
                 return Reject("INVALID_ROUND", out rejection);
             if (snapshot.ActivePlayerIndex < 0 || snapshot.ActivePlayerIndex > 7)
                 return Reject("INVALID_ACTIVE_PLAYER", out rejection);
+            if ((snapshot.Status == NetworkRoomStatus.Finished) != (snapshot.Phase == "GAME_OVER") ||
+                (snapshot.Status == NetworkRoomStatus.Finished && snapshot.GameResult == "NONE"))
+                return Reject("SNAPSHOT_STATUS_PHASE_MISMATCH", out rejection);
             if (snapshot.TileStates == null || snapshot.TileStates.Count != 40)
                 return Reject("INVALID_TILE_SNAPSHOT", out rejection);
             for (int i = 0; i < snapshot.TileStates.Count; i++)
