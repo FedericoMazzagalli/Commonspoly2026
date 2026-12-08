@@ -166,6 +166,7 @@ namespace Commonspoly.Core.Networking
         // Emitted only after the authenticated transport validates membership and room identity.
         event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
         void CreateRoom(NetworkRoomDescriptor room);
+        void PublishSnapshot(NetworkGameSnapshot snapshot);
         void JoinRoomByCode(string roomCode);
         void UpdateMemberSelection(string characterId, bool ready);
         void SendHostHeartbeat();
