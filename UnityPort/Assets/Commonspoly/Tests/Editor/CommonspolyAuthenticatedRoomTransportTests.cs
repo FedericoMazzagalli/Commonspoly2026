@@ -24,8 +24,10 @@ namespace Commonspoly.Tests
             public string JoinedRoom;
             public NetworkActionEnvelope LastAction;
             public NetworkAuthIdentity ConnectedIdentity;
+            public NetworkGameSnapshot PublishedSnapshot;
             public void Connect(NetworkAuthIdentity identity) { ConnectedIdentity = identity; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
+            public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void JoinRoomByCode(string roomCode) { }
             public void UpdateMemberSelection(string uid, string characterId, bool ready) { }
