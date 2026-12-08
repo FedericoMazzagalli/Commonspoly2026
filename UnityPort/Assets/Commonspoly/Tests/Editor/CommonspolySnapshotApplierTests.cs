@@ -100,6 +100,27 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Apply_ReordersLocalPlayersToMatchAuthoritativeActivePlayerIndex()
+        {
+            var source = CreateState();
+            var room = CreateRoom(source);
+            var snapshot = CreateSnapshot(source, room);
+            snapshot.Players.Reverse();
+            snapshot.ActivePlayerIndex = 0;
+            room.ActivePlayerIndex = 0;
+            var expectedActiveId = snapshot.Players[0].Id;
+
+            GameState updated;
+            string rejection;
+            IList<string> warnings;
+            Assert.IsTrue(CommonspolySnapshotApplier.TryApply(source, room, snapshot,
+                out updated, out rejection, out warnings), rejection);
+
+            Assert.AreEqual(expectedActiveId, updated.ActivePlayer.Id);
+            Assert.AreEqual(expectedActiveId, updated.Players[0].Id);
+        }
+
+        [Test]
         public void Apply_RehydratesKnownCrisisFromIdAndRemainingTurns()
         {
             var source = CreateState();
