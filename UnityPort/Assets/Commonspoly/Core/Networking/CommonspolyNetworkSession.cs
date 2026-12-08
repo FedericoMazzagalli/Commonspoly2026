@@ -211,6 +211,8 @@ namespace Commonspoly.Core.Networking
                 return Reject("HOST_ONLY_SNAPSHOT_PUBLICATION", out rejection);
             if (Room.Status == NetworkRoomStatus.Finished)
                 return Reject("ROOM_FINISHED", out rejection);
+            if (Room.Status != NetworkRoomStatus.Playing)
+                return Reject("ROOM_NOT_PLAYING", out rejection);
             if (snapshot.RoomId != Room.RoomId || snapshot.HostUid != LocalUid || snapshot.HostUid != Room.HostUid)
                 return Reject("SNAPSHOT_AUTHORITY_MISMATCH", out rejection);
             if (snapshot.StateVersion != Room.StateVersion + 1 ||
