@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **206 casos NUnit declarados** (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **207 casos NUnit declarados** (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
@@ -100,7 +100,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - `Tests/Editor/CommonspolyAuthenticatedRoomTransportTests.cs`: siete pruebas declaradas para correo verificado, UID autenticado, unión diferida, acciones y emisión segura del descriptor de sala.
 - `Core/Networking/CommonspolyRoomLifecycleRules.cs`: reglas puras para códigos de sala, capacidad, ingreso sólo en espera, heartbeat cada 10 s, timeout de 25 s, elección ordenada de anfitrión y autorización de acciones.
 - `Tests/Editor/CommonspolyNetworkSessionTests.cs`: conexión por ID y código, incorporación automática del descriptor, publicación host-only con versión consecutiva, bloqueo en lobby, recepción inicial/final de snapshots, alias ligado a miembro, cola y confirmación de acciones y actualización de presencia.
-- `Tests/Editor/CommonspolyNetworkGameBridgeTests.cs`: cuatro casos declarados para publicación automática versionada del anfitrión, envío de acciones por invitados, bloqueo de turnos ajenos y chat/recuperación de asiento.
+- `Tests/Editor/CommonspolyNetworkGameBridgeTests.cs`: cinco casos declarados para publicación automática versionada del anfitrión, envío de acciones por invitados, bloqueo de turnos ajenos, chat/recuperación de asiento y confirmación de acciones ante excepciones de handlers.
 - `Tests/Editor/CommonspolySnapshotApplierTests.cs`: siete casos declarados de hidratación, reordenamiento de participantes, recuperación de crisis y rechazo de snapshots inconsistentes.
 - `Tests/Editor/CommonspolyGameSessionSnapshotTests.cs`: comprueba que el cliente invitado reconstruye su roster desde el snapshot del anfitrión y restaura una decisión pendiente.
 - `Tests/Editor/CommonspolyRoomLifecycleRulesTests.cs`: seis casos de paridad de salas, capacidad, latido, migración y cola de acciones.
