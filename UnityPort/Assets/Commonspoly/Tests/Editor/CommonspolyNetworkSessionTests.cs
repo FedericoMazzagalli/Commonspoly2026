@@ -98,6 +98,114 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ConnectAuthenticated_OpensTransportWithoutJoiningRoom()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.ConnectAuthenticated("host");
+                Assert.IsTrue(transport.Connected);
+                Assert.IsNull(transport.JoinedRoom);
+                Assert.AreEqual("host", session.LocalUid);
+                Assert.IsNull(session.Room);
+                Assert.AreEqual(NetworkConnectionState.Connected, session.ConnectionState);
+            }
+        }
+
+        [Test]
+        public void TryCreateRoom_CreatesWaitingRoomAndWaitsForAuthoritativeDescriptor()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.ConnectAuthenticated("host");
+                var room = new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23",
+                    RoomCode = "ABCD23",
+                    HostUid = "host",
+                    Status = NetworkRoomStatus.Waiting,
+                    StateVersion = 1,
+                    Round = 1,
+                    ActivePlayerIndex = 0,
+                    MaxPlayers = 4,
+                    Difficulty = "EN_TRANSICION",
+                    RulesetMode = "EXPANDED",
+                    MemberUids = new List<string> { "host" },
+                    Members = new List<NetworkMemberInfo>
+                    {
+                        new NetworkMemberInfo
+                        {
+                            Uid = "host",
+                            DisplayAlias = "Host",
+                            CharacterId = "carolina",
+                            Ready = true,
+                            IsHost = true
+                        }
+                    }
+                };
+
+                string rejection;
+                Assert.IsTrue(session.TryCreateRoom(room, out rejection), rejection);
+                Assert.AreEqual("room_ABCD23", transport.JoinedRoom);
+                Assert.IsNull(session.Room);
+                Assert.IsFalse(session.IsHost);
+
+                transport.PushRoom(room);
+                Assert.IsNotNull(session.Room);
+                Assert.IsTrue(session.IsHost);
+                Assert.AreEqual("host", session.LocalUid);
+            }
+        }
+
+        [Test]
+        public void TryCreateRoom_RejectsGuestHostAndUnverifiedRoomState()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.ConnectAuthenticated("host");
+                var room = new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23",
+                    RoomCode = "ABCD23",
+                    HostUid = "guest",
+                    Status = NetworkRoomStatus.Waiting,
+                    StateVersion = 1,
+                    Round = 1,
+                    ActivePlayerIndex = 0,
+                    MaxPlayers = 4,
+                    MemberUids = new List<string> { "guest" },
+                    Members = new List<NetworkMemberInfo>
+                    {
+                        new NetworkMemberInfo
+                        {
+                            Uid = "guest",
+                            DisplayAlias = "Guest",
+                            CharacterId = "carolina",
+                            Ready = true,
+                            IsHost = true
+                        }
+                    }
+                };
+
+                string rejection;
+                Assert.IsFalse(session.TryCreateRoom(room, out rejection));
+                Assert.AreEqual("ROOM_HOST_MUST_MATCH_LOCAL_UID", rejection);
+                Assert.IsNull(transport.JoinedRoom);
+
+                room.HostUid = "host";
+                room.MemberUids[0] = "host";
+                room.Members[0].Uid = "host";
+                room.Members[0].IsHost = true;
+                room.Status = NetworkRoomStatus.Playing;
+                Assert.IsFalse(session.TryCreateRoom(room, out rejection));
+                Assert.AreEqual("NEW_ROOM_MUST_START_WITH_READY_CREATOR", rejection);
+                Assert.IsNull(transport.JoinedRoom);
+            }
+        }
+
+        [Test]
         public void RoomJoinEvent_AutomaticallySetsValidatedDescriptorOnSession()
         {
             var transport = new FakeTransport();
