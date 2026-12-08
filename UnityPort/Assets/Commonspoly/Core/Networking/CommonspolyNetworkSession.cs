@@ -248,7 +248,8 @@ namespace Commonspoly.Core.Networking
                 !IsKnownSnapshotResult(snapshot.GameResult))
                 return Reject("INVALID_SNAPSHOT_ENUM_VALUE", out rejection);
             if ((snapshot.Status == NetworkRoomStatus.Finished) != (snapshot.Phase == "GAME_OVER") ||
-                (snapshot.Status == NetworkRoomStatus.Finished && snapshot.GameResult == "NONE"))
+                (snapshot.Status == NetworkRoomStatus.Finished && snapshot.GameResult == "NONE") ||
+                (snapshot.Status == NetworkRoomStatus.Playing && snapshot.GameResult != "NONE"))
                 return Reject("SNAPSHOT_STATUS_PHASE_MISMATCH", out rejection);
             if (snapshot.CurrentDiceRoll < 0 || snapshot.CurrentDiceRoll > 6 ||
                 snapshot.WeatherIntensityPercent < 20 || snapshot.WeatherIntensityPercent > 100 ||
