@@ -11,6 +11,9 @@ namespace Commonspoly.Core.Networking
         private readonly ICommonspolyTransport _transport;
         private readonly Queue<string> _processedOrder = new Queue<string>();
         private readonly HashSet<string> _processedIds = new HashSet<string>();
+        private readonly ICommonspolyRoomTransport _roomTransport;
+        private string _requestedRoomId;
+        private string _requestedRoomCode;
         private bool _disposed;
 
         public NetworkConnectionState ConnectionState { get; private set; }
@@ -21,6 +24,7 @@ namespace Commonspoly.Core.Networking
 
         public event Action<NetworkGameSnapshot> SnapshotApplied;
         public event Action<NetworkConnectionState> ConnectionChanged;
+        public event Action<NetworkRoomDescriptor> RoomChanged;
 
         public bool IsHost
         {
@@ -30,9 +34,12 @@ namespace Commonspoly.Core.Networking
         public CommonspolyNetworkSession(ICommonspolyTransport transport)
         {
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+            _roomTransport = transport as ICommonspolyRoomTransport;
             ConnectionState = NetworkConnectionState.Disconnected;
             _transport.SnapshotReceived += OnSnapshotReceived;
             _transport.ConnectionStateChanged += OnConnectionStateChanged;
+            if (_roomTransport != null)
+                _roomTransport.RoomDescriptorReceived += OnRoomDescriptorReceived;
         }
 
         public void Connect(string localUid, string roomId)
@@ -41,6 +48,10 @@ namespace Commonspoly.Core.Networking
             if (string.IsNullOrWhiteSpace(localUid)) throw new ArgumentException("Local UID is required.", nameof(localUid));
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId)) throw new ArgumentException("Room ID must match room_[A-Z0-9]{4,8}.", nameof(roomId));
             LocalUid = localUid;
+            Room = null;
+            LatestSnapshot = null;
+            _requestedRoomId = roomId;
+            _requestedRoomCode = null;
             var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
             if (authenticatedTransport != null) authenticatedTransport.ExpectedUid = localUid;
             SetConnectionState(NetworkConnectionState.Connecting);
@@ -48,15 +59,95 @@ namespace Commonspoly.Core.Networking
             _transport.JoinRoom(roomId);
         }
 
+        public void ConnectByRoomCode(string localUid, string roomCode)
+        {
+            ThrowIfDisposed();
+            if (_roomTransport == null)
+                throw new NotSupportedException("ROOM_TRANSPORT_REQUIRED");
+            if (string.IsNullOrWhiteSpace(localUid))
+                throw new ArgumentException("Local UID is required.", nameof(localUid));
+
+            string normalized = CommonspolyRoomLifecycleRules.NormalizeRoomCode(roomCode);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(normalized))
+                throw new ArgumentException("Invalid room code.", nameof(roomCode));
+
+            LocalUid = localUid;
+            Room = null;
+            LatestSnapshot = null;
+            _requestedRoomId = null;
+            _requestedRoomCode = normalized;
+            var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
+            if (authenticatedTransport != null) authenticatedTransport.ExpectedUid = localUid;
+            SetConnectionState(NetworkConnectionState.Connecting);
+            _transport.Connect();
+            _roomTransport.JoinRoomByCode(normalized);
+        }
+
         public void SetRoomDescriptor(NetworkRoomDescriptor room)
         {
             ThrowIfDisposed();
-            if (room == null) throw new ArgumentNullException(nameof(room));
-            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId)) throw new ArgumentException("Invalid room ID.", nameof(room));
-            if (room.MaxPlayers < 2 || room.MaxPlayers > 4) throw new ArgumentOutOfRangeException(nameof(room.MaxPlayers));
-            if (room.MemberUids == null || room.MemberUids.Count > room.MaxPlayers)
-                throw new InvalidOperationException("Room member count exceeds capacity.");
+            string rejection;
+            if (!TryValidateRoomDescriptor(room, out rejection))
+                throw new InvalidOperationException(rejection);
             Room = room;
+            LastError = null;
+            RoomChanged?.Invoke(room);
+        }
+
+        private void OnRoomDescriptorReceived(NetworkRoomDescriptor room)
+        {
+            string rejection;
+            if (!TryValidateRoomDescriptor(room, out rejection))
+            {
+                LastError = rejection;
+                return;
+            }
+            Room = room;
+            LastError = null;
+            RoomChanged?.Invoke(room);
+        }
+
+        private bool TryValidateRoomDescriptor(NetworkRoomDescriptor room, out string rejection)
+        {
+            rejection = null;
+            if (room == null)
+                return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId))
+                return Reject("INVALID_ROOM_ID", out rejection);
+            if (!string.IsNullOrEmpty(_requestedRoomId) && room.RoomId != _requestedRoomId)
+                return Reject("ROOM_ID_MISMATCH", out rejection);
+            if (!string.IsNullOrEmpty(_requestedRoomCode) &&
+                CommonspolyRoomLifecycleRules.NormalizeRoomCode(room.RoomCode) != _requestedRoomCode)
+                return Reject("ROOM_CODE_MISMATCH", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(room.HostUid))
+                return Reject("INVALID_HOST_UID", out rejection);
+            if (room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers)
+                return Reject("INVALID_ROOM_CAPACITY", out rejection);
+            if (room.StateVersion < 1 || room.StateVersion > 999999)
+                return Reject("INVALID_STATE_VERSION", out rejection);
+            if (room.Round < 1 || room.Round > 20)
+                return Reject("INVALID_ROOM_ROUND", out rejection);
+            if (room.ActivePlayerIndex < 0 || room.ActivePlayerIndex > 7)
+                return Reject("INVALID_ACTIVE_PLAYER", out rejection);
+            if (room.MemberUids == null || room.MemberUids.Count < 1 ||
+                room.MemberUids.Count > room.MaxPlayers || room.Members == null ||
+                room.Members.Count != room.MemberUids.Count)
+                return Reject("INVALID_ROOM_MEMBERSHIP", out rejection);
+            if (!room.MemberUids.Contains(room.HostUid))
+                return Reject("HOST_NOT_ROOM_MEMBER", out rejection);
+            if (!string.IsNullOrEmpty(LocalUid) && !room.MemberUids.Contains(LocalUid))
+                return Reject("LOCAL_USER_NOT_ROOM_MEMBER", out rejection);
+
+            var uniqueUids = new HashSet<string>();
+            for (int i = 0; i < room.MemberUids.Count; i++)
+            {
+                string uid = room.MemberUids[i];
+                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
+                    !uniqueUids.Add(uid) || room.Members[i] == null ||
+                    room.Members[i].Uid != uid)
+                    return Reject("ROOM_MEMBER_ORDER_MISMATCH", out rejection);
+            }
+            return true;
         }
 
         public bool TrySubmitAction(NetworkActionEnvelope action, out string rejection)
@@ -184,6 +275,8 @@ namespace Commonspoly.Core.Networking
             if (_disposed) return;
             _transport.SnapshotReceived -= OnSnapshotReceived;
             _transport.ConnectionStateChanged -= OnConnectionStateChanged;
+            if (_roomTransport != null)
+                _roomTransport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
             _disposed = true;
         }
     }
