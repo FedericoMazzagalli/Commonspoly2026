@@ -194,6 +194,29 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void WireMapper_NormalizesEnumValuesToFirestoreSecurityAllowlists()
+        {
+            var snapshot = Snapshot();
+            snapshot.WeatherMode = "DROUGHT";
+            snapshot.GameResult = "UNKNOWN";
+
+            var snapshotFields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(snapshot);
+            Assert.AreEqual("AUTO", snapshotFields["weatherMode"]);
+            Assert.AreEqual("NONE", snapshotFields["gameResult"]);
+
+            var roomFields = CommonspolyFirestoreWireMapper.ToRoomDescriptorFields(
+                new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23",
+                    HostUid = "host-1",
+                    Difficulty = "UNSUPPORTED",
+                    RulesetMode = "CUSTOM"
+                });
+            Assert.AreEqual("EN_TRANSICION", roomFields["difficulty"]);
+            Assert.AreEqual("EXPANDED", roomFields["rulesetMode"]);
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
