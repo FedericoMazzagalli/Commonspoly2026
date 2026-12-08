@@ -21,7 +21,7 @@ namespace Commonspoly.Tests
                 PlayerCount = 3,
                 SpeculatorCount = 1,
                 Ruleset = RulesetMode.Expanded,
-                SelectedCharacterIds = new List<string> { "soraya", "carolina", "yayo" }
+                SelectedCharacterIds = new List<string> { "chelsea", "carolina", "yayo" }
             });
 
             var room = new NetworkRoomDescriptor
@@ -39,7 +39,7 @@ namespace Commonspoly.Tests
                 MemberUids = new List<string> { "host", "guest" },
                 Members = new List<NetworkMemberInfo>
                 {
-                    new NetworkMemberInfo { Uid = "host", CharacterId = "soraya", DisplayAlias = "Host", IsHost = true },
+                    new NetworkMemberInfo { Uid = "host", CharacterId = "chelsea", DisplayAlias = "Host", IsHost = true },
                     new NetworkMemberInfo { Uid = "guest", CharacterId = "carolina", DisplayAlias = "Guest" }
                 }
             };
@@ -62,7 +62,7 @@ namespace Commonspoly.Tests
 
                 Assert.AreEqual(3, guestGame.State.Players.Count);
                 CollectionAssert.AreEqual(
-                    new[] { "soraya", "carolina", "yayo" },
+                    new[] { "chelsea", "carolina", "yayo" },
                     guestGame.State.Players.Select(p => p.Id).ToArray());
                 Assert.AreEqual(GameMode.OnlineMultiplayer, guestGame.State.Mode);
                 Assert.AreEqual(RulesetMode.Expanded, guestGame.State.Ruleset);
