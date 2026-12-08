@@ -95,6 +95,8 @@ namespace Commonspoly.Tests
             Assert.IsTrue(updated.Players[0].InAgora);
             Assert.AreEqual(ControllerType.Bot, updated.Players[0].Controller);
             Assert.AreEqual(GoodState.Common, updated.Tiles.Single(t => t.Id == 2).State);
+            Assert.AreEqual(GoodState.Common, updated.Tiles.Single(t => t.Id == 4).State,
+                "Inalienable common goods must survive compact snapshot hydration.");
             Assert.AreEqual(27, updated.Speculators[0].Position);
             Assert.AreEqual(originalRound, source.Round);
             Assert.AreEqual(originalTileState, source.Tiles.Single(t => t.Id == 2).State);
