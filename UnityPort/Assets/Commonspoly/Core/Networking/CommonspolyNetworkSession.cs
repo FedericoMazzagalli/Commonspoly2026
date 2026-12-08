@@ -317,6 +317,7 @@ namespace Commonspoly.Core.Networking
             Room.ActivePlayerIndex = snapshot.ActivePlayerIndex;
             Room.Status = snapshot.Status;
             LatestSnapshot = snapshot;
+            PreviousHostUid = null;
             RoomChanged?.Invoke(Room);
             return true;
         }
