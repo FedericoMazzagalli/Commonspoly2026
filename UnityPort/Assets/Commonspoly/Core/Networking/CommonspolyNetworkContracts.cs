@@ -141,6 +141,7 @@ namespace Commonspoly.Core.Networking
         public string RoomId;
         public string Uid;
         public string HostUid;
+        public string DisplayAlias;
         public int TargetRound;
         public NetworkActionKind Kind;
         public string PayloadJson;
