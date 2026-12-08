@@ -133,6 +133,13 @@ namespace Commonspoly.Core.Networking
             if (!string.IsNullOrEmpty(_requestedRoomCode) &&
                 CommonspolyRoomLifecycleRules.NormalizeRoomCode(room.RoomCode) != _requestedRoomCode)
                 return Reject("ROOM_CODE_MISMATCH", out rejection);
+            if (Room != null && Room.RoomId == room.RoomId)
+            {
+                if (room.StateVersion < Room.StateVersion)
+                    return Reject("STALE_ROOM_STATE_VERSION", out rejection);
+                if (room.HostHeartbeatAtUnixMilliseconds < Room.HostHeartbeatAtUnixMilliseconds)
+                    return Reject("STALE_HOST_HEARTBEAT", out rejection);
+            }
             if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(room.HostUid))
                 return Reject("INVALID_HOST_UID", out rejection);
             if (room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers)
