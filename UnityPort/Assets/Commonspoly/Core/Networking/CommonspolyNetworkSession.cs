@@ -54,6 +54,7 @@ namespace Commonspoly.Core.Networking
             Room = null;
             LatestSnapshot = null;
             ClearActionCaches();
+            RoomChanged?.Invoke(null);
             _requestedRoomId = roomId;
             _requestedRoomCode = null;
             var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
@@ -79,6 +80,7 @@ namespace Commonspoly.Core.Networking
             Room = null;
             LatestSnapshot = null;
             ClearActionCaches();
+            RoomChanged?.Invoke(null);
             _requestedRoomId = null;
             _requestedRoomCode = normalized;
             var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
@@ -276,7 +278,10 @@ namespace Commonspoly.Core.Networking
             }
 
             if (accepted.Count > 0)
+            {
+                accepted.Sort((a, b) => a.CreatedAtUnixMilliseconds.CompareTo(b.CreatedAtUnixMilliseconds));
                 PendingActionsReceived?.Invoke(accepted);
+            }
         }
 
         private bool IsValidPendingAction(NetworkRoomAction action)
