@@ -54,6 +54,8 @@ namespace Commonspoly.Tests
         {
             var source = CreateState();
             var room = CreateRoom(source);
+            var originalRound = source.Round;
+            var originalTileState = source.Tiles.Single(t => t.Id == 2).State;
             var snapshot = CreateSnapshot(source, room);
             var player = snapshot.Players[0];
             player.Wellness = 17;
@@ -91,8 +93,8 @@ namespace Commonspoly.Tests
             Assert.AreEqual(ControllerType.Bot, updated.Players[0].Controller);
             Assert.AreEqual(GoodState.Common, updated.Tiles.Single(t => t.Id == 2).State);
             Assert.AreEqual(27, updated.Speculators[0].Position);
-            Assert.AreEqual(0, source.Round);
-            Assert.AreNotEqual(GoodState.Common, source.Tiles.Single(t => t.Id == 2).State);
+            Assert.AreEqual(originalRound, source.Round);
+            Assert.AreEqual(originalTileState, source.Tiles.Single(t => t.Id == 2).State);
             Assert.AreEqual(GameMode.OnlineMultiplayer, updated.Mode);
             Assert.AreEqual(RulesetMode.Expanded, updated.Ruleset);
         }
