@@ -21,6 +21,7 @@ namespace Commonspoly.Core.Networking
         public NetworkConnectionState ConnectionState { get; private set; }
         public NetworkRoomDescriptor Room { get; private set; }
         public NetworkGameSnapshot LatestSnapshot { get; private set; }
+        public string PreviousHostUid { get; private set; }
         public string LocalUid { get; private set; }
         public string LastError { get; private set; }
 
@@ -52,6 +53,7 @@ namespace Commonspoly.Core.Networking
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId)) throw new ArgumentException("Room ID must match room_[A-Z0-9]{4,8}.", nameof(roomId));
             LocalUid = localUid;
             Room = null;
+            PreviousHostUid = null;
             LatestSnapshot = null;
             ClearActionCaches();
             RoomChanged?.Invoke(null);
@@ -78,6 +80,7 @@ namespace Commonspoly.Core.Networking
 
             LocalUid = localUid;
             Room = null;
+            PreviousHostUid = null;
             LatestSnapshot = null;
             ClearActionCaches();
             RoomChanged?.Invoke(null);
@@ -96,6 +99,7 @@ namespace Commonspoly.Core.Networking
             string rejection;
             if (!TryValidateRoomDescriptor(room, out rejection))
                 throw new InvalidOperationException(rejection);
+            RememberPreviousHost(Room, room);
             Room = room;
             LastError = null;
             RoomChanged?.Invoke(room);
@@ -109,9 +113,23 @@ namespace Commonspoly.Core.Networking
                 LastError = rejection;
                 return;
             }
+            RememberPreviousHost(Room, room);
             Room = room;
             LastError = null;
             RoomChanged?.Invoke(room);
+        }
+
+        private void RememberPreviousHost(NetworkRoomDescriptor current, NetworkRoomDescriptor incoming)
+        {
+            if (incoming == null) return;
+            if (current == null || current.RoomId != incoming.RoomId)
+            {
+                PreviousHostUid = null;
+                return;
+            }
+
+            if (!string.Equals(current.HostUid, incoming.HostUid, StringComparison.Ordinal))
+                PreviousHostUid = current.HostUid;
         }
 
         private bool TryValidateRoomDescriptor(NetworkRoomDescriptor room, out string rejection)
@@ -545,6 +563,7 @@ namespace Commonspoly.Core.Networking
             ThrowIfDisposed();
             _transport.LeaveRoom();
             Room = null;
+            PreviousHostUid = null;
             LatestSnapshot = null;
             ClearActionCaches();
             _requestedRoomId = null;
