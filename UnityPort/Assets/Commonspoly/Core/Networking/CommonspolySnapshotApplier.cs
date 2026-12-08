@@ -60,6 +60,17 @@ namespace Commonspoly.Core.Networking
                 (string.IsNullOrEmpty(snapshot.ActiveDecisionId) && snapshot.ActiveDecisionVotesCount != 0) ||
                 (snapshot.ActiveCrisisId != null && snapshot.ActiveCrisisId.Length > 64) ||
                 (snapshot.ActiveDecisionId != null && snapshot.ActiveDecisionId.Length > 64) ||
+                snapshot.ActiveDecisionTrustAccumulated < 0 || snapshot.ActiveDecisionTrustAccumulated > 32 ||
+                double.IsNaN(snapshot.ActiveDecisionTrustAccumulated) || double.IsInfinity(snapshot.ActiveDecisionTrustAccumulated) ||
+                snapshot.ActiveDecisionRequiredTrust < 0.1 || snapshot.ActiveDecisionRequiredTrust > 32 ||
+                double.IsNaN(snapshot.ActiveDecisionRequiredTrust) || double.IsInfinity(snapshot.ActiveDecisionRequiredTrust) ||
+                snapshot.TurnsSinceLastWeatherEvent < 0 || snapshot.TurnsSinceLastWeatherEvent > 20 ||
+                snapshot.TurnsSinceLastCrisis < 0 || snapshot.TurnsSinceLastCrisis > 20 ||
+                snapshot.WeatherEventFrequencyMultiplier < 0 || snapshot.WeatherEventFrequencyMultiplier > 2 ||
+                double.IsNaN(snapshot.WeatherEventFrequencyMultiplier) || double.IsInfinity(snapshot.WeatherEventFrequencyMultiplier) ||
+                snapshot.WeatherMinCooldownTurns < 1 || snapshot.WeatherMinCooldownTurns > 6 ||
+                (snapshot.LastCrisisId != null && snapshot.LastCrisisId.Length > 64) ||
+                !IsKnownLastWeatherKind(snapshot.LastWeatherKind) ||
                 (snapshot.CurrentGlobalCardId != null && snapshot.CurrentGlobalCardId.Length > 64) ||
                 (snapshot.CurrentSituationCardId != null && snapshot.CurrentSituationCardId.Length > 64) ||
                 (snapshot.GameResultDetails != null && snapshot.GameResultDetails.Length > 240))
@@ -99,6 +110,25 @@ namespace Commonspoly.Core.Networking
                 return Reject("LOCAL_PLAYER_ROSTER_INVALID", out rejection);
             if (sourcePlayerIds.Count != playerById.Count || sourcePlayerIds.Any(id => !playerById.ContainsKey(id)))
                 return Reject("PLAYER_CHARACTER_SET_MISMATCH", out rejection);
+
+            if (snapshot.ActiveDecisionVoterIds == null || snapshot.ActiveDecisionVoterIds.Count > 8)
+                return Reject("INVALID_DECISION_VOTERS", out rejection);
+            if (snapshot.HasActiveDecisionVoteDetails)
+            {
+                if (snapshot.ActiveDecisionVoterIds.Count != snapshot.ActiveDecisionVotesCount ||
+                    (string.IsNullOrEmpty(snapshot.ActiveDecisionId) &&
+                     (snapshot.ActiveDecisionVoterIds.Count != 0 || snapshot.ActiveDecisionTrustAccumulated != 0)))
+                    return Reject("DECISION_VOTE_DETAILS_MISMATCH", out rejection);
+
+                var voterIds = new HashSet<string>();
+                for (int i = 0; i < snapshot.ActiveDecisionVoterIds.Count; i++)
+                {
+                    string voterId = snapshot.ActiveDecisionVoterIds[i];
+                    if (string.IsNullOrWhiteSpace(voterId) || voterId.Length > 32 ||
+                        !playerById.ContainsKey(voterId) || !voterIds.Add(voterId))
+                        return Reject("INVALID_DECISION_VOTER_ID", out rejection);
+                }
+            }
 
             var speculatorIds = new HashSet<int>();
             for (int i = 0; i < snapshot.Speculators.Count; i++)
@@ -220,21 +250,166 @@ namespace Commonspoly.Core.Networking
                     warnings.Add("NEIGHBORHOOD_VOTE_IDENTITIES_NOT_INCLUDED_IN_SNAPSHOT");
                 }
 
-                var remoteVoteMarkers = new List<string>();
-                for (int i = 0; i < snapshot.ActiveDecisionVotesCount; i++)
-                    remoteVoteMarkers.Add(RemoteVoteMarkerPrefix + i);
-                next.NeighborhoodDecision.VotesCast = remoteVoteMarkers;
-                if (snapshot.ActiveDecisionVotesCount > 0)
-                    warnings.Add("NEIGHBORHOOD_VOTE_IDENTITIES_AND_TRUST_NOT_INCLUDED_IN_SNAPSHOT");
+                if (snapshot.HasActiveDecisionVoteDetails)
+                {
+                    next.NeighborhoodDecision.VotesCast = new List<string>(snapshot.ActiveDecisionVoterIds);
+                    next.NeighborhoodDecision.TrustAccumulated = snapshot.ActiveDecisionTrustAccumulated;
+                    next.NeighborhoodDecision.RequiredTrust = snapshot.ActiveDecisionRequiredTrust;
+                }
+                else
+                {
+                    var remoteVoteMarkers = new List<string>();
+                    for (int i = 0; i < snapshot.ActiveDecisionVotesCount; i++)
+                        remoteVoteMarkers.Add(RemoteVoteMarkerPrefix + i);
+                    next.NeighborhoodDecision.VotesCast = remoteVoteMarkers;
+                    if (snapshot.ActiveDecisionVotesCount > 0)
+                        warnings.Add("NEIGHBORHOOD_VOTE_IDENTITIES_AND_TRUST_NOT_INCLUDED_IN_SNAPSHOT");
+                }
             }
 
-            if (next.ActiveWeatherEvent != null)
+            next.TurnsSinceLastWeatherEvent = snapshot.TurnsSinceLastWeatherEvent;
+            next.TurnsSinceLastCrisis = snapshot.TurnsSinceLastCrisis;
+            next.LastCrisisId = EmptyToNull(snapshot.LastCrisisId);
+            next.LastWeatherKind = ParseLastWeatherKind(snapshot.LastWeatherKind);
+            next.WeatherAdvancedConfig = next.WeatherAdvancedConfig ?? new WeatherAdvancedConfig();
+            next.WeatherAdvancedConfig.EventFrequencyMultiplier = snapshot.WeatherEventFrequencyMultiplier;
+            next.WeatherAdvancedConfig.MinCooldownTurns = snapshot.WeatherMinCooldownTurns;
+
+            if (snapshot.HasActiveWeatherEventDetails)
+            {
+                DynamicWeatherEvent weatherEvent;
+                if (!TryParseWeatherEvent(snapshot.ActiveWeatherEvent, out weatherEvent, out rejection))
+                    return false;
+                next.ActiveWeatherEvent = weatherEvent;
+            }
+            else
+            {
                 next.ActiveWeatherEvent = null;
-            // The established room document does not include active weather-event IDs,
-            // affected tiles or modifiers, so guests cannot reconstruct this subsystem.
-            warnings.Add("DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_SNAPSHOT");
+                warnings.Add("DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_LEGACY_SNAPSHOT");
+            }
 
             updated = next;
+            return true;
+        }
+
+        private static bool IsKnownLastWeatherKind(string value)
+        {
+            return string.IsNullOrEmpty(value) || value == "DROUGHT" ||
+                value == "TORRENTIAL_RAIN" || value == "HEATWAVE" ||
+                value == "FROST_WAVE" || value == "SOLAR_BLOOM";
+        }
+
+        private static DynamicWeatherEventKind? ParseLastWeatherKind(string value)
+        {
+            switch (value)
+            {
+                case "DROUGHT": return DynamicWeatherEventKind.Drought;
+                case "TORRENTIAL_RAIN": return DynamicWeatherEventKind.TorrentialRain;
+                case "HEATWAVE": return DynamicWeatherEventKind.Heatwave;
+                case "FROST_WAVE": return DynamicWeatherEventKind.FrostWave;
+                case "SOLAR_BLOOM": return DynamicWeatherEventKind.SolarBloom;
+                default: return null;
+            }
+        }
+
+        private static bool TryParseWeatherEvent(
+            NetworkWeatherEventSummary source,
+            out DynamicWeatherEvent result,
+            out string rejection)
+        {
+            result = null;
+            rejection = null;
+            if (source == null) return true;
+
+            DynamicWeatherEventKind kind;
+            switch (source.Kind)
+            {
+                case "DROUGHT": kind = DynamicWeatherEventKind.Drought; break;
+                case "TORRENTIAL_RAIN": kind = DynamicWeatherEventKind.TorrentialRain; break;
+                case "HEATWAVE": kind = DynamicWeatherEventKind.Heatwave; break;
+                case "FROST_WAVE": kind = DynamicWeatherEventKind.FrostWave; break;
+                case "SOLAR_BLOOM": kind = DynamicWeatherEventKind.SolarBloom; break;
+                default: return Reject("UNKNOWN_WEATHER_EVENT_KIND", out rejection);
+            }
+
+            WeatherType weatherType;
+            switch (source.WeatherType)
+            {
+                case "RAIN": weatherType = WeatherType.Rain; break;
+                case "SNOW": weatherType = WeatherType.Snow; break;
+                case "SUNNY": weatherType = WeatherType.Sunny; break;
+                case "DROUGHT": weatherType = WeatherType.Drought; break;
+                case "TEMPERATE": weatherType = WeatherType.Temperate; break;
+                default: return Reject("UNKNOWN_WEATHER_EVENT_TYPE", out rejection);
+            }
+
+            DynamicWeatherSeverity severity;
+            switch (source.Severity)
+            {
+                case "HAZARD": severity = DynamicWeatherSeverity.Hazard; break;
+                case "WARNING": severity = DynamicWeatherSeverity.Warning; break;
+                case "BENEFICIAL": severity = DynamicWeatherSeverity.Beneficial; break;
+                default: return Reject("UNKNOWN_WEATHER_EVENT_SEVERITY", out rejection);
+            }
+
+            if (string.IsNullOrWhiteSpace(source.Id) || source.Id.Length > 64 ||
+                string.IsNullOrWhiteSpace(source.Title) || source.Title.Length > 64 ||
+                (source.Description ?? string.Empty).Length > 240 ||
+                (source.AlertMessage ?? string.Empty).Length > 180 ||
+                source.TurnsRemaining < 1 || source.TurnsRemaining > 20 ||
+                source.TotalTurns < source.TurnsRemaining || source.TotalTurns > 20 ||
+                source.TriggeredAtRound < 1 || source.TriggeredAtRound > 20 ||
+                source.UnlockCostDelta < -6 || source.UnlockCostDelta > 6 ||
+                source.ResourceYieldDelta < -3 || source.ResourceYieldDelta > 3 ||
+                source.AffectedTileIds == null || source.AffectedTileIds.Count < 1 ||
+                source.AffectedTileIds.Count > 5 ||
+                source.AffectedTileNames == null ||
+                source.AffectedTileNames.Count != source.AffectedTileIds.Count ||
+                source.AffectedGoodTypes == null || source.AffectedGoodTypes.Count > 4)
+                return Reject("INVALID_WEATHER_EVENT_FIELDS", out rejection);
+
+            var tileIds = new HashSet<int>();
+            for (int i = 0; i < source.AffectedTileIds.Count; i++)
+                if (source.AffectedTileIds[i] < 0 || source.AffectedTileIds[i] >= CommonspolySnapshotMapper.TileStateCount ||
+                    !tileIds.Add(source.AffectedTileIds[i]) ||
+                    string.IsNullOrWhiteSpace(source.AffectedTileNames[i]) ||
+                    source.AffectedTileNames[i].Length > 40)
+                    return Reject("INVALID_WEATHER_EVENT_AFFECTED_TILE", out rejection);
+
+            var goods = new List<GoodType>();
+            for (int i = 0; i < source.AffectedGoodTypes.Count; i++)
+            {
+                GoodType good;
+                switch (source.AffectedGoodTypes[i])
+                {
+                    case "HEALTH": good = GoodType.Health; break;
+                    case "URBAN": good = GoodType.Urban; break;
+                    case "KNOWLEDGE": good = GoodType.Knowledge; break;
+                    case "ENVIRONMENT": good = GoodType.Environment; break;
+                    default: return Reject("INVALID_WEATHER_EVENT_GOOD_TYPE", out rejection);
+                }
+                if (goods.Contains(good)) return Reject("DUPLICATE_WEATHER_EVENT_GOOD_TYPE", out rejection);
+                goods.Add(good);
+            }
+
+            result = new DynamicWeatherEvent
+            {
+                Id = source.Id,
+                Kind = kind,
+                WeatherType = weatherType,
+                Title = source.Title,
+                Description = source.Description ?? string.Empty,
+                AlertMessage = source.AlertMessage ?? string.Empty,
+                AffectedTileIds = new List<int>(source.AffectedTileIds),
+                AffectedTileNames = new List<string>(source.AffectedTileNames),
+                AffectedGoodTypes = goods,
+                UnlockCostDelta = source.UnlockCostDelta,
+                ResourceYieldDelta = source.ResourceYieldDelta,
+                TurnsRemaining = source.TurnsRemaining,
+                TotalTurns = source.TotalTurns,
+                Severity = severity,
+                TriggeredAtRound = source.TriggeredAtRound
+            };
             return true;
         }
 
