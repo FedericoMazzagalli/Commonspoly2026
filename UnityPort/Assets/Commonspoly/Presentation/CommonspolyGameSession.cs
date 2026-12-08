@@ -46,6 +46,7 @@ namespace Commonspoly.Presentation
         private Vector2 _actionScroll;
         private int _donationAmount = 1;
         private float _nextBotActionTime;
+        private bool _onlineReplica;
 
         private void Start()
         {
@@ -72,7 +73,7 @@ namespace Commonspoly.Presentation
 
         private void Update()
         {
-            if (State == null || State.Phase == GamePhase.GameOver) return;
+            if (State == null || State.Phase == GamePhase.GameOver || _onlineReplica) return;
 
             if (State.PendingAgoraVote)
                 _pendingChoice = PendingChoice.AgoraVote;
@@ -475,6 +476,52 @@ namespace Commonspoly.Presentation
         /// Returns false for unsupported or out-of-phase intents; callers must not acknowledge
         /// an intent as successfully applied when this method returns false.
         /// </summary>
+        public void UiSetNetworkReplica(bool isReplica)
+        {
+            _onlineReplica = isReplica;
+            if (_onlineReplica)
+                _status = "Partida online sincronizada con el anfitrión.";
+            RefreshView();
+        }
+
+        public bool UiApplyNetworkSnapshot(
+            NetworkRoomDescriptor room,
+            NetworkGameSnapshot snapshot,
+            out string rejection,
+            out IList<string> warnings)
+        {
+            GameState next;
+            if (!CommonspolySnapshotApplier.TryApply(State, room, snapshot,
+                out next, out rejection, out warnings))
+                return false;
+
+            State = next;
+            _tragedySelection.Clear();
+            _pendingChoice = PendingChoice.None;
+
+            if (State.PendingAgoraVote)
+                _pendingChoice = PendingChoice.AgoraVote;
+            else if (State.PendingDetentionRescue)
+                _pendingChoice = PendingChoice.Rescue;
+            else
+            {
+                switch (snapshot.ActiveModal)
+                {
+                    case "SITUATION_CARD": _pendingChoice = PendingChoice.Situation; break;
+                    case "TRAGEDY_VOTE": _pendingChoice = PendingChoice.Tragedy; break;
+                    case "BUREAUCRACY": _pendingChoice = PendingChoice.Bureaucracy; break;
+                    case "CROWDFUNDING": _pendingChoice = PendingChoice.Crowdfunding; break;
+                    case "NEIGHBORHOOD_DECISION": _pendingChoice = PendingChoice.NeighborhoodVote; break;
+                }
+            }
+
+            _status = warnings != null && warnings.Count > 0
+                ? "Estado online actualizado; hay datos extendidos que el protocolo actual no transmite."
+                : "Estado online actualizado desde el anfitrión (versión " + snapshot.StateVersion + ").";
+            RefreshView();
+            return true;
+        }
+
         public bool UiApplyNetworkAction(NetworkRoomAction action, out string rejection)
         {
             rejection = null;
