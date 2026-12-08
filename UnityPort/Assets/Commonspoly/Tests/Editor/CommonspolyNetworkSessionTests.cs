@@ -13,6 +13,7 @@ namespace Commonspoly.Tests
             public event Action<NetworkConnectionState> ConnectionStateChanged;
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public NetworkActionEnvelope LastAction;
+            public NetworkGameSnapshot PublishedSnapshot;
             public string JoinedRoom;
             public string JoinedRoomCode;
             public bool Connected;
@@ -22,6 +23,7 @@ namespace Commonspoly.Tests
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
+            public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
             public void JoinRoomByCode(string roomCode) { JoinedRoomCode = roomCode; }
             public void UpdateMemberSelection(string characterId, bool ready) { }
             public void SendHostHeartbeat() { }
