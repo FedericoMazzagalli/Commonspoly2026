@@ -413,22 +413,6 @@ namespace Commonspoly.Core.Networking
             };
         }
 
-        private static List<string> ReadStringList(IDictionary<string, object> fields, string key, int maxCount, int maxLength)
-        {
-            var result = new List<string>();
-            object raw;
-            if (!fields.TryGetValue(key, out raw)) return result;
-            var rows = raw as System.Collections.IList;
-            if (rows == null) return result;
-            int start = Math.Max(0, rows.Count - maxCount);
-            for (int i = start; i < rows.Count; i++)
-            {
-                string value = rows[i] as string;
-                if (!string.IsNullOrWhiteSpace(value)) result.Add(Limit(value, maxLength, string.Empty));
-            }
-            return result;
-        }
-
         private static List<string> MapTileStates(IList<string> states)
         {
             var result = new List<string>(40);
