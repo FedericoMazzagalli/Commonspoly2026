@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 
@@ -12,6 +13,95 @@ namespace Commonspoly.Core.Networking
     /// </summary>
     public static class CommonspolyFirestoreRoomProvisioning
     {
+        private const string RoomCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+        /// <summary>
+        /// Creates a six-character code using a cryptographic random source and
+        /// the same alphabet used by CommonspolyRoomLifecycleRules.
+        /// </summary>
+        public static string GenerateRoomCode()
+        {
+            const int length = 6;
+            var chars = new char[length];
+            byte[] buffer = new byte[1];
+            using (RandomNumberGenerator random = RandomNumberGenerator.Create())
+            {
+                for (int i = 0; i < length; i++)
+                {
+                    random.GetBytes(buffer);
+                    // Alphabet length is 32, so every byte maps without modulo bias.
+                    chars[i] = RoomCodeAlphabet[buffer[0] % RoomCodeAlphabet.Length];
+                }
+            }
+            return new string(chars);
+        }
+
+        /// <summary>
+        /// Produces the exact descriptor required to create a new WAITING room.
+        /// Provisioning then turns it into the full Firestore document using the
+        /// selected character, official setup rolls and board initialization rules.
+        /// </summary>
+        public static NetworkRoomDescriptor CreateWaitingRoomDescriptor(
+            string creatorUid,
+            string displayAlias,
+            string characterId,
+            string difficulty = "EN_TRANSICION",
+            string rulesetMode = "EXPANDED",
+            int maxPlayers = 4,
+            bool isPublic = true)
+        {
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(creatorUid))
+                throw new ArgumentException("INVALID_CREATOR_UID", nameof(creatorUid));
+            if (string.IsNullOrWhiteSpace(displayAlias) || displayAlias.Trim().Length > 32)
+                throw new ArgumentException("INVALID_DISPLAY_ALIAS", nameof(displayAlias));
+            if (maxPlayers < 2 || maxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers)
+                throw new ArgumentOutOfRangeException(nameof(maxPlayers));
+
+            string difficultyKey = (difficulty ?? string.Empty).Trim().ToUpperInvariant();
+            if (difficultyKey != "MAD_MAX" && difficultyKey != "COMUNLANDIA" &&
+                difficultyKey != "EN_TRANSICION")
+                throw new ArgumentException("INVALID_ROOM_DIFFICULTY", nameof(difficulty));
+
+            string rulesetKey = (rulesetMode ?? string.Empty).Trim().ToUpperInvariant();
+            if (rulesetKey != "OFFICIAL" && rulesetKey != "EXPANDED")
+                throw new ArgumentException("INVALID_ROOM_RULESET", nameof(rulesetMode));
+
+            var roster = OfficialCharacterCatalog.CreateCharacters();
+            if (string.IsNullOrWhiteSpace(characterId) ||
+                !roster.Exists(player => player.Id == characterId))
+                throw new ArgumentException("INVALID_CREATOR_CHARACTER", nameof(characterId));
+
+            string code = GenerateRoomCode();
+            return new NetworkRoomDescriptor
+            {
+                RoomId = "room_" + code,
+                RoomCode = code,
+                HostUid = creatorUid,
+                Status = NetworkRoomStatus.Waiting,
+                StateVersion = 1,
+                Round = 1,
+                ActivePlayerIndex = 0,
+                MaxPlayers = maxPlayers,
+                IsPublic = isPublic,
+                Difficulty = difficultyKey,
+                RulesetMode = rulesetKey,
+                MemberUids = new List<string> { creatorUid },
+                DisconnectedUids = new List<string>(),
+                RecentChats = new List<string>(),
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo
+                    {
+                        Uid = creatorUid,
+                        DisplayAlias = displayAlias.Trim(),
+                        CharacterId = characterId,
+                        Ready = true,
+                        IsHost = true
+                    }
+                }
+            };
+        }
+
         public static bool TryBuildWaitingRoomDocument(
             NetworkRoomDescriptor room,
             uint seed,
