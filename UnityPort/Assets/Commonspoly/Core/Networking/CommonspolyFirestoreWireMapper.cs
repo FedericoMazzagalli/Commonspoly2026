@@ -51,6 +51,35 @@ namespace Commonspoly.Core.Networking
             return fields;
         }
 
+        /// <summary>
+        /// Builds the complete room document body. The caller must add Firestore
+        /// serverTimestamp() values for hostHeartbeatAt, createdAt and updatedAt.
+        /// When updating an existing room, the gateway should write only the
+        /// fields allowed by the matching transition in firestore.rules.
+        /// </summary>
+        public static Dictionary<string, object> ToCompleteRoomDocumentFields(
+            NetworkRoomDescriptor room,
+            NetworkGameSnapshot snapshot)
+        {
+            if (room == null) throw new ArgumentNullException(nameof(room));
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            if (snapshot.RoomId != room.RoomId)
+                throw new ArgumentException("Snapshot and room IDs must match.", nameof(snapshot));
+            if (snapshot.HostUid != room.HostUid)
+                throw new ArgumentException("Snapshot and room host UIDs must match.", nameof(snapshot));
+
+            var fields = ToRoomDescriptorFields(room);
+            var stateFields = ToRoomSnapshotFields(snapshot);
+            foreach (var pair in stateFields) fields[pair.Key] = pair.Value;
+
+            // The lobby descriptor is authoritative for room lifecycle status.
+            fields["status"] = StatusToWire(room.Status);
+            fields["stateVersion"] = Clamp(snapshot.StateVersion, 1, 999999);
+            fields["round"] = Clamp(snapshot.Round, 1, 20);
+            fields["activePlayerIndex"] = Clamp(snapshot.ActivePlayerIndex, 0, 7);
+            return fields;
+        }
+
         public static Dictionary<string, object> ToRoomDescriptorFields(NetworkRoomDescriptor room)
         {
             if (room == null) throw new ArgumentNullException(nameof(room));
