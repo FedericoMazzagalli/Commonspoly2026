@@ -163,6 +163,8 @@ namespace Commonspoly.Core.Networking
 
     public interface ICommonspolyRoomTransport : ICommonspolyTransport
     {
+        // Emitted only after the authenticated transport validates membership and room identity.
+        event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
         void CreateRoom(NetworkRoomDescriptor room);
         void JoinRoomByCode(string roomCode);
         void UpdateMemberSelection(string characterId, bool ready);
