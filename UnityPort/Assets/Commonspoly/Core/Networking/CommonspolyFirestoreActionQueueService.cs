@@ -48,25 +48,32 @@ namespace Commonspoly.Core.Networking
             if (!IsValidRequest(roomId, action?.ActionId, completed))
                 return;
 
-            _runner.CreateAction(roomId, action.ActionId,
-                (IDictionary<string, object> currentRoom, bool alreadyExists,
-                    out IDictionary<string, object> createFields, out string rejection) =>
-                {
-                    createFields = null;
-                    NetworkRoomDescriptor room;
-                    if (!TryReadRoom(roomId, currentRoom, out room, out rejection))
-                        return false;
+            try
+            {
+                _runner.CreateAction(roomId, action.ActionId,
+                    (IDictionary<string, object> currentRoom, bool alreadyExists,
+                        out IDictionary<string, object> createFields, out string rejection) =>
+                    {
+                        createFields = null;
+                        NetworkRoomDescriptor room;
+                        if (!TryReadRoom(roomId, currentRoom, out room, out rejection))
+                            return false;
 
-                    Dictionary<string, object> built;
-                    if (!CommonspolyFirestoreActionMutations.TryBuildCreate(
-                        room, action, authenticatedUid, alreadyExists, out built, out rejection))
-                        return false;
+                        Dictionary<string, object> built;
+                        if (!CommonspolyFirestoreActionMutations.TryBuildCreate(
+                            room, action, authenticatedUid, alreadyExists, out built, out rejection))
+                            return false;
 
-                    createFields = built;
-                    return true;
-                },
-                (success, error) => completed?.Invoke(success,
-                    success ? null : (error ?? "ACTION_CREATE_REJECTED")));
+                        createFields = built;
+                        return true;
+                    },
+                    (success, error) => completed?.Invoke(success,
+                        success ? null : (error ?? "ACTION_CREATE_REJECTED")));
+            }
+            catch (Exception exception)
+            {
+                completed(false, "FIRESTORE_ACTION_CREATE_FAILED: " + exception.Message);
+            }
         }
 
         public void MarkProcessed(
@@ -78,26 +85,33 @@ namespace Commonspoly.Core.Networking
             if (!IsValidRequest(roomId, actionId, completed))
                 return;
 
-            _runner.MarkActionProcessed(roomId, actionId,
-                (IDictionary<string, object> currentRoom,
-                    IDictionary<string, object> currentAction,
-                    out IDictionary<string, object> updateFields, out string rejection) =>
-                {
-                    updateFields = null;
-                    NetworkRoomDescriptor room;
-                    if (!TryReadRoom(roomId, currentRoom, out room, out rejection))
-                        return false;
+            try
+            {
+                _runner.MarkActionProcessed(roomId, actionId,
+                    (IDictionary<string, object> currentRoom,
+                        IDictionary<string, object> currentAction,
+                        out IDictionary<string, object> updateFields, out string rejection) =>
+                    {
+                        updateFields = null;
+                        NetworkRoomDescriptor room;
+                        if (!TryReadRoom(roomId, currentRoom, out room, out rejection))
+                            return false;
 
-                    Dictionary<string, object> built;
-                    if (!CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                        room, actionId, currentAction, authenticatedUid, out built, out rejection))
-                        return false;
+                        Dictionary<string, object> built;
+                        if (!CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
+                            room, actionId, currentAction, authenticatedUid, out built, out rejection))
+                            return false;
 
-                    updateFields = built;
-                    return true;
-                },
-                (success, error) => completed?.Invoke(success,
-                    success ? null : (error ?? "ACTION_ACKNOWLEDGEMENT_REJECTED")));
+                        updateFields = built;
+                        return true;
+                    },
+                    (success, error) => completed?.Invoke(success,
+                        success ? null : (error ?? "ACTION_ACKNOWLEDGEMENT_REJECTED")));
+            }
+            catch (Exception exception)
+            {
+                completed(false, "FIRESTORE_ACTION_ACKNOWLEDGEMENT_FAILED: " + exception.Message);
+            }
         }
 
         private static bool IsValidRequest(
