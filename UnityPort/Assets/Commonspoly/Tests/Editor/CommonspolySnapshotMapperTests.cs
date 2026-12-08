@@ -88,7 +88,8 @@ namespace Commonspoly.Tests
             {
                 new BoardTile { Id = 4, Category = TileCategory.Resource, GoodType = GoodType.Health, State = GoodState.Common },
                 new BoardTile { Id = 1, Category = TileCategory.Resource, GoodType = GoodType.Urban, State = GoodState.Public },
-                new BoardTile { Id = 2, Category = TileCategory.Special, State = GoodState.Private }
+                new BoardTile { Id = 2, Category = TileCategory.Special, State = GoodState.Private },
+                new BoardTile { Id = 4, Category = TileCategory.InalienableCommon, State = GoodState.Common, HasExplicitState = true }
             };
 
             var snapshot = CommonspolySnapshotMapper.Create(state, Room(), 3);
@@ -98,6 +99,36 @@ namespace Commonspoly.Tests
             Assert.AreEqual("NONE", snapshot.TileStates[2]);
             Assert.AreEqual("COMMON", snapshot.TileStates[4]);
             Assert.AreEqual("NONE", snapshot.TileStates[39]);
+        }
+
+        [Test]
+        public void Create_PreservesExplicitInalienableCommonTileState()
+        {
+            var state = new GameState
+            {
+                Tiles = new List<BoardTile>
+                {
+                    new BoardTile
+                    {
+                        Id = 4,
+                        Category = TileCategory.InalienableCommon,
+                        State = GoodState.Common,
+                        HasExplicitState = true
+                    },
+                    new BoardTile
+                    {
+                        Id = 10,
+                        Category = TileCategory.Special,
+                        State = GoodState.Private,
+                        HasExplicitState = false
+                    }
+                }
+            };
+
+            var snapshot = CommonspolySnapshotMapper.Create(state, Room(), 6);
+
+            Assert.AreEqual("COMMON", snapshot.TileStates[4]);
+            Assert.AreEqual("NONE", snapshot.TileStates[10]);
         }
 
         [Test]
