@@ -521,7 +521,7 @@ namespace Commonspoly.Presentation
                     GoodType category;
                     if (!TryParseGoodType(action.PayloadText, out category))
                         return RejectNetworkAction("INVALID_AGORA_CATEGORY", out rejection);
-                    if (_pendingChoice != PendingChoice.AgoraVote || !State.PendingAgoraVote)
+                    if (!State.PendingAgoraVote || State.Phase != GamePhase.AgoraCouncil)
                         return RejectNetworkAction("AGORA_VOTE_NOT_PENDING", out rejection);
                     return ApplyNetworkAgoraResult(AgoraRules.ExecuteInsurrection(State, category), out rejection);
 
