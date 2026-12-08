@@ -114,14 +114,14 @@ namespace Commonspoly.Core.Networking
             {
                 var wireState = snapshot.TileStates[tileId];
                 var tile = source.Tiles == null ? null : source.Tiles.FirstOrDefault(t => t != null && t.Id == tileId);
-                bool transformable = tile != null && tile.Category == TileCategory.Resource && tile.GoodType.HasValue;
+                bool statefulTile = tile != null && tile.HasExplicitState;
                 if (wireState != "PRIVATE" && wireState != "PUBLIC" &&
                     wireState != "COMMON" && wireState != "NONE")
                     return Reject("INVALID_TILE_STATE_VALUE", out rejection);
-                if (transformable && wireState == "NONE")
-                    return Reject("MISSING_RESOURCE_TILE_STATE", out rejection);
-                if (!transformable && wireState != "NONE")
-                    return Reject("STATE_ASSIGNED_TO_NON_RESOURCE_TILE", out rejection);
+                if (statefulTile && wireState == "NONE")
+                    return Reject("MISSING_EXPLICIT_TILE_STATE", out rejection);
+                if (!statefulTile && wireState != "NONE")
+                    return Reject("STATE_ASSIGNED_TO_STATELESS_TILE", out rejection);
             }
 
             if (string.IsNullOrWhiteSpace(room.RulesetMode) ||
@@ -184,12 +184,11 @@ namespace Commonspoly.Core.Networking
             for (int tileId = 0; tileId < CommonspolySnapshotMapper.TileStateCount; tileId++)
             {
                 var tile = next.Tiles.FirstOrDefault(t => t != null && t.Id == tileId);
-                if (tile == null || tile.Category != TileCategory.Resource || !tile.GoodType.HasValue)
+                if (tile == null || !tile.HasExplicitState)
                     continue;
 
                 tile.State = snapshot.TileStates[tileId] == "PRIVATE" ? GoodState.Private :
                     snapshot.TileStates[tileId] == "PUBLIC" ? GoodState.Public : GoodState.Common;
-                tile.HasExplicitState = true;
             }
 
             next.PendingDetentionRescue = snapshot.ActiveModal == "DETENTION_RESCUE";
