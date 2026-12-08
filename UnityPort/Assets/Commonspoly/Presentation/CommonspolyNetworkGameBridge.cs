@@ -121,10 +121,6 @@ namespace Commonspoly.Presentation
                     ActionRejected?.Invoke(string.Empty, "ACTION_SUBSCRIPTION_FAILED: " + exception.Message);
                 }
             }
-            catch (Exception exception)
-            {
-                ActionRejected?.Invoke(string.Empty, "ACTION_SUBSCRIPTION_FAILED: " + exception.Message);
-            }
         }
 
         private void HandleGameStateChanged(GameState state)
