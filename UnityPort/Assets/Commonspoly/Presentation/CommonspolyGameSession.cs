@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
+using Commonspoly.Core.Networking;
 using Commonspoly.Presentation.Board;
 using UnityEngine;
 
@@ -451,6 +454,257 @@ namespace Commonspoly.Presentation
                 }
             }
             return null;
+        }
+
+        [Serializable]
+        private sealed class NetworkRescuePayload
+        {
+            public string rescuerId;
+            public string victimId;
+        }
+
+        [Serializable]
+        private sealed class NetworkCrowdfundingPayload
+        {
+            public string targetPlayerId;
+            public int amount;
+        }
+
+        /// <summary>
+        /// Applies a validated guest intent through the same game rules used by the local UI.
+        /// Returns false for unsupported or out-of-phase intents; callers must not acknowledge
+        /// an intent as successfully applied when this method returns false.
+        /// </summary>
+        public bool UiApplyNetworkAction(NetworkRoomAction action, out string rejection)
+        {
+            rejection = null;
+            if (State == null || action == null)
+                return RejectNetworkAction("GAME_STATE_MISSING", out rejection);
+            if (State.Phase == GamePhase.GameOver)
+                return RejectNetworkAction("GAME_ALREADY_FINISHED", out rejection);
+
+            switch (action.Kind)
+            {
+                case NetworkActionKind.RollDice:
+                    if (!IsHumanTurnReady) return RejectNetworkAction("TURN_NOT_READY", out rejection);
+                    RollActivePlayer();
+                    return true;
+
+                case NetworkActionKind.UnlockTile:
+                    if (_pendingChoice != PendingChoice.Resource) return RejectNetworkAction("RESOURCE_DECISION_NOT_PENDING", out rejection);
+                    ResolveResourceDecision(true);
+                    return true;
+
+                case NetworkActionKind.PassTile:
+                    if (_pendingChoice != PendingChoice.Resource) return RejectNetworkAction("RESOURCE_DECISION_NOT_PENDING", out rejection);
+                    ResolveResourceDecision(false);
+                    return true;
+
+                case NetworkActionKind.TryAgora:
+                    if (!IsHumanTurnReady) return RejectNetworkAction("TURN_NOT_READY", out rejection);
+                    return ApplyNetworkAgoraResult(AgoraRules.TryEnterAgora(State), out rejection);
+
+                case NetworkActionKind.StayAgora:
+                    if (!IsHumanTurnReady || State.ActivePlayer == null || !State.ActivePlayer.InAgora)
+                        return RejectNetworkAction("ACTIVE_PLAYER_NOT_IN_AGORA", out rejection);
+                    ApplyTurnFlow(_rules.StayInAgora(State));
+                    return true;
+
+                case NetworkActionKind.ResolveCard:
+                    if (_pendingChoice != PendingChoice.Situation)
+                        return RejectNetworkAction("SITUATION_CARD_NOT_PENDING", out rejection);
+                    ResolveSituationCard();
+                    return true;
+
+                case NetworkActionKind.AckGlobalCard:
+                    if (State.Phase != GamePhase.GlobalCard)
+                        return RejectNetworkAction("GLOBAL_CARD_NOT_PENDING", out rejection);
+                    AcknowledgeGlobalCard();
+                    return true;
+
+                case NetworkActionKind.AgoraInsurrection:
+                    GoodType category;
+                    if (!TryParseGoodType(action.PayloadText, out category))
+                        return RejectNetworkAction("INVALID_AGORA_CATEGORY", out rejection);
+                    if (_pendingChoice != PendingChoice.AgoraVote || !State.PendingAgoraVote)
+                        return RejectNetworkAction("AGORA_VOTE_NOT_PENDING", out rejection);
+                    return ApplyNetworkAgoraResult(AgoraRules.ExecuteInsurrection(State, category), out rejection);
+
+                case NetworkActionKind.OpenDetentionRescue:
+                    if (!State.PendingDetentionRescue)
+                        return RejectNetworkAction("DETENTION_RESCUE_NOT_PENDING", out rejection);
+                    _pendingChoice = PendingChoice.Rescue;
+                    RefreshView();
+                    return true;
+
+                case NetworkActionKind.DetentionRescue:
+                case NetworkActionKind.RescuePlayer:
+                    NetworkRescuePayload rescue;
+                    if (!TryReadJson(action.PayloadText, out rescue) ||
+                        string.IsNullOrWhiteSpace(rescue.rescuerId) ||
+                        string.IsNullOrWhiteSpace(rescue.victimId) ||
+                        _pendingChoice != PendingChoice.Rescue ||
+                        !State.Players.Any(p => p.Id == rescue.rescuerId) ||
+                        !State.Players.Any(p => p.Id == rescue.victimId && p.IsDetained))
+                        return RejectNetworkAction("INVALID_DETENTION_RESCUE", out rejection);
+                    ResolveRescue(rescue.rescuerId, rescue.victimId);
+                    return true;
+
+                case NetworkActionKind.TragedySelect:
+                    if (_pendingChoice != PendingChoice.Tragedy)
+                        return RejectNetworkAction("TRAGEDY_NOT_PENDING", out rejection);
+                    List<int> tileIds;
+                    if (!TryParseTileIdArray(action.PayloadText, out tileIds) ||
+                        tileIds.Count != TragedySelectionRequiredCount || tileIds.Count == 0)
+                        return RejectNetworkAction("INVALID_TRAGEDY_SELECTION", out rejection);
+                    var eligibleTiles = new HashSet<int>(State.Tiles
+                        .Where(t => t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon)
+                        .Select(t => t.Id));
+                    if (tileIds.Any(id => !eligibleTiles.Contains(id)))
+                        return RejectNetworkAction("INELIGIBLE_TRAGEDY_TILE", out rejection);
+                    _tragedySelection.Clear();
+                    foreach (int tileId in tileIds) _tragedySelection.Add(tileId);
+                    UiConfirmTragedy();
+                    return true;
+
+                case NetworkActionKind.BureaucracyTransform:
+                    int bureaucracyTileId;
+                    if (_pendingChoice != PendingChoice.Bureaucracy ||
+                        !int.TryParse(action.PayloadText, NumberStyles.Integer, CultureInfo.InvariantCulture, out bureaucracyTileId) ||
+                        bureaucracyTileId < 0 || bureaucracyTileId >= 40)
+                        return RejectNetworkAction("INVALID_BUREAUCRACY_TARGET", out rejection);
+                    ResolveBureaucracy(bureaucracyTileId);
+                    return true;
+
+                case NetworkActionKind.CrowdfundDonate:
+                    NetworkCrowdfundingPayload donation;
+                    if (_pendingChoice != PendingChoice.Crowdfunding ||
+                        !TryReadJson(action.PayloadText, out donation) ||
+                        string.IsNullOrWhiteSpace(donation.targetPlayerId) ||
+                        donation.amount < 1 || donation.amount > 3 ||
+                        !State.Players.Any(p => p.Id == donation.targetPlayerId))
+                        return RejectNetworkAction("INVALID_CROWDFUNDING_DONATION", out rejection);
+                    ResolveCrowdfunding(donation.targetPlayerId, donation.amount);
+                    return true;
+
+                case NetworkActionKind.OpenNeighborhoodDecision:
+                    if (!IsHumanTurnReady || State.Ruleset != RulesetMode.Expanded || State.NeighborhoodDecision != null)
+                        return RejectNetworkAction("NEIGHBORHOOD_DECISION_NOT_AVAILABLE", out rejection);
+                    TriggerNeighborhoodDecision();
+                    return true;
+
+                case NetworkActionKind.NeighborhoodVote:
+                    if (State.NeighborhoodDecision == null || State.ActivePlayer == null ||
+                        !NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) ||
+                        State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id))
+                        return RejectNetworkAction("NEIGHBORHOOD_VOTE_NOT_AVAILABLE", out rejection);
+                    UiVoteAtPollingStation();
+                    return true;
+
+                case NetworkActionKind.CloseModal:
+                    if (_pendingChoice != PendingChoice.Bureaucracy && _pendingChoice != PendingChoice.Crowdfunding)
+                        return RejectNetworkAction("NO_DISMISSIBLE_DECISION", out rejection);
+                    UiPassOptionalDecision();
+                    return true;
+
+                case NetworkActionKind.Chat:
+                case NetworkActionKind.ReclaimSeat:
+                    return RejectNetworkAction("ACTION_HANDLED_BY_NETWORK_BRIDGE", out rejection);
+
+                default:
+                    return RejectNetworkAction("UNSUPPORTED_NETWORK_ACTION", out rejection);
+            }
+        }
+
+        public bool UiSetPlayerControllerById(string playerId, ControllerType controller)
+        {
+            if (State == null || string.IsNullOrWhiteSpace(playerId)) return false;
+            var player = State.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player == null) return false;
+            if (player.Controller == controller) return true;
+
+            var next = State.DeepClone();
+            next.Players.First(p => p.Id == playerId).Controller = controller;
+            State = next;
+            _status = player.Name + " vuelve a estar controlada por " + controller + ".";
+            RefreshView();
+            return true;
+        }
+
+        private bool ApplyNetworkAgoraResult(RuleResult result, out string rejection)
+        {
+            rejection = null;
+            if (result == null || !result.Success || result.State == null)
+            {
+                rejection = result == null ? "AGORA_RULE_RESULT_MISSING" :
+                    (string.IsNullOrEmpty(result.ErrorCode) ? "AGORA_ACTION_REJECTED" : result.ErrorCode);
+                if (result != null && !string.IsNullOrEmpty(result.Message))
+                    _status = result.Message;
+                RefreshView();
+                return false;
+            }
+
+            State = result.State;
+            _status = result.Message;
+            _pendingChoice = State.PendingAgoraVote ? PendingChoice.AgoraVote : PendingChoice.None;
+            RefreshView();
+            return true;
+        }
+
+        private static bool TryParseGoodType(string value, out GoodType category)
+        {
+            switch (value)
+            {
+                case "HEALTH": category = GoodType.Health; return true;
+                case "URBAN": category = GoodType.Urban; return true;
+                case "KNOWLEDGE": category = GoodType.Knowledge; return true;
+                case "ENVIRONMENT": category = GoodType.Environment; return true;
+                default: category = GoodType.Health; return false;
+            }
+        }
+
+        private static bool TryReadJson<T>(string json, out T value) where T : class
+        {
+            value = null;
+            if (string.IsNullOrWhiteSpace(json)) return false;
+            try
+            {
+                value = JsonUtility.FromJson<T>(json);
+                return value != null;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool TryParseTileIdArray(string json, out List<int> tileIds)
+        {
+            tileIds = new List<int>();
+            if (string.IsNullOrWhiteSpace(json)) return false;
+            var trimmed = json.Trim();
+            if (trimmed.Length < 2 || trimmed[0] != '[' || trimmed[trimmed.Length - 1] != ']')
+                return false;
+            var inner = trimmed.Substring(1, trimmed.Length - 2).Trim();
+            if (inner.Length == 0) return true;
+
+            var seen = new HashSet<int>();
+            var parts = inner.Split(',');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int tileId;
+                if (!int.TryParse(parts[i].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out tileId) ||
+                    tileId < 0 || tileId >= 40 || !seen.Add(tileId))
+                    return false;
+                tileIds.Add(tileId);
+            }
+            return true;
+        }
+
+        private static bool RejectNetworkAction(string code, out string rejection)
+        {
+            rejection = code;
+            return false;
         }
 
         public string PendingChoiceName => _pendingChoice.ToString();
