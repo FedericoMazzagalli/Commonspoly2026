@@ -21,6 +21,8 @@ Fuentes oficiales consultadas:
 - `Core/Networking/CommonspolyAuthenticatedRoomTransport.cs` ya implementa el adaptador de transporte de alto nivel: exige correo verificado y token de identidad, vincula el UID autenticado al UID local solicitado, limita payloads y solo emite el descriptor después de validar el documento de sala y su membresía. También resuelve el carácter asíncrono del login en la llamada síncrona de la sesión, encolando la primera unión hasta terminar la autenticación.
 - `CommonspolyNetworkSession` acepta un descriptor automáticamente al recibir el evento de sala, tanto por ID como por código. Valida la concordancia `roomCode` / `roomId`, anfitrión, capacidad, orden de miembros, UID local, versión y ronda.
 - `Core/Networking/CommonspolySnapshotApplier.cs` convierte el DTO de snapshot en una copia de `GameState`: verifica la versión del descriptor, fase, ronda, roster y estados de casillas; actualiza participantes/especuladores, recupera crisis conocidas por ID y alinea el orden de participantes con `activePlayerIndex`.
+- `Core/Networking/CommonspolyNetworkSession.TryPublishSnapshot` acepta publicaciones únicamente del anfitrión autenticado y exige `stateVersion` consecutiva. `TryAcceptSnapshot` permite el snapshot inicial en la misma versión del descriptor y el estado final `GAME_OVER`, pero rechaza duplicados y retrocesos.
+- `Presentation/CommonspolyNetworkGameBridge` escucha los cambios del motor, serializa el snapshot y lo publica a través del contrato del gateway; en invitados aplica la última versión válida y bloquea el envío de jugadas si esa versión no se pudo hidratar.
 - `Presentation/CommonspolyGameSession.cs` crea una base de réplica con los IDs oficiales del snapshot cuando el cliente todavía tiene otro roster, aplica el snapshot y bloquea la simulación local de bots en el invitado. `Presentation/CommonspolyNetworkGameBridge.cs` entrega snapshots en el hilo principal y no permite enviar jugadas hasta que la última versión se haya aplicado correctamente.
 - La sesión del anfitrión puede suscribirse a las acciones de invitados. Antes de exponerlas, valida UID, anfitrión vigente, membresía, ronda, tipo, longitud y estado procesado; las entrega ordenadas por fecha y evita duplicados. Tras aplicar una acción, el juego puede confirmar su procesamiento en Firestore a través del transporte.
 - `ICommonspolyAuthProvider` e `ICommonspolyRoomGateway` son puertos neutrales. Aún deben implementarse con Firebase SDK, bridge JavaScript o gateway HTTP según plataforma.
@@ -38,9 +40,9 @@ Fuentes oficiales consultadas:
 
 - Contratos de transporte y ciclo de vida: implementados.
 - Adaptador autenticado neutral, recepción validada de descriptores, cola de acciones del anfitrión y puente de despacho a las reglas Unity: implementados; pruebas EditMode declaradas (sin backend concreto).
-- Mapeo de `GameState` al snapshot compacto de Firestore: implementado.
+- Mapeo de `GameState` al snapshot compacto de Firestore y contrato neutral de publicación de snapshots por el anfitrión: implementados.
 - Adaptadores Firebase Auth/Firestore por plataforma: pendientes; el adaptador neutral no se conecta por sí solo a Firebase.
-- Gateway concreto por plataforma, suscripciones realtime, escrituras atómicas, heartbeat/migración end-to-end y pruebas de integración contra un proyecto Firebase: pendientes.
+- Gateway concreto por plataforma, autenticación de proveedor, suscripciones realtime que entreguen descriptor antes del snapshot, escrituras atómicas, heartbeat/migración end-to-end y pruebas de integración contra un proyecto Firebase: pendientes.
 - El snapshot Firestore vigente no contiene todos los subsistemas: omite detalles de eventos meteorológicos dinámicos, identidad y peso de votos vecinales, y registros/replay. El invitado muestra una advertencia cuando aplica una réplica con estos datos incompletos; para fidelidad total habrá que ampliar el contrato y actualizar de forma compatible las reglas Firestore y el cliente web.
 - No hay credenciales, archivos de configuración Firebase ni proyecto de backend incluidos en el repositorio.
 
