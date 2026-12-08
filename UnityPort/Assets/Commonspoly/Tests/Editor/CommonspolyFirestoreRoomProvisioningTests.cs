@@ -40,6 +40,55 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void RoomCode_GeneratorUsesSixValidCharacters()
+        {
+            string code = CommonspolyFirestoreRoomProvisioning.GenerateRoomCode();
+            Assert.AreEqual(6, code.Length);
+            Assert.IsTrue(CommonspolyRoomLifecycleRules.IsValidRoomCode(code));
+            Assert.IsTrue(CommonspolyRoomLifecycleRules.IsValidRoomId("room_" + code));
+        }
+
+        [Test]
+        public void WaitingRoomDescriptor_InitializesCreatorAndValidatedOptions()
+        {
+            NetworkRoomDescriptor room =
+                CommonspolyFirestoreRoomProvisioning.CreateWaitingRoomDescriptor(
+                    "host", "  Community Host  ", "carolina",
+                    "MAD_MAX", "OFFICIAL", 3, false);
+
+            Assert.AreEqual("room_" + room.RoomCode, room.RoomId);
+            Assert.AreEqual("host", room.HostUid);
+            Assert.AreEqual(NetworkRoomStatus.Waiting, room.Status);
+            Assert.AreEqual(1, room.StateVersion);
+            Assert.AreEqual(3, room.MaxPlayers);
+            Assert.AreEqual(false, room.IsPublic);
+            Assert.AreEqual("MAD_MAX", room.Difficulty);
+            Assert.AreEqual("OFFICIAL", room.RulesetMode);
+            CollectionAssert.AreEqual(new[] { "host" }, room.MemberUids);
+            Assert.AreEqual("Community Host", room.Members[0].DisplayAlias);
+            Assert.AreEqual("carolina", room.Members[0].CharacterId);
+            Assert.IsTrue(room.Members[0].Ready);
+            Assert.IsTrue(room.Members[0].IsHost);
+        }
+
+        [Test]
+        public void WaitingRoomDescriptor_RejectsInvalidCreatorData()
+        {
+            Assert.Throws<System.ArgumentException>(() =>
+                CommonspolyFirestoreRoomProvisioning.CreateWaitingRoomDescriptor(
+                    "bad uid!", "Host", "carolina"));
+            Assert.Throws<System.ArgumentException>(() =>
+                CommonspolyFirestoreRoomProvisioning.CreateWaitingRoomDescriptor(
+                    "host", "Host", "not_a_character"));
+            Assert.Throws<System.ArgumentException>(() =>
+                CommonspolyFirestoreRoomProvisioning.CreateWaitingRoomDescriptor(
+                    "host", "Host", "carolina", "UNKNOWN"));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                CommonspolyFirestoreRoomProvisioning.CreateWaitingRoomDescriptor(
+                    "host", "Host", "carolina", "EN_TRANSICION", "EXPANDED", 1));
+        }
+
+        [Test]
         public void WaitingRoom_ContainsEveryRequiredFirestoreFieldAndServerTimestamp()
         {
             Dictionary<string, object> fields;
