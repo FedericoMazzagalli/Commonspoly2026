@@ -41,6 +41,8 @@ namespace Commonspoly.Presentation
             _network.SnapshotApplied += EnqueueSnapshot;
             _initialized = true;
             lock (_queueLock) _roomChangedPending = true;
+            if (!_network.IsHost && _network.LatestSnapshot != null)
+                EnqueueSnapshot(_network.LatestSnapshot);
         }
 
         private void Update()
@@ -284,6 +286,7 @@ namespace Commonspoly.Presentation
                 bool markedDisconnected = _network.Room.DisconnectedUids != null &&
                     _network.Room.DisconnectedUids.Contains(_network.LocalUid);
                 bool seatIsBotControlled = snapshotForReclaim != null &&
+                    snapshotForReclaim.Players != null &&
                     snapshotForReclaim.Players.Any(p => p != null &&
                         p.Id == member.CharacterId && p.Controller == "BOT");
                 if (!markedDisconnected && !seatIsBotControlled)
