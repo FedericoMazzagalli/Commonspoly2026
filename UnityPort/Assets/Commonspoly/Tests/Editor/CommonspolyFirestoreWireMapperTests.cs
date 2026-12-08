@@ -101,6 +101,12 @@ namespace Commonspoly.Tests
             Assert.Throws<ArgumentException>(() =>
                 CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room,
                     new NetworkGameSnapshot { RoomId = "room_OTHER", HostUid = "host-1", StateVersion = 1 }));
+            var missingRoster = Snapshot();
+            missingRoster.RoomId = room.RoomId;
+            missingRoster.HostUid = room.HostUid;
+            missingRoster.Players.Clear();
+            Assert.Throws<ArgumentException>(() =>
+                CommonspolyFirestoreWireMapper.ToCompleteRoomDocumentFields(room, missingRoster));
         }
 
         [Test]
