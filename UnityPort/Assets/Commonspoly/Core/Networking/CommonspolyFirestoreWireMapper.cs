@@ -51,6 +51,41 @@ namespace Commonspoly.Core.Networking
             return fields;
         }
 
+        public static Dictionary<string, object> ToRoomDescriptorFields(NetworkRoomDescriptor room)
+        {
+            if (room == null) throw new ArgumentNullException(nameof(room));
+            if (string.IsNullOrWhiteSpace(room.RoomId)) throw new ArgumentException("Room ID is required.", nameof(room));
+            if (string.IsNullOrWhiteSpace(room.HostUid)) throw new ArgumentException("Host UID is required.", nameof(room));
+
+            var memberUids = new List<string>();
+            if (room.MemberUids != null)
+                for (int i = 0; i < room.MemberUids.Count && i < 4; i++)
+                    if (!string.IsNullOrWhiteSpace(room.MemberUids[i])) memberUids.Add(room.MemberUids[i]);
+
+            var members = new List<Dictionary<string, object>>();
+            if (room.Members != null)
+                for (int i = 0; i < room.Members.Count && i < 4; i++)
+                    if (room.Members[i] != null) members.Add(ToMemberFields(room.Members[i]));
+
+            return new Dictionary<string, object>
+            {
+                { "roomCode", Limit(room.RoomCode, 6, room.RoomId.Replace("room_", string.Empty)) },
+                { "hostUid", room.HostUid },
+                { "status", StatusToWire(room.Status) },
+                { "isPublic", room.IsPublic },
+                { "difficulty", Limit(room.Difficulty, 24, "EN_TRANSICION") },
+                { "rulesetMode", Limit(room.RulesetMode, 16, "EXPANDED") },
+                { "maxPlayers", Clamp(room.MaxPlayers, 2, 4) },
+                { "memberUids", memberUids },
+                { "members", members },
+                { "disconnectedUids", SafeStrings(room.DisconnectedUids, 4, 128) },
+                { "stateVersion", Clamp(room.StateVersion, 0, 999999) },
+                { "round", Clamp(room.Round, 1, 20) },
+                { "activePlayerIndex", Clamp(room.ActivePlayerIndex, 0, 7) },
+                { "recentChats", SafeStrings(room.RecentChats, 12, 180) }
+            };
+        }
+
         public static Dictionary<string, object> ToMemberFields(NetworkMemberInfo member)
         {
             if (member == null) throw new ArgumentNullException(nameof(member));
