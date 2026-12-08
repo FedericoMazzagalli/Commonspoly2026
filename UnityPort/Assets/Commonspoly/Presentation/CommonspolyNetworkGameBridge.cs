@@ -229,6 +229,21 @@ namespace Commonspoly.Presentation
                 rejection = "LOCAL_ROOM_MEMBER_MISSING";
                 return false;
             }
+            if (kind == NetworkActionKind.ReclaimSeat)
+            {
+                var snapshotForReclaim = _network.LatestSnapshot;
+                bool markedDisconnected = _network.Room.DisconnectedUids != null &&
+                    _network.Room.DisconnectedUids.Contains(_network.LocalUid);
+                bool seatIsBotControlled = snapshotForReclaim != null &&
+                    snapshotForReclaim.Players.Any(p => p != null &&
+                        p.Id == member.CharacterId && p.Controller == "BOT");
+                if (!markedDisconnected && !seatIsBotControlled)
+                {
+                    rejection = "RECLAIM_NOT_REQUIRED";
+                    return false;
+                }
+            }
+
             if (kind != NetworkActionKind.Chat && kind != NetworkActionKind.ReclaimSeat)
             {
                 var snapshot = _network.LatestSnapshot;
