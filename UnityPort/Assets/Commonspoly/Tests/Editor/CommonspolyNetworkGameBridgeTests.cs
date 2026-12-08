@@ -88,6 +88,7 @@ namespace Commonspoly.Tests
             var game = root.AddComponent<CommonspolyGameSession>();
             var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
             bridge.Initialize(network, game);
+            bridge.SendMessage("Update");
             return bridge;
         }
 
