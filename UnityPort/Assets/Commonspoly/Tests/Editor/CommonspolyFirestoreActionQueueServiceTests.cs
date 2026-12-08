@@ -15,6 +15,8 @@ namespace Commonspoly.Tests
             public IDictionary<string, object> LastUpdate;
             public int CreateCalls;
             public int CompleteCalls;
+            public bool ThrowOnCreate;
+            public bool ThrowOnComplete;
 
             public void CreateAction(
                 string roomId,
@@ -23,6 +25,7 @@ namespace Commonspoly.Tests
                 Action<bool, string> completed)
             {
                 CreateCalls++;
+                if (ThrowOnCreate) throw new InvalidOperationException("create offline");
                 IDictionary<string, object> fields;
                 string rejection;
                 bool exists = ActionFields != null;
@@ -43,6 +46,7 @@ namespace Commonspoly.Tests
                 Action<bool, string> completed)
             {
                 CompleteCalls++;
+                if (ThrowOnComplete) throw new InvalidOperationException("ack offline");
                 IDictionary<string, object> fields;
                 string rejection;
                 if (!buildCompletion(RoomFields, ActionFields, out fields, out rejection))
@@ -170,6 +174,32 @@ namespace Commonspoly.Tests
             Assert.IsTrue(success, error);
             CollectionAssert.AreEquivalent(new[] { "processed" }, runner.LastUpdate.Keys);
             Assert.AreEqual(true, runner.ActionFields["processed"]);
+        }
+
+        [Test]
+        public void QueueService_ReportsSynchronousTransactionRunnerFailures()
+        {
+            var runner = new FakeRunner
+            {
+                RoomFields = RoomFields(),
+                ThrowOnCreate = true,
+                ThrowOnComplete = true
+            };
+            var service = new CommonspolyFirestoreActionQueueService(runner);
+            bool success = true;
+            string error = null;
+
+            service.Submit("room_ABCD23", "guest", CreateAction(),
+                (ok, reason) => { success = ok; error = reason; });
+            Assert.IsFalse(success);
+            StringAssert.Contains("FIRESTORE_ACTION_CREATE_FAILED", error);
+
+            success = true;
+            error = null;
+            service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "host",
+                (ok, reason) => { success = ok; error = reason; });
+            Assert.IsFalse(success);
+            StringAssert.Contains("FIRESTORE_ACTION_ACKNOWLEDGEMENT_FAILED", error);
         }
 
         [Test]
