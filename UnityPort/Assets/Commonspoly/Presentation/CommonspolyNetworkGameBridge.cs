@@ -216,14 +216,17 @@ namespace Commonspoly.Presentation
                 rejection = "LOCAL_ROOM_MEMBER_MISSING";
                 return false;
             }
-            var snapshot = _network.LatestSnapshot;
-            if (snapshot == null || snapshot.ActivePlayerIndex < 0 ||
-                snapshot.ActivePlayerIndex >= snapshot.Players.Count ||
-                snapshot.Players[snapshot.ActivePlayerIndex] == null ||
-                snapshot.Players[snapshot.ActivePlayerIndex].Id != member.CharacterId)
+            if (kind != NetworkActionKind.Chat && kind != NetworkActionKind.ReclaimSeat)
             {
-                rejection = "NOT_LOCAL_PLAYER_TURN";
-                return false;
+                var snapshot = _network.LatestSnapshot;
+                if (snapshot == null || snapshot.ActivePlayerIndex < 0 ||
+                    snapshot.ActivePlayerIndex >= snapshot.Players.Count ||
+                    snapshot.Players[snapshot.ActivePlayerIndex] == null ||
+                    snapshot.Players[snapshot.ActivePlayerIndex].Id != member.CharacterId)
+                {
+                    rejection = "NOT_LOCAL_PLAYER_TURN";
+                    return false;
+                }
             }
 
             var action = new NetworkActionEnvelope
