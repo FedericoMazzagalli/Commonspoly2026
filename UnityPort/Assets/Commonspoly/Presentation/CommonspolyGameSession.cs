@@ -34,6 +34,26 @@ namespace Commonspoly.Presentation
         [SerializeField, Range(0.2f, 1f)] private float weatherIntensity = 0.85f;
 
         public GameState State { get; private set; }
+        public event Action<GameState> StateChanged;
+
+        public string NetworkActiveModal
+        {
+            get
+            {
+                if (State != null && State.Phase == GamePhase.GlobalCard) return "GLOBAL_CARD";
+                switch (_pendingChoice)
+                {
+                    case PendingChoice.Situation: return "SITUATION_CARD";
+                    case PendingChoice.Bureaucracy: return "BUREAUCRACY";
+                    case PendingChoice.Crowdfunding: return "CROWDFUNDING";
+                    case PendingChoice.Tragedy: return "TRAGEDY_VOTE";
+                    case PendingChoice.Rescue: return "DETENTION_RESCUE";
+                    case PendingChoice.AgoraVote: return "AGORA_INSURRECTION";
+                    case PendingChoice.NeighborhoodVote: return "NEIGHBORHOOD_DECISION";
+                    default: return "NONE";
+                }
+            }
+        }
 
         private readonly IGameRules _rules = new BasicGameRules();
         private readonly HashSet<int> _tragedySelection = new HashSet<int>();
@@ -1039,6 +1059,7 @@ namespace Commonspoly.Presentation
         private void RefreshView()
         {
             if (State == null) return;
+            StateChanged?.Invoke(State);
             if (_board != null)
                 _board.Render(State);
             if (_hud != null)
