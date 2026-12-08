@@ -50,7 +50,7 @@ namespace Commonspoly.Platforms.Firebase
 
                 try
                 {
-                    IDictionary<string, object> fields = snapshot.ToDictionary();
+                    IDictionary<string, object> fields = FirebaseFirestoreValueConverter.FromFirestoreFields(snapshot.ToDictionary());
                     NetworkRoomDescriptor room =
                         CommonspolyFirestoreWireMapper.FromRoomDescriptorFields(roomId, fields);
 
@@ -148,7 +148,7 @@ namespace Commonspoly.Platforms.Firebase
                     var documents = new List<KeyValuePair<string, IDictionary<string, object>>>();
                     foreach (DocumentSnapshot document in snapshot.Documents)
                         documents.Add(new KeyValuePair<string, IDictionary<string, object>>(
-                            document.Id, document.ToDictionary()));
+                            document.Id, FirebaseFirestoreValueConverter.FromFirestoreFields(document.ToDictionary())));
 
                     IList<NetworkRoomAction> actions;
                     string rejection;
