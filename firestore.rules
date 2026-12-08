@@ -216,6 +216,37 @@ service cloud.firestore {
           nextData.totalCooperativeActions > prevData.totalCooperativeActions);
     }
 
+    function isValidWeatherEvent(data) {
+      return data == null ||
+        (
+          data is map &&
+          data.keys().hasOnly([
+            'id', 'kind', 'weatherType', 'title', 'description', 'alertMessage',
+            'affectedTileIds', 'affectedTileNames', 'affectedGoodTypes',
+            'unlockCostDelta', 'resourceYieldDelta', 'turnsRemaining', 'totalTurns',
+            'severity', 'triggeredAtRound'
+          ]) &&
+          data.id is string && data.id.size() >= 1 && data.id.size() <= 64 &&
+          data.kind in ['DROUGHT', 'TORRENTIAL_RAIN', 'HEATWAVE', 'FROST_WAVE', 'SOLAR_BLOOM'] &&
+          data.weatherType in ['RAIN', 'SNOW', 'SUNNY', 'DROUGHT', 'TEMPERATE'] &&
+          data.title is string && data.title.size() >= 1 && data.title.size() <= 64 &&
+          data.description is string && data.description.size() <= 240 &&
+          data.alertMessage is string && data.alertMessage.size() <= 180 &&
+          data.affectedTileIds is list && data.affectedTileIds.size() >= 1 && data.affectedTileIds.size() <= 5 &&
+          data.affectedTileNames is list && data.affectedTileNames.size() == data.affectedTileIds.size() &&
+          data.affectedGoodTypes is list && data.affectedGoodTypes.size() <= 4 &&
+          data.unlockCostDelta is int && data.unlockCostDelta >= -6 && data.unlockCostDelta <= 6 &&
+          data.resourceYieldDelta is int && data.resourceYieldDelta >= -3 && data.resourceYieldDelta <= 3 &&
+          data.turnsRemaining is int && data.turnsRemaining >= 1 && data.turnsRemaining <= 20 &&
+          data.totalTurns is int && data.totalTurns >= data.turnsRemaining && data.totalTurns <= 20 &&
+          data.severity in ['HAZARD', 'WARNING', 'BENEFICIAL'] &&
+          data.triggeredAtRound is int && data.triggeredAtRound >= 1 && data.triggeredAtRound <= 20 &&
+          (data.affectedTileIds.size() == 0 || data.affectedTileIds[0] is int) &&
+          (data.affectedTileNames.size() == 0 || (data.affectedTileNames[0] is string && data.affectedTileNames[0].size() <= 40)) &&
+          (data.affectedGoodTypes.size() == 0 || data.affectedGoodTypes[0] in ['HEALTH', 'URBAN', 'KNOWLEDGE', 'ENVIRONMENT'])
+        );
+    }
+
     function isValidRoom(data) {
       return data.keys().hasAll([
           'roomCode',
@@ -278,6 +309,18 @@ service cloud.firestore {
           'activeCrisisTurns',
           'activeDecisionId',
           'activeDecisionVotesCount',
+          'hasActiveDecisionVoteDetails',
+          'activeDecisionVoterIds',
+          'activeDecisionTrustAccumulated',
+          'activeDecisionRequiredTrust',
+          'hasActiveWeatherEventDetails',
+          'activeWeatherEvent',
+          'turnsSinceLastWeatherEvent',
+          'lastWeatherKind',
+          'turnsSinceLastCrisis',
+          'lastCrisisId',
+          'weatherEventFrequencyMultiplier',
+          'weatherMinCooldownTurns',
           'recentChats',
           'playersSummary',
           'speculatorsSummary',
@@ -345,6 +388,31 @@ service cloud.firestore {
         data.activeDecisionVotesCount is int &&
         data.activeDecisionVotesCount >= 0 &&
         data.activeDecisionVotesCount <= 8 &&
+        (!('hasActiveDecisionVoteDetails' in data) || data.hasActiveDecisionVoteDetails is bool) &&
+        (!('activeDecisionVoterIds' in data) ||
+          (data.activeDecisionVoterIds is list && data.activeDecisionVoterIds.size() <= 8 &&
+           (data.activeDecisionVoterIds.size() == 0 || (data.activeDecisionVoterIds[0] is string && data.activeDecisionVoterIds[0].size() <= 32)))) &&
+        (!('activeDecisionTrustAccumulated' in data) ||
+          (data.activeDecisionTrustAccumulated is number && data.activeDecisionTrustAccumulated >= 0 && data.activeDecisionTrustAccumulated <= 32)) &&
+        (!('activeDecisionRequiredTrust' in data) ||
+          (data.activeDecisionRequiredTrust is number && data.activeDecisionRequiredTrust >= 0.1 && data.activeDecisionRequiredTrust <= 32)) &&
+        (!('hasActiveWeatherEventDetails' in data) || data.hasActiveWeatherEventDetails is bool) &&
+        (!('activeWeatherEvent' in data) || isValidWeatherEvent(data.activeWeatherEvent)) &&
+        (!('turnsSinceLastWeatherEvent' in data) ||
+          (data.turnsSinceLastWeatherEvent is int && data.turnsSinceLastWeatherEvent >= 0 && data.turnsSinceLastWeatherEvent <= 20)) &&
+        (!('lastWeatherKind' in data) ||
+          data.lastWeatherKind in ['', 'DROUGHT', 'TORRENTIAL_RAIN', 'HEATWAVE', 'FROST_WAVE', 'SOLAR_BLOOM']) &&
+        (!('turnsSinceLastCrisis' in data) ||
+          (data.turnsSinceLastCrisis is int && data.turnsSinceLastCrisis >= 0 && data.turnsSinceLastCrisis <= 20)) &&
+        (!('lastCrisisId' in data) || (data.lastCrisisId is string && data.lastCrisisId.size() <= 64)) &&
+        (!('weatherEventFrequencyMultiplier' in data) ||
+          (data.weatherEventFrequencyMultiplier is number && data.weatherEventFrequencyMultiplier >= 0 && data.weatherEventFrequencyMultiplier <= 2)) &&
+        (!('weatherMinCooldownTurns' in data) ||
+          (data.weatherMinCooldownTurns is int && data.weatherMinCooldownTurns >= 1 && data.weatherMinCooldownTurns <= 6)) &&
+        (!('hasActiveDecisionVoteDetails' in data) || data.hasActiveDecisionVoteDetails == false ||
+          (('activeDecisionVoterIds' in data) && data.activeDecisionVoterIds.size() == data.activeDecisionVotesCount)) &&
+        (!('hasActiveWeatherEventDetails' in data) || data.hasActiveWeatherEventDetails == false ||
+          ('activeWeatherEvent' in data)) &&
         data.recentChats is list &&
         data.recentChats.size() <= 12 &&
         (data.recentChats.size() == 0 || (data.recentChats[0] is string && data.recentChats[0].size() <= 180)) &&
@@ -565,6 +633,18 @@ service cloud.firestore {
               'activeCrisisTurns',
               'activeDecisionId',
               'activeDecisionVotesCount',
+              'hasActiveDecisionVoteDetails',
+              'activeDecisionVoterIds',
+              'activeDecisionTrustAccumulated',
+              'activeDecisionRequiredTrust',
+              'hasActiveWeatherEventDetails',
+              'activeWeatherEvent',
+              'turnsSinceLastWeatherEvent',
+              'lastWeatherKind',
+              'turnsSinceLastCrisis',
+              'lastCrisisId',
+              'weatherEventFrequencyMultiplier',
+              'weatherMinCooldownTurns',
               'disconnectedUids',
               'recentChats',
               'playersSummary',
