@@ -149,6 +149,28 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void SendHeartbeat_UsesCurrentAuthenticatedHostAndServerTimestamps()
+        {
+            var room = CreateRoom();
+            var runner = new FakeTransactionRunner
+            {
+                RoomFields = CreateRoomDocument(room, CreateSnapshot(room))
+            };
+            var service = new CommonspolyFirestoreRoomTransactionService(runner);
+            bool success = false;
+            string error = null;
+
+            service.SendHeartbeat(room.RoomId, "host",
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            CollectionAssert.AreEquivalent(
+                new[] { "hostHeartbeatAt", "updatedAt" }, runner.LastUpdate.Keys);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, runner.LastUpdate["hostHeartbeatAt"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, runner.LastUpdate["updatedAt"]);
+        }
+
+        [Test]
         public void ClaimHost_BuildsWebCompatibleTakeoverFromCurrentDocument()
         {
             var room = CreateRoom();
