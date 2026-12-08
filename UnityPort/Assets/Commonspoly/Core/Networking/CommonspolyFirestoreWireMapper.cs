@@ -15,6 +15,88 @@ namespace Commonspoly.Core.Networking
         public const string ActionsSubcollection = "actions";
         public const int MaximumActionPayloadLength = 180;
 
+        public static NetworkGameSnapshot FromRoomSnapshotFields(
+            string roomId, IDictionary<string, object> fields)
+        {
+            if (fields == null) throw new ArgumentNullException(nameof(fields));
+            if (string.IsNullOrWhiteSpace(roomId)) throw new ArgumentException("Room ID is required.", nameof(roomId));
+
+            var snapshot = new NetworkGameSnapshot
+            {
+                RoomId = roomId,
+                HostUid = ReadString(fields, "hostUid", string.Empty),
+                StateVersion = ReadInt(fields, "stateVersion", 0),
+                Status = ParseStatus(ReadString(fields, "status", "WAITING")),
+                Round = ReadInt(fields, "round", 1),
+                ActivePlayerIndex = ReadInt(fields, "activePlayerIndex", 0),
+                Phase = ReadString(fields, "phase", "PLAYER_TURN_READY"),
+                CurrentDiceRoll = ReadInt(fields, "currentDiceRoll", 0),
+                ActiveModal = ReadString(fields, "activeModal", "NONE"),
+                CurrentGlobalCardId = ReadString(fields, "currentGlobalCardId", string.Empty),
+                CurrentSituationCardId = ReadString(fields, "currentSituationCardId", string.Empty),
+                WeatherMode = NormalizeWeatherMode(ReadString(fields, "weatherMode", "AUTO")),
+                WeatherIntensityPercent = ReadInt(fields, "weatherIntensityPct", 100),
+                ActiveCrisisId = ReadString(fields, "activeCrisisId", string.Empty),
+                ActiveCrisisTurns = ReadInt(fields, "activeCrisisTurns", 0),
+                ActiveDecisionId = ReadString(fields, "activeDecisionId", string.Empty),
+                ActiveDecisionVotesCount = ReadInt(fields, "activeDecisionVotesCount", 0),
+                RecentChats = ReadStringList(fields, "recentChats", 12, 180),
+                GameResult = NormalizeGameResult(ReadString(fields, "gameResult", "NONE")),
+                GameResultDetails = ReadString(fields, "gameResultDetails", string.Empty),
+                TileStates = ReadStringList(fields, "tileStates", TileStateCount, 16)
+            };
+
+            ReadPlayers(fields, snapshot.Players);
+            ReadSpeculators(fields, snapshot.Speculators);
+            return snapshot;
+        }
+
+        public static NetworkRoomDescriptor FromRoomDescriptorFields(
+            string roomId, IDictionary<string, object> fields)
+        {
+            if (fields == null) throw new ArgumentNullException(nameof(fields));
+            if (string.IsNullOrWhiteSpace(roomId)) throw new ArgumentException("Room ID is required.", nameof(roomId));
+
+            var room = new NetworkRoomDescriptor
+            {
+                RoomId = roomId,
+                RoomCode = ReadString(fields, "roomCode", string.Empty),
+                HostUid = ReadString(fields, "hostUid", string.Empty),
+                Status = ParseStatus(ReadString(fields, "status", "WAITING")),
+                IsPublic = ReadBool(fields, "isPublic", false),
+                Difficulty = NormalizeDifficulty(ReadString(fields, "difficulty", "EN_TRANSICION")),
+                RulesetMode = NormalizeRulesetMode(ReadString(fields, "rulesetMode", "EXPANDED")),
+                MaxPlayers = Clamp(ReadInt(fields, "maxPlayers", 4), 2, 4),
+                StateVersion = Clamp(ReadInt(fields, "stateVersion", 0), 0, 999999),
+                Round = Clamp(ReadInt(fields, "round", 1), 1, 20),
+                ActivePlayerIndex = Clamp(ReadInt(fields, "activePlayerIndex", 0), 0, 7),
+                MemberUids = ReadStringList(fields, "memberUids", 4, 128),
+                DisconnectedUids = ReadStringList(fields, "disconnectedUids", 4, 128),
+                RecentChats = ReadStringList(fields, "recentChats", 12, 180)
+            };
+            ReadMembers(fields, room.Members);
+            return room;
+        }
+
+        public static NetworkRoomAction FromActionFields(
+            string actionId, IDictionary<string, object> fields)
+        {
+            if (fields == null) throw new ArgumentNullException(nameof(fields));
+            if (string.IsNullOrWhiteSpace(actionId)) throw new ArgumentException("Action ID is required.", nameof(actionId));
+            return new NetworkRoomAction
+            {
+                ActionId = actionId,
+                Uid = ReadString(fields, "uid", string.Empty),
+                HostUid = ReadString(fields, "hostUid", string.Empty),
+                DisplayAlias = ReadString(fields, "displayAlias", "Activista"),
+                Kind = ParseActionKind(ReadString(fields, "actionType", "CHAT")),
+                PayloadText = Limit(ReadString(fields, "payloadText", string.Empty), MaximumActionPayloadLength, string.Empty),
+                TargetRound = Clamp(ReadInt(fields, "targetRound", 1), 1, 20),
+                Processed = ReadBool(fields, "processed", false),
+                CreatedAtUnixMilliseconds = ReadUnixMilliseconds(fields, "createdAt")
+            };
+        }
+
         public static Dictionary<string, object> ToRoomSnapshotFields(NetworkGameSnapshot snapshot)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
@@ -332,6 +414,147 @@ namespace Commonspoly.Core.Networking
                 case NetworkRoomStatus.Finished: return "FINISHED";
                 default: return "WAITING";
             }
+        }
+
+        private static void ReadPlayers(IDictionary<string, object> fields, List<NetworkPlayerSummary> target)
+        {
+            object raw;
+            if (!fields.TryGetValue("playersSummary", out raw)) return;
+            var rows = raw as System.Collections.IList;
+            if (rows == null) return;
+            for (int i = 0; i < rows.Count && target.Count < MaximumPlayers; i++)
+            {
+                var row = rows[i] as IDictionary<string, object>;
+                if (row == null) continue;
+                var player = new NetworkPlayerSummary
+                {
+                    Id = ReadString(row, "id", "unknown"),
+                    Name = ReadString(row, "name", "Activista"),
+                    Color = ReadString(row, "color", "#14b8a6"),
+                    Controller = ReadString(row, "controller", "HUMAN") == "BOT" ? "BOT" : "HUMAN",
+                    Wellness = Clamp(ReadInt(row, "wellness", 0), 0, 99),
+                    Legitimacy = Clamp(ReadInt(row, "legitimacy", 0), 0, 99),
+                    Position = Clamp(ReadInt(row, "position", 0), 0, 100),
+                    IsDetained = ReadBool(row, "isDetained", false),
+                    DetentionRoundsLeft = Clamp(ReadInt(row, "detentionRoundsLeft", 0), 0, 10),
+                    InAgora = ReadBool(row, "inAgora", false),
+                    RoundsInAgora = Clamp(ReadInt(row, "roundsInAgora", 0), 0, 10),
+                    NeighborhoodReputation = Clamp(ReadInt(row, "neighborhoodReputation", 0), -20, 20)
+                };
+                object skillsRaw;
+                var skills = row.TryGetValue("skills", out skillsRaw) ? skillsRaw as IDictionary<string, object> : null;
+                if (skills != null)
+                {
+                    player.Care = Clamp(ReadInt(skills, "care", 0), 0, 6);
+                    player.Occupy = Clamp(ReadInt(skills, "occupy", 0), 0, 6);
+                    player.Share = Clamp(ReadInt(skills, "share", 0), 0, 6);
+                    player.Regenerate = Clamp(ReadInt(skills, "regenerate", 0), 0, 6);
+                }
+                target.Add(player);
+            }
+        }
+
+        private static void ReadSpeculators(IDictionary<string, object> fields, List<NetworkSpeculatorSummary> target)
+        {
+            object raw;
+            if (!fields.TryGetValue("speculatorsSummary", out raw)) return;
+            var rows = raw as System.Collections.IList;
+            if (rows == null) return;
+            for (int i = 0; i < rows.Count && target.Count < MaximumSpeculators; i++)
+            {
+                var row = rows[i] as IDictionary<string, object>;
+                if (row == null) continue;
+                target.Add(new NetworkSpeculatorSummary
+                {
+                    Id = Clamp(ReadInt(row, "id", target.Count + 1), 1, 3),
+                    Name = ReadString(row, "name", "Especulador"),
+                    Position = Clamp(ReadInt(row, "position", 0), 0, 39),
+                    Color = ReadString(row, "color", "#FFFFFF")
+                });
+            }
+        }
+
+        private static void ReadMembers(IDictionary<string, object> fields, List<NetworkMemberInfo> target)
+        {
+            object raw;
+            if (!fields.TryGetValue("members", out raw)) return;
+            var rows = raw as System.Collections.IList;
+            if (rows == null) return;
+            for (int i = 0; i < rows.Count && target.Count < 4; i++)
+            {
+                var row = rows[i] as IDictionary<string, object>;
+                if (row == null) continue;
+                target.Add(new NetworkMemberInfo
+                {
+                    Uid = ReadString(row, "uid", string.Empty),
+                    DisplayAlias = ReadString(row, "displayAlias", "Activista"),
+                    CharacterId = ReadString(row, "characterId", "carolina"),
+                    Ready = ReadBool(row, "ready", false),
+                    IsHost = ReadBool(row, "isHost", false)
+                });
+            }
+        }
+
+        private static List<string> ReadStringList(IDictionary<string, object> fields, string key, int maxCount, int maxLength)
+        {
+            var result = new List<string>();
+            object raw;
+            if (!fields.TryGetValue(key, out raw)) return result;
+            var rows = raw as System.Collections.IList;
+            if (rows == null) return result;
+            int start = Math.Max(0, rows.Count - maxCount);
+            for (int i = start; i < rows.Count; i++)
+            {
+                string value = rows[i] as string;
+                if (!string.IsNullOrWhiteSpace(value)) result.Add(Limit(value, maxLength, string.Empty));
+            }
+            return result;
+        }
+
+        private static string ReadString(IDictionary<string, object> fields, string key, string fallback)
+        {
+            object value;
+            return fields.TryGetValue(key, out value) && value is string ? (string)value : fallback;
+        }
+
+        private static int ReadInt(IDictionary<string, object> fields, string key, int fallback)
+        {
+            object value;
+            if (!fields.TryGetValue(key, out value) || value == null) return fallback;
+            try { return Convert.ToInt32(value); }
+            catch { return fallback; }
+        }
+
+        private static bool ReadBool(IDictionary<string, object> fields, string key, bool fallback)
+        {
+            object value;
+            return fields.TryGetValue(key, out value) && value is bool ? (bool)value : fallback;
+        }
+
+        private static long ReadUnixMilliseconds(IDictionary<string, object> fields, string key)
+        {
+            object value;
+            if (!fields.TryGetValue(key, out value) || value == null) return 0L;
+            if (value is DateTime) return new DateTimeOffset((DateTime)value).ToUnixTimeMilliseconds();
+            long milliseconds;
+            return long.TryParse(value.ToString(), out milliseconds) ? milliseconds : 0L;
+        }
+
+        private static NetworkRoomStatus ParseStatus(string value)
+        {
+            switch (value)
+            {
+                case "PLAYING": return NetworkRoomStatus.Playing;
+                case "FINISHED": return NetworkRoomStatus.Finished;
+                default: return NetworkRoomStatus.Waiting;
+            }
+        }
+
+        private static NetworkActionKind ParseActionKind(string value)
+        {
+            foreach (NetworkActionKind kind in Enum.GetValues(typeof(NetworkActionKind)))
+                if (ActionKindToWire(kind) == value) return kind;
+            return NetworkActionKind.Chat;
         }
 
         private static bool IsValidWireId(string value)
