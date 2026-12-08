@@ -11,6 +11,8 @@ namespace Commonspoly.Core.Networking
         private readonly ICommonspolyTransport _transport;
         private readonly Queue<string> _processedOrder = new Queue<string>();
         private readonly HashSet<string> _processedIds = new HashSet<string>();
+        private readonly Queue<string> _receivedOrder = new Queue<string>();
+        private readonly HashSet<string> _receivedIds = new HashSet<string>();
         private readonly ICommonspolyRoomTransport _roomTransport;
         private string _requestedRoomId;
         private string _requestedRoomCode;
@@ -25,6 +27,7 @@ namespace Commonspoly.Core.Networking
         public event Action<NetworkGameSnapshot> SnapshotApplied;
         public event Action<NetworkConnectionState> ConnectionChanged;
         public event Action<NetworkRoomDescriptor> RoomChanged;
+        public event Action<IList<NetworkRoomAction>> PendingActionsReceived;
 
         public bool IsHost
         {
@@ -50,6 +53,7 @@ namespace Commonspoly.Core.Networking
             LocalUid = localUid;
             Room = null;
             LatestSnapshot = null;
+            ClearActionCaches();
             _requestedRoomId = roomId;
             _requestedRoomCode = null;
             var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
@@ -74,6 +78,7 @@ namespace Commonspoly.Core.Networking
             LocalUid = localUid;
             Room = null;
             LatestSnapshot = null;
+            ClearActionCaches();
             _requestedRoomId = null;
             _requestedRoomCode = normalized;
             var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
@@ -218,6 +223,89 @@ namespace Commonspoly.Core.Networking
             return true;
         }
 
+        public void SubscribeToPendingActions()
+        {
+            ThrowIfDisposed();
+            if (_roomTransport == null)
+                throw new NotSupportedException("ROOM_TRANSPORT_REQUIRED");
+            if (Room == null || Room.Status != NetworkRoomStatus.Playing)
+                throw new InvalidOperationException("ROOM_NOT_PLAYING");
+            if (!IsHost)
+                throw new InvalidOperationException("HOST_ONLY_ACTION_SUBSCRIPTION");
+            _roomTransport.SubscribeToPendingActions(OnPendingActionsReceived);
+        }
+
+        public bool TryCompletePendingAction(string actionId)
+        {
+            ThrowIfDisposed();
+            if (_roomTransport == null || !IsHost || Room == null ||
+                Room.Status != NetworkRoomStatus.Playing ||
+                string.IsNullOrWhiteSpace(actionId) ||
+                !_receivedIds.Contains(actionId) || _processedIds.Contains(actionId))
+                return false;
+
+            // The game calls this only after it has applied the action successfully.
+            _roomTransport.MarkActionProcessed(actionId);
+            TryMarkActionProcessed(actionId);
+            _receivedIds.Remove(actionId);
+            return true;
+        }
+
+        private void OnPendingActionsReceived(IList<NetworkRoomAction> actions)
+        {
+            if (_disposed || !IsHost || Room == null || Room.Status != NetworkRoomStatus.Playing ||
+                actions == null || actions.Count == 0)
+                return;
+
+            var accepted = new List<NetworkRoomAction>();
+            for (int i = 0; i < actions.Count; i++)
+            {
+                NetworkRoomAction action = actions[i];
+                if (!IsValidPendingAction(action) || _processedIds.Contains(action.ActionId) ||
+                    _receivedIds.Contains(action.ActionId))
+                    continue;
+
+                _receivedIds.Add(action.ActionId);
+                _receivedOrder.Enqueue(action.ActionId);
+                while (_receivedOrder.Count > ProcessedActionCacheLimit)
+                {
+                    string expired = _receivedOrder.Dequeue();
+                    _receivedIds.Remove(expired);
+                }
+                accepted.Add(action);
+            }
+
+            if (accepted.Count > 0)
+                PendingActionsReceived?.Invoke(accepted);
+        }
+
+        private bool IsValidPendingAction(NetworkRoomAction action)
+        {
+            if (action == null || action.Processed ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(action.ActionId) ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(action.Uid) ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(action.HostUid) ||
+                action.DisplayAlias == null || action.DisplayAlias.Length < 1 ||
+                action.DisplayAlias.Length > 32 ||
+                action.PayloadText == null || action.PayloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
+                !Enum.IsDefined(typeof(NetworkActionKind), action.Kind))
+                return false;
+
+            var envelope = new NetworkActionEnvelope
+            {
+                ActionId = action.ActionId,
+                RoomId = Room.RoomId,
+                Uid = action.Uid,
+                HostUid = action.HostUid,
+                DisplayAlias = action.DisplayAlias,
+                TargetRound = action.TargetRound,
+                Kind = action.Kind,
+                PayloadJson = action.PayloadText
+            };
+            string rejection;
+            return CommonspolyRoomLifecycleRules.CanHostProcessAction(Room, LocalUid, envelope, out rejection);
+        }
+
         public bool TryMarkActionProcessed(string actionId)
         {
             ThrowIfDisposed();
@@ -227,6 +315,14 @@ namespace Commonspoly.Core.Networking
             while (_processedOrder.Count > ProcessedActionCacheLimit)
                 _processedIds.Remove(_processedOrder.Dequeue());
             return true;
+        }
+
+        private void ClearActionCaches()
+        {
+            _processedIds.Clear();
+            _processedOrder.Clear();
+            _receivedIds.Clear();
+            _receivedOrder.Clear();
         }
 
         public void BeginReconnect()
@@ -243,8 +339,10 @@ namespace Commonspoly.Core.Networking
             _transport.LeaveRoom();
             Room = null;
             LatestSnapshot = null;
-            _processedIds.Clear();
-            _processedOrder.Clear();
+            ClearActionCaches();
+            _requestedRoomId = null;
+            _requestedRoomCode = null;
+            RoomChanged?.Invoke(null);
             SetConnectionState(NetworkConnectionState.Disconnected);
         }
 
