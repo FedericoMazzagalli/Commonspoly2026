@@ -229,9 +229,9 @@ namespace Commonspoly.Presentation
             }
             catch (Exception exception)
             {
-                // A deterministic handler/gameplay exception must not poison the pending-action
-                // queue forever. Treat it as a rejected action and acknowledge it, while keeping
-                // the authoritative game state unchanged by this bridge-level failure.
+                // A handler exception must not poison the pending-action queue forever.
+                // Acknowledge this failed intent so the host can continue processing later actions.
+                // The rejection is logged; gameplay handlers should validate before mutating state.
                 Acknowledge(action);
                 ActionRejected?.Invoke(action == null ? string.Empty : action.ActionId,
                     "ACTION_PROCESSING_EXCEPTION: " + exception.Message);
