@@ -457,14 +457,14 @@ namespace Commonspoly.Presentation
         }
 
         [Serializable]
-        private sealed class NetworkRescuePayload
+        public sealed class NetworkRescuePayload
         {
             public string rescuerId;
             public string victimId;
         }
 
         [Serializable]
-        private sealed class NetworkCrowdfundingPayload
+        public sealed class NetworkCrowdfundingPayload
         {
             public string targetPlayerId;
             public int amount;
