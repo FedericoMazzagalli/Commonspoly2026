@@ -105,6 +105,19 @@ namespace Commonspoly.Presentation
 
         private void ProcessAction(NetworkRoomAction action)
         {
+            try
+            {
+                ProcessActionCore(action);
+            }
+            catch (Exception exception)
+            {
+                ActionRejected?.Invoke(action == null ? string.Empty : action.ActionId,
+                    "ACTION_PROCESSING_EXCEPTION: " + exception.Message);
+            }
+        }
+
+        private void ProcessActionCore(NetworkRoomAction action)
+        {
             if (action == null || _network == null || _game == null || !_network.IsHost) return;
             var room = _network.Room;
             if (room == null || room.Status != NetworkRoomStatus.Playing) return;
