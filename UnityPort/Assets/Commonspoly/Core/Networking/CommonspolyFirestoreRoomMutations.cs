@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Commonspoly.Core.Data;
 
 namespace Commonspoly.Core.Networking
 {
@@ -197,6 +198,230 @@ namespace Commonspoly.Core.Networking
                 fields = null;
                 return Reject("HOST_CLAIM_MAPPING_FAILED: " + exception.Message, out rejection);
             }
+        }
+
+        public static bool TryBuildJoinUpdate(
+            NetworkRoomDescriptor room,
+            string authenticatedUid,
+            string displayAlias,
+            string characterId,
+            out Dictionary<string, object> fields,
+            out string rejection)
+        {
+            fields = null;
+            rejection = null;
+            if (room == null)
+                return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
+            if (room.Status != NetworkRoomStatus.Waiting)
+                return Reject("ROOM_NOT_WAITING", out rejection);
+            if (!ValidateMembership(room, out rejection))
+                return false;
+            if (!IsValidUid(authenticatedUid) || room.MemberUids.Contains(authenticatedUid))
+                return Reject("INVALID_OR_EXISTING_MEMBER", out rejection);
+            if (room.MemberUids.Count >= room.MaxPlayers ||
+                room.MemberUids.Count >= CommonspolyRoomLifecycleRules.MaximumMembers)
+                return Reject("ROOM_FULL", out rejection);
+            if (string.IsNullOrWhiteSpace(displayAlias) || displayAlias.Trim().Length > 32)
+                return Reject("INVALID_DISPLAY_ALIAS", out rejection);
+            if (!IsOfficialCharacter(characterId))
+                return Reject("INVALID_CHARACTER_ID", out rejection);
+            for (int i = 0; i < room.Members.Count; i++)
+                if (room.Members[i].CharacterId == characterId)
+                    return Reject("CHARACTER_ALREADY_SELECTED", out rejection);
+
+            var nextUids = new List<string>(room.MemberUids) { authenticatedUid };
+            var nextMembers = new List<Dictionary<string, object>>();
+            for (int i = 0; i < room.Members.Count; i++)
+                nextMembers.Add(CommonspolyFirestoreWireMapper.ToMemberFields(
+                    CopyMember(room.Members[i])));
+
+            nextMembers.Add(CommonspolyFirestoreWireMapper.ToMemberFields(
+                new NetworkMemberInfo
+                {
+                    Uid = authenticatedUid,
+                    DisplayAlias = displayAlias.Trim(),
+                    CharacterId = characterId,
+                    Ready = false,
+                    IsHost = false
+                }));
+
+            fields = new Dictionary<string, object>
+            {
+                { "memberUids", nextUids },
+                { "members", nextMembers },
+                { "updatedAt", CommonspolyFirestoreServerTimestamp.Value }
+            };
+            return true;
+        }
+
+        public static bool TryBuildMemberSelectionUpdate(
+            NetworkRoomDescriptor room,
+            string authenticatedUid,
+            string characterId,
+            bool ready,
+            out Dictionary<string, object> fields,
+            out string rejection)
+        {
+            fields = null;
+            rejection = null;
+            if (room == null)
+                return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
+            if (room.Status != NetworkRoomStatus.Waiting)
+                return Reject("ROOM_NOT_WAITING", out rejection);
+            if (!ValidateMembership(room, out rejection))
+                return false;
+            if (!IsValidUid(authenticatedUid) || !room.MemberUids.Contains(authenticatedUid))
+                return Reject("NOT_ROOM_MEMBER", out rejection);
+            if (!IsOfficialCharacter(characterId))
+                return Reject("INVALID_CHARACTER_ID", out rejection);
+
+            bool found = false;
+            for (int i = 0; i < room.Members.Count; i++)
+            {
+                if (room.Members[i].Uid == authenticatedUid)
+                    found = true;
+                else if (room.Members[i].CharacterId == characterId)
+                    return Reject("CHARACTER_ALREADY_SELECTED", out rejection);
+            }
+            if (!found)
+                return Reject("NOT_ROOM_MEMBER", out rejection);
+
+            var nextMembers = new List<Dictionary<string, object>>();
+            for (int i = 0; i < room.Members.Count; i++)
+            {
+                NetworkMemberInfo member = CopyMember(room.Members[i]);
+                if (member.Uid == authenticatedUid)
+                {
+                    member.CharacterId = characterId;
+                    member.Ready = ready;
+                }
+                nextMembers.Add(CommonspolyFirestoreWireMapper.ToMemberFields(member));
+            }
+
+            fields = new Dictionary<string, object>
+            {
+                { "members", nextMembers },
+                { "updatedAt", CommonspolyFirestoreServerTimestamp.Value }
+            };
+            return true;
+        }
+
+        public static bool TryBuildLeaveUpdate(
+            NetworkRoomDescriptor room,
+            string authenticatedUid,
+            out Dictionary<string, object> fields,
+            out string rejection)
+        {
+            fields = null;
+            rejection = null;
+            if (room == null)
+                return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
+            if (room.Status == NetworkRoomStatus.Finished)
+                return Reject("ROOM_FINISHED", out rejection);
+            if (!ValidateMembership(room, out rejection))
+                return false;
+            if (!IsValidUid(authenticatedUid) || !room.MemberUids.Contains(authenticatedUid))
+                return Reject("NOT_ROOM_MEMBER", out rejection);
+
+            bool wasHost = room.HostUid == authenticatedUid;
+            var nextUids = new List<string>();
+            var nextMembers = new List<Dictionary<string, object>>();
+            for (int i = 0; i < room.MemberUids.Count; i++)
+            {
+                if (room.MemberUids[i] == authenticatedUid)
+                    continue;
+
+                nextUids.Add(room.MemberUids[i]);
+                NetworkMemberInfo member = CopyMember(room.Members[i]);
+                nextMembers.Add(CommonspolyFirestoreWireMapper.ToMemberFields(member));
+            }
+
+            string nextHostUid = room.HostUid;
+            if (wasHost && nextUids.Count > 0)
+                nextHostUid = nextUids[0];
+
+            if (wasHost)
+            {
+                for (int i = 0; i < nextMembers.Count; i++)
+                {
+                    var member = new NetworkMemberInfo
+                    {
+                        Uid = nextUids[i],
+                        DisplayAlias = nextMembers[i]["displayAlias"] as string,
+                        CharacterId = nextMembers[i]["characterId"] as string,
+                        Ready = nextMembers[i]["ready"] is bool && (bool)nextMembers[i]["ready"],
+                        IsHost = nextUids[i] == nextHostUid
+                    };
+                    nextMembers[i] = CommonspolyFirestoreWireMapper.ToMemberFields(member);
+                }
+            }
+
+            var disconnected = new List<string>();
+            if (room.DisconnectedUids != null)
+            {
+                for (int i = 0; i < room.DisconnectedUids.Count; i++)
+                    if (room.DisconnectedUids[i] != authenticatedUid &&
+                        !disconnected.Contains(room.DisconnectedUids[i]))
+                        disconnected.Add(room.DisconnectedUids[i]);
+            }
+
+            fields = new Dictionary<string, object>
+            {
+                { "memberUids", nextUids },
+                { "members", nextMembers },
+                { "hostUid", nextHostUid },
+                { "status", nextUids.Count == 0 ? "FINISHED" : StatusToWire(room.Status) },
+                { "disconnectedUids", disconnected },
+                { "updatedAt", CommonspolyFirestoreServerTimestamp.Value }
+            };
+
+            if (wasHost && nextUids.Count > 0)
+                fields["hostHeartbeatAt"] = CommonspolyFirestoreServerTimestamp.Value;
+            return true;
+        }
+
+        public static bool TryBuildDisconnectedMembersUpdate(
+            NetworkRoomDescriptor room,
+            string authenticatedUid,
+            IList<string> disconnectedUids,
+            out Dictionary<string, object> fields,
+            out string rejection)
+        {
+            fields = null;
+            rejection = null;
+            if (!ValidateRoomAndHost(room, authenticatedUid, out rejection))
+                return false;
+            if (room.Status == NetworkRoomStatus.Finished)
+                return Reject("ROOM_FINISHED", out rejection);
+            if (disconnectedUids == null)
+                return Reject("DISCONNECTED_LIST_MISSING", out rejection);
+            if (disconnectedUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers)
+                return Reject("DISCONNECTED_LIST_TOO_LARGE", out rejection);
+
+            var unique = new HashSet<string>();
+            for (int i = 0; i < disconnectedUids.Count; i++)
+            {
+                string uid = disconnectedUids[i];
+                if (!IsValidUid(uid) || uid == authenticatedUid ||
+                    !room.MemberUids.Contains(uid) || !unique.Add(uid))
+                    return Reject("INVALID_DISCONNECTED_MEMBER", out rejection);
+            }
+
+            fields = new Dictionary<string, object>
+            {
+                { "disconnectedUids", new List<string>(disconnectedUids) },
+                { "hostHeartbeatAt", CommonspolyFirestoreServerTimestamp.Value },
+                { "updatedAt", CommonspolyFirestoreServerTimestamp.Value }
+            };
+            return true;
+        }
+
+        private static bool IsOfficialCharacter(string characterId)
+        {
+            if (string.IsNullOrWhiteSpace(characterId))
+                return false;
+            var characters = OfficialCharacterCatalog.CreateCharacters();
+            return characters.Exists(character => character.Id == characterId);
         }
 
         private static bool ValidateRoomAndHost(
