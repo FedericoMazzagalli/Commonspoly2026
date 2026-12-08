@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
+
+namespace Commonspoly.Core.Networking
+{
+    /// <summary>
+    /// Applies only the fields present in the established Firestore room snapshot.
+    /// Static character/board/card definitions remain local and are matched by stable IDs.
+    /// </summary>
+    public static class CommonspolySnapshotApplier
+    {
+        private const string RemoteVoteMarkerPrefix = "__remote_vote_";
+
+        public static bool TryApply(
+            GameState source,
+            NetworkRoomDescriptor room,
+            NetworkGameSnapshot snapshot,
+            out GameState updated,
+            out string rejection,
+            out IList<string> warnings)
+        {
+            updated = null;
+            rejection = null;
+            warnings = new List<string>();
+
+            if (source == null) return Reject("GAME_STATE_MISSING", out rejection);
+            if (room == null || snapshot == null) return Reject("SNAPSHOT_OR_ROOM_MISSING", out rejection);
+            if (string.IsNullOrWhiteSpace(room.RoomId) || snapshot.RoomId != room.RoomId)
+                return Reject("ROOM_ID_MISMATCH", out rejection);
+            if (string.IsNullOrWhiteSpace(room.HostUid) || snapshot.HostUid != room.HostUid)
+                return Reject("HOST_UID_MISMATCH", out rejection);
+            if (snapshot.Round < 1 || snapshot.Round > 20 ||
+                snapshot.ActivePlayerIndex < 0 || snapshot.ActivePlayerIndex >= source.Players.Count)
+                return Reject("INVALID_TURN_COORDINATES", out rejection);
+            if (snapshot.Players == null || snapshot.Players.Count != source.Players.Count ||
+                snapshot.Players.Count < 1 || snapshot.Players.Count > CommonspolySnapshotMapper.MaximumPlayers)
+                return Reject("PLAYER_ROSTER_MISMATCH", out rejection);
+            if (snapshot.Speculators == null || snapshot.Speculators.Count > CommonspolySnapshotMapper.MaximumSpeculators)
+                return Reject("INVALID_SPECULATOR_SUMMARY", out rejection);
+            if (snapshot.TileStates == null || snapshot.TileStates.Count != CommonspolySnapshotMapper.TileStateCount)
+                return Reject("INVALID_TILE_STATE_COUNT", out rejection);
+            if (!TryParsePhase(snapshot.Phase, out var phase))
+                return Reject("UNKNOWN_GAME_PHASE", out rejection);
+            if (!TryParseResult(snapshot.GameResult, out var gameResult))
+                return Reject("UNKNOWN_GAME_RESULT", out rejection);
+            if (!TryParseWeather(snapshot.WeatherMode, out var weatherMode))
+                return Reject("UNKNOWN_WEATHER_MODE", out rejection);
+            if (!IsKnownModal(snapshot.ActiveModal))
+                return Reject("UNKNOWN_ACTIVE_MODAL", out rejection);
+            if (snapshot.CurrentDiceRoll < 0 || snapshot.CurrentDiceRoll > 6 ||
+                snapshot.WeatherIntensityPercent < 20 || snapshot.WeatherIntensityPercent > 100 ||
+                snapshot.ActiveCrisisTurns < 0 || snapshot.ActiveCrisisTurns > 20 ||
+                snapshot.ActiveDecisionVotesCount < 0 || snapshot.ActiveDecisionVotesCount > 8)
+                return Reject("SNAPSHOT_FIELD_OUT_OF_RANGE", out rejection);
+            if ((snapshot.Status == NetworkRoomStatus.Finished) != (phase == GamePhase.GameOver) ||
+                (phase == GamePhase.GameOver && gameResult == GameResult.None))
+                return Reject("GAME_RESULT_STATUS_MISMATCH", out rejection);
+            if (room.Round != snapshot.Round || room.ActivePlayerIndex != snapshot.ActivePlayerIndex)
+                return Reject("ROOM_SNAPSHOT_TURN_MISMATCH", out rejection);
+
+            var playerById = new Dictionary<string, NetworkPlayerSummary>();
+            for (int i = 0; i < snapshot.Players.Count; i++)
+            {
+                var row = snapshot.Players[i];
+                if (row == null || string.IsNullOrWhiteSpace(row.Id) || playerById.ContainsKey(row.Id))
+                    return Reject("INVALID_PLAYER_IDENTITY", out rejection);
+                if (string.IsNullOrWhiteSpace(row.Name) || row.Name.Length > 40 ||
+                    string.IsNullOrWhiteSpace(row.Color) || row.Color.Length > 16 ||
+                    (row.Controller != "HUMAN" && row.Controller != "BOT") ||
+                    row.Care < 0 || row.Care > 6 || row.Occupy < 0 || row.Occupy > 6 ||
+                    row.Share < 0 || row.Share > 6 || row.Regenerate < 0 || row.Regenerate > 6 ||
+                    row.NeighborhoodReputation < -20 || row.NeighborhoodReputation > 20 ||
+                    row.Wellness < 0 || row.Wellness > 99 || row.Legitimacy < 0 || row.Legitimacy > 99 ||
+                    row.Position < 0 || row.Position > 100 ||
+                    row.DetentionRoundsLeft < 0 || row.DetentionRoundsLeft > 10 ||
+                    row.RoundsInAgora < 0 || row.RoundsInAgora > 10)
+                    return Reject("INVALID_PLAYER_SUMMARY", out rejection);
+                playerById.Add(row.Id, row);
+            }
+
+            var sourcePlayerIds = new HashSet<string>();
+            if (source.Players.Any(p => p == null || string.IsNullOrWhiteSpace(p.Id) || !sourcePlayerIds.Add(p.Id)))
+                return Reject("LOCAL_PLAYER_ROSTER_INVALID", out rejection);
+            if (sourcePlayerIds.Count != playerById.Count || sourcePlayerIds.Any(id => !playerById.ContainsKey(id)))
+                return Reject("PLAYER_CHARACTER_SET_MISMATCH", out rejection);
+
+            var speculatorIds = new HashSet<int>();
+            for (int i = 0; i < snapshot.Speculators.Count; i++)
+            {
+                var speculator = snapshot.Speculators[i];
+                if (speculator == null || speculator.Id < 1 || !speculatorIds.Add(speculator.Id) ||
+                    speculator.Position < 0 || speculator.Position > 100 ||
+                    string.IsNullOrWhiteSpace(speculator.Name) || speculator.Name.Length > 40 ||
+                    string.IsNullOrWhiteSpace(speculator.Color) || speculator.Color.Length > 16)
+                    return Reject("INVALID_SPECULATOR_SUMMARY", out rejection);
+            }
+
+            for (int tileId = 0; tileId < CommonspolySnapshotMapper.TileStateCount; tileId++)
+            {
+                var wireState = snapshot.TileStates[tileId];
+                var tile = source.Tiles == null ? null : source.Tiles.FirstOrDefault(t => t != null && t.Id == tileId);
+                bool transformable = tile != null && tile.Category == TileCategory.Resource && tile.GoodType.HasValue;
+                if (wireState != "PRIVATE" && wireState != "PUBLIC" &&
+                    wireState != "COMMON" && wireState != "NONE")
+                    return Reject("INVALID_TILE_STATE_VALUE", out rejection);
+                if (transformable && wireState == "NONE")
+                    return Reject("MISSING_RESOURCE_TILE_STATE", out rejection);
+                if (!transformable && wireState != "NONE")
+                    return Reject("STATE_ASSIGNED_TO_NON_RESOURCE_TILE", out rejection);
+            }
+
+            if (string.IsNullOrWhiteSpace(room.RulesetMode) ||
+                (room.RulesetMode != "OFFICIAL" && room.RulesetMode != "EXPANDED"))
+                return Reject("UNKNOWN_ROOM_RULESET", out rejection);
+
+            var next = source.DeepClone();
+            next.Mode = GameMode.OnlineMultiplayer;
+            next.Round = snapshot.Round;
+            next.ActivePlayerIndex = snapshot.ActivePlayerIndex;
+            next.Phase = phase;
+            next.CurrentDiceRoll = snapshot.CurrentDiceRoll == 0 ? (int?)null : snapshot.CurrentDiceRoll;
+            next.CurrentGlobalCardId = EmptyToNull(snapshot.CurrentGlobalCardId);
+            next.CurrentSituationCardId = EmptyToNull(snapshot.CurrentSituationCardId);
+            next.WeatherMode = weatherMode;
+            next.WeatherIntensity = snapshot.WeatherIntensityPercent / 100.0;
+            next.Result = gameResult;
+            next.ResultDetails = snapshot.GameResultDetails ?? string.Empty;
+            next.Ruleset = room.RulesetMode == "EXPANDED" ? RulesetMode.Expanded : RulesetMode.Official;
+
+            if (!string.IsNullOrWhiteSpace(room.Difficulty))
+            {
+                DifficultyLevel difficulty;
+                if (!TryParseDifficulty(room.Difficulty, out difficulty))
+                    return Reject("UNKNOWN_ROOM_DIFFICULTY", out rejection);
+                next.Difficulty = difficulty;
+            }
+
+            foreach (var player in next.Players)
+            {
+                var row = playerById[player.Id];
+                player.Name = row.Name;
+                player.Color = row.Color;
+                player.Controller = row.Controller == "BOT" ? ControllerType.Bot : ControllerType.Human;
+                player.Care = row.Care;
+                player.Occupy = row.Occupy;
+                player.Share = row.Share;
+                player.Regenerate = row.Regenerate;
+                player.NeighborhoodReputation = row.NeighborhoodReputation;
+                player.Wellness = row.Wellness;
+                player.Legitimacy = row.Legitimacy;
+                player.Position = row.Position;
+                player.IsDetained = row.IsDetained;
+                player.DetentionRoundsLeft = row.DetentionRoundsLeft;
+                player.InAgora = row.InAgora;
+                player.RoundsInAgora = row.RoundsInAgora;
+            }
+
+            next.Speculators = snapshot.Speculators.Select(s => new SpeculatorState
+            {
+                Id = s.Id,
+                Position = s.Position,
+                Name = s.Name,
+                Color = s.Color
+            }).ToList();
+
+            for (int tileId = 0; tileId < CommonspolySnapshotMapper.TileStateCount; tileId++)
+            {
+                var tile = next.Tiles.FirstOrDefault(t => t != null && t.Id == tileId);
+                if (tile == null || tile.Category != TileCategory.Resource || !tile.GoodType.HasValue)
+                    continue;
+
+                tile.State = snapshot.TileStates[tileId] == "PRIVATE" ? GoodState.Private :
+                    snapshot.TileStates[tileId] == "PUBLIC" ? GoodState.Public : GoodState.Common;
+                tile.HasExplicitState = true;
+            }
+
+            next.PendingDetentionRescue = snapshot.ActiveModal == "DETENTION_RESCUE";
+            next.PendingAgoraVote = snapshot.ActiveModal == "AGORA_INSURRECTION" || phase == GamePhase.AgoraCouncil;
+
+            if (string.IsNullOrEmpty(snapshot.ActiveCrisisId))
+            {
+                next.ActiveCrisis = null;
+            }
+            else
+            {
+                var crisis = CrisisRules.RecreateForSnapshot(
+                    snapshot.ActiveCrisisId, snapshot.ActiveCrisisTurns, snapshot.Round);
+                if (crisis == null)
+                    return Reject("UNKNOWN_ACTIVE_CRISIS_TEMPLATE", out rejection);
+                next.ActiveCrisis = crisis;
+            }
+
+            if (string.IsNullOrEmpty(snapshot.ActiveDecisionId))
+            {
+                next.NeighborhoodDecision = null;
+            }
+            else
+            {
+                if (next.NeighborhoodDecision == null || next.NeighborhoodDecision.Id != snapshot.ActiveDecisionId)
+                {
+                    next.NeighborhoodDecision = NeighborhoodDecisionRules.Create(next, snapshot.ActiveDecisionId);
+                    warnings.Add("NEIGHBORHOOD_VOTE_IDENTITIES_NOT_INCLUDED_IN_SNAPSHOT");
+                }
+
+                var previousVotes = next.NeighborhoodDecision.VotesCast ?? new List<string>();
+                var remoteVoteMarkers = new List<string>();
+                for (int i = 0; i < snapshot.ActiveDecisionVotesCount; i++)
+                    remoteVoteMarkers.Add(RemoteVoteMarkerPrefix + i);
+                next.NeighborhoodDecision.VotesCast = remoteVoteMarkers;
+            }
+
+            if (next.ActiveWeatherEvent != null)
+            {
+                next.ActiveWeatherEvent = null;
+                warnings.Add("DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_SNAPSHOT");
+            }
+
+            updated = next;
+            return true;
+        }
+
+        private static bool TryParsePhase(string value, out GamePhase phase)
+        {
+            switch (value)
+            {
+                case "TITLE": phase = GamePhase.Title; return true;
+                case "SETUP": phase = GamePhase.Setup; return true;
+                case "GLOBAL_CARD": phase = GamePhase.GlobalCard; return true;
+                case "PLAYER_TURN_READY": phase = GamePhase.PlayerTurnReady; return true;
+                case "DICE_ROLLING": phase = GamePhase.DiceRolling; return true;
+                case "MOVE_ANIMATING": phase = GamePhase.MoveAnimating; return true;
+                case "TILE_ACTION_DECISION": phase = GamePhase.TileActionDecision; return true;
+                case "AGORA_COUNCIL": phase = GamePhase.AgoraCouncil; return true;
+                case "SPECULATOR_TURN": phase = GamePhase.SpeculatorTurn; return true;
+                case "ROUND_TRANSITION": phase = GamePhase.RoundTransition; return true;
+                case "GAME_OVER": phase = GamePhase.GameOver; return true;
+                default: phase = GamePhase.Title; return false;
+            }
+        }
+
+        private static bool TryParseResult(string value, out GameResult result)
+        {
+            switch (value)
+            {
+                case "NONE": result = GameResult.None; return true;
+                case "VICTORY": result = GameResult.Victory; return true;
+                case "DRAW": result = GameResult.Draw; return true;
+                case "DEFEAT": result = GameResult.Defeat; return true;
+                default: result = GameResult.None; return false;
+            }
+        }
+
+        private static bool TryParseWeather(string value, out WeatherMode mode)
+        {
+            switch (value)
+            {
+                case "AUTO": mode = WeatherMode.Auto; return true;
+                case "RAIN": mode = WeatherMode.Rain; return true;
+                case "SNOW": mode = WeatherMode.Snow; return true;
+                case "SUNNY": mode = WeatherMode.Sunny; return true;
+                default: mode = WeatherMode.Auto; return false;
+            }
+        }
+
+        private static bool TryParseDifficulty(string value, out DifficultyLevel difficulty)
+        {
+            switch (value)
+            {
+                case "MAD_MAX": difficulty = DifficultyLevel.MadMax; return true;
+                case "EN_TRANSICION": difficulty = DifficultyLevel.InTransition; return true;
+                case "COMUNLANDIA": difficulty = DifficultyLevel.Comunlandia; return true;
+                default: difficulty = DifficultyLevel.InTransition; return false;
+            }
+        }
+
+        private static bool IsKnownModal(string value)
+        {
+            switch (value)
+            {
+                case "NONE":
+                case "GLOBAL_CARD":
+                case "SITUATION_CARD":
+                case "SPECULATOR_ATTACK":
+                case "AGORA_INSURRECTION":
+                case "DETENTION_RESCUE":
+                case "TRAGEDY_VOTE":
+                case "BUREAUCRACY":
+                case "CROWDFUNDING":
+                case "ACHIEVEMENTS":
+                case "RULES":
+                case "NEIGHBORHOOD_DECISION":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static string EmptyToNull(string value)
+        {
+            return string.IsNullOrEmpty(value) ? null : value;
+        }
+
+        private static bool Reject(string code, out string rejection)
+        {
+            rejection = code;
+            return false;
+        }
+    }
+}
