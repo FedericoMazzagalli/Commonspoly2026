@@ -38,7 +38,7 @@ namespace Commonspoly.Core.Networking
                 snapshot.ActivePlayerIndex < 0 || snapshot.ActivePlayerIndex >= source.Players.Count)
                 return Reject("INVALID_TURN_COORDINATES", out rejection);
             if (snapshot.Players == null || snapshot.Players.Count != source.Players.Count ||
-                snapshot.Players.Count < 1 || snapshot.Players.Count > CommonspolySnapshotMapper.MaximumPlayers)
+                snapshot.Players.Count < 2 || snapshot.Players.Count > CommonspolySnapshotMapper.MaximumPlayers)
                 return Reject("PLAYER_ROSTER_MISMATCH", out rejection);
             if (snapshot.Speculators == null || snapshot.Speculators.Count > CommonspolySnapshotMapper.MaximumSpeculators)
                 return Reject("INVALID_SPECULATOR_SUMMARY", out rejection);
@@ -55,7 +55,14 @@ namespace Commonspoly.Core.Networking
             if (snapshot.CurrentDiceRoll < 0 || snapshot.CurrentDiceRoll > 6 ||
                 snapshot.WeatherIntensityPercent < 20 || snapshot.WeatherIntensityPercent > 100 ||
                 snapshot.ActiveCrisisTurns < 0 || snapshot.ActiveCrisisTurns > 20 ||
-                snapshot.ActiveDecisionVotesCount < 0 || snapshot.ActiveDecisionVotesCount > 8)
+                snapshot.ActiveDecisionVotesCount < 0 || snapshot.ActiveDecisionVotesCount > 8 ||
+                (string.IsNullOrEmpty(snapshot.ActiveCrisisId) && snapshot.ActiveCrisisTurns != 0) ||
+                (string.IsNullOrEmpty(snapshot.ActiveDecisionId) && snapshot.ActiveDecisionVotesCount != 0) ||
+                (snapshot.ActiveCrisisId != null && snapshot.ActiveCrisisId.Length > 64) ||
+                (snapshot.ActiveDecisionId != null && snapshot.ActiveDecisionId.Length > 64) ||
+                (snapshot.CurrentGlobalCardId != null && snapshot.CurrentGlobalCardId.Length > 64) ||
+                (snapshot.CurrentSituationCardId != null && snapshot.CurrentSituationCardId.Length > 64) ||
+                (snapshot.GameResultDetails != null && snapshot.GameResultDetails.Length > 240))
                 return Reject("SNAPSHOT_FIELD_OUT_OF_RANGE", out rejection);
             if (!Enum.IsDefined(typeof(NetworkRoomStatus), snapshot.Status))
                 return Reject("UNKNOWN_ROOM_STATUS", out rejection);
@@ -221,10 +228,10 @@ namespace Commonspoly.Core.Networking
             }
 
             if (next.ActiveWeatherEvent != null)
-            {
                 next.ActiveWeatherEvent = null;
-                warnings.Add("DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_SNAPSHOT");
-            }
+            // The established room document does not include active weather-event IDs,
+            // affected tiles or modifiers, so guests cannot reconstruct this subsystem.
+            warnings.Add("DYNAMIC_WEATHER_EVENT_DETAILS_NOT_INCLUDED_IN_SNAPSHOT");
 
             updated = next;
             return true;
