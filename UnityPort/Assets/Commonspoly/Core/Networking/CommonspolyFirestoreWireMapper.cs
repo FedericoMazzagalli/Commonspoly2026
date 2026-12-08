@@ -82,6 +82,7 @@ namespace Commonspoly.Core.Networking
                 StateVersion = Clamp(ReadInt(fields, "stateVersion", 0), 0, 999999),
                 Round = Clamp(ReadInt(fields, "round", 1), 1, 20),
                 ActivePlayerIndex = Clamp(ReadInt(fields, "activePlayerIndex", 0), 0, 7),
+                HostHeartbeatAtUnixMilliseconds = ReadUnixMilliseconds(fields, "hostHeartbeatAt"),
                 MemberUids = ReadStringList(fields, "memberUids", 4, 128),
                 DisconnectedUids = ReadStringList(fields, "disconnectedUids", 4, 128),
                 RecentChats = ReadStringList(fields, "recentChats", 12, 180)
@@ -663,7 +664,16 @@ namespace Commonspoly.Core.Networking
         {
             object value;
             if (!fields.TryGetValue(key, out value) || value == null) return 0L;
-            if (value is DateTime) return new DateTimeOffset((DateTime)value).ToUnixTimeMilliseconds();
+            if (value is DateTimeOffset) return ((DateTimeOffset)value).ToUnixTimeMilliseconds();
+            if (value is DateTime)
+            {
+                var dateTime = (DateTime)value;
+                // Firestore timestamps represent UTC instants. Treat an unspecified
+                // DateTime supplied by a provider adapter as UTC, not local wall time.
+                if (dateTime.Kind == DateTimeKind.Unspecified)
+                    dateTime = DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
+                return new DateTimeOffset(dateTime).ToUnixTimeMilliseconds();
+            }
             long milliseconds;
             return long.TryParse(value.ToString(), out milliseconds) ? milliseconds : 0L;
         }
