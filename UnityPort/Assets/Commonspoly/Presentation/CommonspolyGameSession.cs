@@ -498,6 +498,7 @@ namespace Commonspoly.Presentation
         /// </summary>
         public void UiSetNetworkReplica(bool isReplica)
         {
+            if (_onlineReplica == isReplica) return;
             _onlineReplica = isReplica;
             if (_onlineReplica)
                 _status = "Partida online sincronizada con el anfitrión.";
