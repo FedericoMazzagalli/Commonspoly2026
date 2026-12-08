@@ -27,23 +27,23 @@ namespace Commonspoly.Core.Networking
                 HostUid = ReadString(fields, "hostUid", string.Empty),
                 StateVersion = ReadInt(fields, "stateVersion", 0),
                 Status = ParseStatus(ReadString(fields, "status", "WAITING")),
-                Round = ReadInt(fields, "round", 1),
-                ActivePlayerIndex = ReadInt(fields, "activePlayerIndex", 0),
-                Phase = ReadString(fields, "phase", "PLAYER_TURN_READY"),
-                CurrentDiceRoll = ReadInt(fields, "currentDiceRoll", 0),
+                Round = Clamp(ReadInt(fields, "round", 1), 1, 20),
+                ActivePlayerIndex = Clamp(ReadInt(fields, "activePlayerIndex", 0), 0, 7),
+                Phase = Limit(ReadString(fields, "phase", "PLAYER_TURN_READY"), 32, "PLAYER_TURN_READY"),
+                CurrentDiceRoll = Clamp(ReadInt(fields, "currentDiceRoll", 0), 0, 6),
                 ActiveModal = ReadString(fields, "activeModal", "NONE"),
                 CurrentGlobalCardId = ReadString(fields, "currentGlobalCardId", string.Empty),
                 CurrentSituationCardId = ReadString(fields, "currentSituationCardId", string.Empty),
                 WeatherMode = NormalizeWeatherMode(ReadString(fields, "weatherMode", "AUTO")),
-                WeatherIntensityPercent = ReadInt(fields, "weatherIntensityPct", 100),
+                WeatherIntensityPercent = Clamp(ReadInt(fields, "weatherIntensityPct", 100), 20, 100),
                 ActiveCrisisId = ReadString(fields, "activeCrisisId", string.Empty),
-                ActiveCrisisTurns = ReadInt(fields, "activeCrisisTurns", 0),
+                ActiveCrisisTurns = Clamp(ReadInt(fields, "activeCrisisTurns", 0), 0, 20),
                 ActiveDecisionId = ReadString(fields, "activeDecisionId", string.Empty),
-                ActiveDecisionVotesCount = ReadInt(fields, "activeDecisionVotesCount", 0),
+                ActiveDecisionVotesCount = Clamp(ReadInt(fields, "activeDecisionVotesCount", 0), 0, 8),
                 RecentChats = ReadStringList(fields, "recentChats", 12, 180),
                 GameResult = NormalizeGameResult(ReadString(fields, "gameResult", "NONE")),
                 GameResultDetails = ReadString(fields, "gameResultDetails", string.Empty),
-                TileStates = ReadStringList(fields, "tileStates", TileStateCount, 16)
+                TileStates = ReadTileStates(fields)
             };
 
             ReadPlayers(fields, snapshot.Players);
@@ -493,6 +493,19 @@ namespace Commonspoly.Core.Networking
                     IsHost = ReadBool(row, "isHost", false)
                 });
             }
+        }
+
+        private static List<string> ReadTileStates(IDictionary<string, object> fields)
+        {
+            var result = new List<string>(TileStateCount);
+            object raw;
+            var rows = fields.TryGetValue("tileStates", out raw) ? raw as System.Collections.IList : null;
+            for (int i = 0; i < TileStateCount; i++)
+            {
+                string value = rows != null && i < rows.Count ? rows[i] as string : null;
+                result.Add(value == "PRIVATE" || value == "PUBLIC" || value == "COMMON" ? value : "NONE");
+            }
+            return result;
         }
 
         private static List<string> ReadStringList(IDictionary<string, object> fields, string key, int maxCount, int maxLength)
