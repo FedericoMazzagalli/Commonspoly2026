@@ -259,8 +259,8 @@ namespace Commonspoly.Core.Networking
                 (snapshot.CurrentGlobalCardId ?? string.Empty).Length > 64 ||
                 (snapshot.CurrentSituationCardId ?? string.Empty).Length > 64 ||
                 (snapshot.GameResultDetails ?? string.Empty).Length > 240 ||
-                (snapshot.ActiveCrisisId == string.Empty && snapshot.ActiveCrisisTurns != 0) ||
-                (snapshot.ActiveDecisionId == string.Empty && snapshot.ActiveDecisionVotesCount != 0))
+                (string.IsNullOrEmpty(snapshot.ActiveCrisisId) && snapshot.ActiveCrisisTurns != 0) ||
+                (string.IsNullOrEmpty(snapshot.ActiveDecisionId) && snapshot.ActiveDecisionVotesCount != 0))
                 return Reject("INVALID_SNAPSHOT_FIELD_RANGE", out rejection);
             if (snapshot.RecentChats == null || snapshot.RecentChats.Count > 12)
                 return Reject("INVALID_RECENT_CHAT_SNAPSHOT", out rejection);
