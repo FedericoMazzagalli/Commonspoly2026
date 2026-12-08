@@ -218,6 +218,8 @@ namespace Commonspoly.Tests
                     Assert.AreEqual(13, game.State.Players[0].Wellness);
                     Assert.AreEqual(13, transport.PublishedSnapshot.Players[0].Wellness);
                     Assert.AreEqual(snapshot.StateVersion + 1, network.Room.StateVersion);
+                    Assert.IsNull(network.PreviousHostUid,
+                        "After the successor publishes, recovery no longer depends on the former host.");
                 }
                 finally
                 {
@@ -268,6 +270,26 @@ namespace Commonspoly.Tests
                     Assert.IsNull(transport.PublishedSnapshot,
                         "A host without the exact latest authoritative version must not overwrite the room.");
                     StringAssert.Contains("HOST_RECOVERY_SNAPSHOT_VERSION_MISMATCH", failure);
+
+                    Assert.IsNotNull(transport.PendingActionsCallback);
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = "act_queued_during_recovery",
+                            Uid = "host",
+                            HostUid = "guest",
+                            DisplayAlias = "Host",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = "Mensaje pendiente",
+                            TargetRound = snapshot.Round,
+                            Processed = false,
+                            CreatedAtUnixMilliseconds = 10
+                        }
+                    });
+                    bridge.SendMessage("Update");
+                    CollectionAssert.IsEmpty(transport.ProcessedActionIds,
+                        "Queued actions must remain pending while the successor lacks a recoverable state.");
                 }
                 finally
                 {
