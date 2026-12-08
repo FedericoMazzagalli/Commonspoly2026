@@ -27,6 +27,8 @@ namespace Commonspoly.Core.Networking
             warnings = new List<string>();
 
             if (source == null) return Reject("GAME_STATE_MISSING", out rejection);
+            if (source.Players == null || source.Tiles == null)
+                return Reject("LOCAL_GAME_COLLECTIONS_MISSING", out rejection);
             if (room == null || snapshot == null) return Reject("SNAPSHOT_OR_ROOM_MISSING", out rejection);
             if (string.IsNullOrWhiteSpace(room.RoomId) || snapshot.RoomId != room.RoomId)
                 return Reject("ROOM_ID_MISMATCH", out rejection);
@@ -205,11 +207,12 @@ namespace Commonspoly.Core.Networking
                     warnings.Add("NEIGHBORHOOD_VOTE_IDENTITIES_NOT_INCLUDED_IN_SNAPSHOT");
                 }
 
-                var previousVotes = next.NeighborhoodDecision.VotesCast ?? new List<string>();
                 var remoteVoteMarkers = new List<string>();
                 for (int i = 0; i < snapshot.ActiveDecisionVotesCount; i++)
                     remoteVoteMarkers.Add(RemoteVoteMarkerPrefix + i);
                 next.NeighborhoodDecision.VotesCast = remoteVoteMarkers;
+                if (snapshot.ActiveDecisionVotesCount > 0)
+                    warnings.Add("NEIGHBORHOOD_VOTE_IDENTITIES_AND_TRUST_NOT_INCLUDED_IN_SNAPSHOT");
             }
 
             if (next.ActiveWeatherEvent != null)
