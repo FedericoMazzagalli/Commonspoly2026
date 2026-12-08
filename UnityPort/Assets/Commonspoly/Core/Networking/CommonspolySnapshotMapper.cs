@@ -113,7 +113,10 @@ namespace Commonspoly.Core.Networking
             for (int tileId = 0; tileId < TileStateCount; tileId++)
             {
                 BoardTile tile = FindTile(source, tileId);
-                if (tile == null || tile.Category != TileCategory.Resource || !tile.GoodType.HasValue)
+                // Match the web serializer: every tile with an explicit state is
+                // represented, including inalienable common goods; undefined/special
+                // tiles remain NONE.
+                if (tile == null || !tile.HasExplicitState)
                 {
                     target.Add("NONE");
                     continue;
