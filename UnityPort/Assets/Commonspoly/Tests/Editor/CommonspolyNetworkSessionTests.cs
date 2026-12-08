@@ -18,6 +18,7 @@ namespace Commonspoly.Tests
             public bool Connected;
             public Action<IList<NetworkRoomAction>> PendingActionsCallback;
             public readonly List<string> ProcessedActionIds = new List<string>();
+            public IList<string> LastDisconnectedUids;
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
@@ -28,7 +29,7 @@ namespace Commonspoly.Tests
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
             public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { PendingActionsCallback = onActions; }
             public void MarkActionProcessed(string actionId) { ProcessedActionIds.Add(actionId); }
-            public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
+            public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { LastDisconnectedUids = new List<string>(disconnectedUids); }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
             public void LeaveRoom() { JoinedRoom = null; }
             public void Disconnect() { Connected = false; ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected); }
@@ -287,6 +288,42 @@ namespace Commonspoly.Tests
                 Assert.AreEqual("act_ack", transport.ProcessedActionIds[0]);
                 Assert.IsFalse(session.TryCompletePendingAction("act_ack"));
                 Assert.AreEqual(1, transport.ProcessedActionIds.Count);
+            }
+        }
+
+        [Test]
+        public void HostCanUpdateDisconnectedMembersOnlyForRoomMembers()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                string rejection;
+
+                Assert.IsTrue(session.TryUpdateDisconnectedMembers(new List<string> { "guest" }, out rejection), rejection);
+                CollectionAssert.AreEqual(new[] { "guest" }, transport.LastDisconnectedUids);
+                CollectionAssert.AreEqual(new[] { "guest" }, session.Room.DisconnectedUids);
+
+                Assert.IsFalse(session.TryUpdateDisconnectedMembers(new List<string> { "stranger" }, out rejection));
+                Assert.AreEqual("INVALID_DISCONNECTED_MEMBER", rejection);
+                Assert.IsFalse(session.TryUpdateDisconnectedMembers(new List<string> { "guest", "guest" }, out rejection));
+            }
+        }
+
+        [Test]
+        public void GuestCannotUpdateDisconnectedMemberList()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("guest", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                string rejection;
+
+                Assert.IsFalse(session.TryUpdateDisconnectedMembers(new List<string> { "host" }, out rejection));
+                Assert.AreEqual("HOST_ONLY", rejection);
+                Assert.IsNull(transport.LastDisconnectedUids);
             }
         }
 
