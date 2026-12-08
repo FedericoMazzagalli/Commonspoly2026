@@ -370,7 +370,8 @@ namespace Commonspoly.Core.Networking
                 { "memberUids", nextUids },
                 { "members", nextMembers },
                 { "hostUid", nextHostUid },
-                { "status", nextUids.Count == 0 ? "FINISHED" : StatusToWire(room.Status) },
+                { "status", nextUids.Count == 0 ? "FINISHED" :
+                    (room.Status == NetworkRoomStatus.Waiting ? "WAITING" : "PLAYING") },
                 { "disconnectedUids", disconnected },
                 { "updatedAt", CommonspolyFirestoreServerTimestamp.Value }
             };
