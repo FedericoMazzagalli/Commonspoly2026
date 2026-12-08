@@ -41,12 +41,12 @@ namespace Commonspoly.Core.Networking
                 return Reject("ROOM_NOT_PLAYING", out rejection);
             if (!ValidateMembership(room, out rejection))
                 return false;
-            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(authenticatedUid) ||
-                authenticatedUid != action?.Uid ||
-                !room.MemberUids.Contains(authenticatedUid))
-                return Reject("ACTION_UID_MUST_BE_ROOM_MEMBER", out rejection);
             if (action == null)
                 return Reject("ACTION_MISSING", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(authenticatedUid) ||
+                authenticatedUid != action.Uid ||
+                !room.MemberUids.Contains(authenticatedUid))
+                return Reject("ACTION_UID_MUST_BE_ROOM_MEMBER", out rejection);
             if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(action.ActionId))
                 return Reject("INVALID_ACTION_ID", out rejection);
             if (action.RoomId != room.RoomId)
