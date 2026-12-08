@@ -525,6 +525,11 @@ namespace Commonspoly.Presentation
                     case "NEIGHBORHOOD_DECISION": _pendingChoice = PendingChoice.NeighborhoodVote; break;
                 }
 
+                if (_pendingChoice == PendingChoice.None &&
+                    State.Phase == GamePhase.TileActionDecision &&
+                    !string.IsNullOrEmpty(State.CurrentSituationCardId))
+                    _pendingChoice = PendingChoice.Situation;
+
                 if (_pendingChoice == PendingChoice.None && State.Phase == GamePhase.TileActionDecision)
                 {
                     var activeTile = State.Tiles.FirstOrDefault(t => t.Id == State.ActivePlayer.Position);
