@@ -25,6 +25,7 @@ namespace Commonspoly.Presentation
         private bool _hostStateDirty;
         private float _nextHostPublishAttemptAt;
         private bool _roomChangedPending;
+        private bool _connectionRestoredPending;
         private bool _initialized;
 
         public event Action<string, string> ChatReceived;
@@ -40,6 +41,7 @@ namespace Commonspoly.Presentation
             _network = network;
             _game = game;
             _network.RoomChanged += HandleRoomChanged;
+            _network.ConnectionChanged += HandleConnectionChanged;
             _network.PendingActionsReceived += EnqueueActions;
             _network.SnapshotApplied += EnqueueSnapshot;
             _game.StateChanged += HandleGameStateChanged;
@@ -75,15 +77,34 @@ namespace Commonspoly.Presentation
             lock (_queueLock) _roomChangedPending = true;
         }
 
+        private void HandleConnectionChanged(NetworkConnectionState state)
+        {
+            if (state != NetworkConnectionState.Connected) return;
+
+            // A transport listener may be lost when the socket/Firestore stream drops.
+            // Defer re-subscription to Update so provider callbacks never touch Unity objects.
+            lock (_queueLock)
+            {
+                _roomChangedPending = true;
+                _connectionRestoredPending = true;
+            }
+        }
+
         private void ProcessRoomChange()
         {
             bool changed;
+            bool connectionRestored;
             lock (_queueLock)
             {
                 changed = _roomChangedPending;
                 _roomChangedPending = false;
+                connectionRestored = _connectionRestoredPending;
+                _connectionRestoredPending = false;
             }
             if (!changed || _network == null) return;
+
+            if (connectionRestored)
+                _subscribedRoomKey = null;
 
             var room = _network.Room;
             _game?.UiSetNetworkReplica(room != null && !_network.IsHost);
@@ -425,6 +446,7 @@ namespace Commonspoly.Presentation
             if (_network != null)
             {
                 _network.RoomChanged -= HandleRoomChanged;
+                _network.ConnectionChanged -= HandleConnectionChanged;
                 _network.PendingActionsReceived -= EnqueueActions;
                 _network.SnapshotApplied -= EnqueueSnapshot;
             }
@@ -437,6 +459,7 @@ namespace Commonspoly.Presentation
                 _pendingSnapshot = null;
                 _hasPendingSnapshot = false;
                 _roomChangedPending = false;
+                _connectionRestoredPending = false;
             }
 
             _game?.UiSetNetworkReplica(false);
