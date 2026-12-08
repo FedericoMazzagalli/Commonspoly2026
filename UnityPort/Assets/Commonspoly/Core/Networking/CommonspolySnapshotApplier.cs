@@ -69,8 +69,9 @@ namespace Commonspoly.Core.Networking
             if ((snapshot.Status == NetworkRoomStatus.Finished) != (phase == GamePhase.GameOver) ||
                 (phase == GamePhase.GameOver && gameResult == GameResult.None))
                 return Reject("GAME_RESULT_STATUS_MISMATCH", out rejection);
-            if (room.Round != snapshot.Round || room.ActivePlayerIndex != snapshot.ActivePlayerIndex)
-                return Reject("ROOM_SNAPSHOT_TURN_MISMATCH", out rejection);
+            if (room.Round != snapshot.Round || room.ActivePlayerIndex != snapshot.ActivePlayerIndex ||
+                room.StateVersion != snapshot.StateVersion || room.Status != snapshot.Status)
+                return Reject("ROOM_SNAPSHOT_VERSION_OR_TURN_MISMATCH", out rejection);
 
             var playerById = new Dictionary<string, NetworkPlayerSummary>();
             for (int i = 0; i < snapshot.Players.Count; i++)
