@@ -223,6 +223,50 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostPublishesOnlyTheNextAuthoritativeSnapshotVersion()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+
+                var snapshot = CreateSnapshot(5);
+                snapshot.Players = new List<NetworkPlayerSummary>
+                {
+                    new NetworkPlayerSummary { Id = "carolina", Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "soraya", Controller = "HUMAN" }
+                };
+
+                string rejection;
+                Assert.IsTrue(session.TryPublishSnapshot(snapshot, out rejection), rejection);
+                Assert.AreSame(snapshot, transport.PublishedSnapshot);
+                Assert.AreEqual(5, session.Room.StateVersion);
+
+                Assert.IsFalse(session.TryPublishSnapshot(snapshot, out rejection));
+                Assert.AreEqual("SNAPSHOT_VERSION_NOT_NEXT", rejection);
+            }
+
+            var guestTransport = new FakeTransport();
+            using (var guestSession = new CommonspolyNetworkSession(guestTransport))
+            {
+                guestSession.Connect("guest", "room_ABCD23");
+                guestSession.SetRoomDescriptor(CreateRoom());
+                var snapshot = CreateSnapshot(5);
+                snapshot.Players = new List<NetworkPlayerSummary>
+                {
+                    new NetworkPlayerSummary { Id = "carolina", Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "soraya", Controller = "HUMAN" }
+                };
+
+                string rejection;
+                Assert.IsFalse(guestSession.TryPublishSnapshot(snapshot, out rejection));
+                Assert.AreEqual("HOST_ONLY_SNAPSHOT_PUBLICATION", rejection);
+                Assert.IsNull(guestTransport.PublishedSnapshot);
+            }
+        }
+
+        [Test]
         public void Snapshot_RejectsSnapshotFromNonHost()
         {
             using (var session = new CommonspolyNetworkSession(new FakeTransport()))
