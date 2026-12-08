@@ -22,6 +22,8 @@ Fuentes oficiales consultadas:
 - `CommonspolyNetworkSession` acepta un descriptor automáticamente al recibir el evento de sala, tanto por ID como por código. Valida la concordancia `roomCode` / `roomId`, anfitrión, capacidad, orden de miembros, UID local, versión y ronda.
 - La sesión del anfitrión puede suscribirse a las acciones de invitados. Antes de exponerlas, valida UID, anfitrión vigente, membresía, ronda, tipo, longitud y estado procesado; las entrega ordenadas por fecha y evita duplicados. Tras aplicar una acción, el juego puede confirmar su procesamiento en Firestore a través del transporte.
 - `ICommonspolyAuthProvider` e `ICommonspolyRoomGateway` son puertos neutrales. Aún deben implementarse con Firebase SDK, bridge JavaScript o gateway HTTP según plataforma.
+- `Presentation/CommonspolyNetworkGameBridge.cs` activa la cola de acciones en el anfitrión, procesa sus callbacks en el hilo principal de Unity, verifica que el UID remitente sea dueño del personaje activo y despacha las acciones a `CommonspolyGameSession`. También ofrece el envío validado de intenciones para invitados, y emite el chat como evento para conectarlo a una futura vista.
+- `CommonspolyGameSession.UiApplyNetworkAction` reutiliza las reglas de juego para decisiones de recursos, cartas, rescate, tragedia, burocracia, crowdfunding, Ágora y votaciones vecinales. Los rechazos de las reglas no se confirman como acciones aplicadas.
 
 1. El dominio, las reglas, `CommonspolyNetworkSession` y `CommonspolySnapshotMapper` permanecen independientes de Firebase.
 2. La implementación concreta satisface `ICommonspolyRoomTransport`; no se agrega el SDK de Firebase al manifiesto Unity mientras no exista una estrategia por plataforma validada.
@@ -33,10 +35,10 @@ Fuentes oficiales consultadas:
 ## Estado
 
 - Contratos de transporte y ciclo de vida: implementados.
-- Adaptador autenticado neutral, recepción validada de descriptores y flujo de acciones del anfitrión: implementados y cubiertos por pruebas EditMode declaradas (sin backend concreto).
+- Adaptador autenticado neutral, recepción validada de descriptores, cola de acciones del anfitrión y puente de despacho a las reglas Unity: implementados; pruebas EditMode declaradas (sin backend concreto).
 - Mapeo de `GameState` al snapshot compacto de Firestore: implementado.
 - Adaptadores Firebase Auth/Firestore por plataforma: pendientes; el adaptador neutral no se conecta por sí solo a Firebase.
-- Suscripciones realtime, escrituras atómicas y pruebas de integración contra un proyecto Firebase: pendientes.
+- Gateway concreto por plataforma, sincronización inversa de snapshots hacia el estado visible de los invitados, suscripciones realtime, escrituras atómicas, heartbeat/migración end-to-end y pruebas de integración contra un proyecto Firebase: pendientes.
 - No hay credenciales, archivos de configuración Firebase ni proyecto de backend incluidos en el repositorio.
 
 No declarar el multijugador online operativo hasta que los adaptadores se implementen y se prueben con dos o más clientes reales.
