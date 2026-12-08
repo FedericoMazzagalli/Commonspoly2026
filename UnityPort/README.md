@@ -29,7 +29,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Completar verificación de navegación con Gamepad en Unity Editor y mando físico, accesibilidad, localización y estilos externos USS/UXML; la interfaz UI Toolkit actual es funcional pero sigue siendo una primera versión procedural.
 - Terminar portabilidad de reglas ampliadas: crisis dinámicas, clima avanzado, eventos, reputación contextual, votaciones vecinales, logros, estadísticas y replay.
 - Completar toma de decisiones de IA y el bucle completo de interfaz.
-- Implementar el gateway real de transporte (Firebase SDK / bridge WebGL / backend HTTP), autenticación de plataforma, creación/búsqueda de salas, heartbeat, migración de anfitrión, persistencia y suscripciones realtime. El puente ya aplica snapshots entrantes en invitados y publica snapshots versionados desde el anfitrión; estas operaciones todavía no llegan a un servicio real porque falta conectar el gateway por plataforma.
+- Completar el gateway de transporte de extremo a extremo: creación/unión por ID o código, selección de personaje, listado público, salida de sala y presencia; integrar bridge JavaScript para WebGL y gateway HTTP para escritorio. Ya se incorporaron adaptadores Firebase Unity opcionales para Auth, transacciones de sala/acciones y listeners realtime de documento/cola; todavía falta conectarlos mediante un `ICommonspolyRoomGateway` completo y validarlos contra un proyecto Firebase real.
 - Reconstruir arte, animación, sonido, accesibilidad y localización.
 - Crear perfiles de rendimiento y builds por plataforma.
 
@@ -65,7 +65,7 @@ Estas pruebas están incorporadas al repositorio, pero todavía no se han ejecut
 
 ## Modos y plataformas previstos
 
-El modelo distingue modo individual contra bots, multijugador local y multijugador online. El modo online tiene contratos, sesión autoritativa, validación/cola de acciones, publicación de snapshots por el anfitrión y aplicación de snapshots por los invitados. Todavía necesita gateway real y suscripciones realtime para sincronizarse entre dispositivos.
+El modelo distingue modo individual contra bots, multijugador local y multijugador online. El modo online tiene contratos, sesión autoritativa, validación/cola de acciones, runners transaccionales Firebase opcionales y listeners realtime de sala/acciones detrás de `COMMONSPOLY_FIREBASE_UNITY`. Todavía necesita el gateway completo y configuración backend para sincronizar partidas reales entre dispositivos.
 
 Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, Nintendo Switch, PlayStation 5 y Xbox Series X|S. Las consolas requieren acceso oficial de desarrollador, SDK/kits, acuerdos y certificación; por eso no se declaran builds de consola disponibles en esta entrega.
 
@@ -86,6 +86,11 @@ La suite contiene actualmente **246 casos NUnit declarados** (incluye los 9 caso
 El juego web original usa Firebase Auth + Cloud Firestore, salas con código de seis caracteres, hasta cuatro participantes, anfitrión autoritativo, versiones crecientes de estado, heartbeat de anfitrión, migración controlada, acciones invitadas en una subcolección y chat reciente limitado. La especificación de seguridad original exige correo verificado, listas permitidas de campos, bloqueo de salas finalizadas y validación de membresía/autoridad en reglas de Firestore.
 
 La migración Unity prepara una capa independiente del proveedor:
+- `Platforms/Firebase/FirebaseUnityBootstrap.cs`: verifica y corrige dependencias con `FirebaseApp.CheckAndFixDependenciesAsync()`; debe ejecutarse antes de acceder a `FirebaseAuth.DefaultInstance` o `FirebaseFirestore.DefaultInstance`.
+- `Platforms/Firebase/FirebaseUnityAuthProvider.cs`: adapta una sesión Firebase Auth a `ICommonspolyAuthProvider`, refresca el perfil y el ID token, expone el estado de correo verificado y permite iniciar sesión por email/contraseña sin persistir credenciales.
+- `Platforms/Firebase/FirebaseFirestoreTransactionRunners.cs`: implementa los runners reales de transacción para salas y cola de acciones con `RunTransactionAsync`; lee los documentos dentro de cada transacción, vuelve a ejecutar los builders ante reintentos y transforma recursivamente los marcadores a `FieldValue.ServerTimestamp`.
+- `Platforms/Firebase/FirebaseFirestoreRealtimeSubscriptions.cs`: mantiene un listener del documento de sala (emite descriptor antes del snapshot de partida) y una escucha de acciones filtrada por anfitrión/procesamiento con límite 25. Ambos devuelven un `IDisposable` que detiene el listener.
+- Los cuatro archivos Firebase se compilan solo cuando está definido `COMMONSPOLY_FIREBASE_UNITY`. Para activarlos, importar los paquetes Firebase App, Authentication y Cloud Firestore del SDK Unity, configurar los archivos de proyecto Firebase y añadir ese símbolo en **Project Settings → Player → Other Settings → Scripting Define Symbols** para cada target compatible. No activar para WebGL.
 - `Core/Networking/CommonspolyFirestoreActionQueueService.cs`: coordina creación de intents y confirmación de procesamiento con lecturas transaccionales recientes de sala/acción. La creación exige miembro autenticado, alias registrado, anfitrión y ronda actuales; la confirmación exige al anfitrión vigente y modifica exclusivamente `processed`.
 - `Core/Networking/CommonspolyFirestoreActionMutations.cs`: construye documentos de acción con los ocho campos admitidos por Firestore, `processed=false` y timestamp de servidor; valida UID, host epoch, ronda, alias, tipo y límite de 180 caracteres.
 - `Core/Networking/CommonspolyFirestoreActionBatchMapper.cs`: valida lotes de hasta 25 acciones, descarta documentos ya procesados y ordena pendientes por `createdAt` ascendente con desempate por ID.
@@ -115,7 +120,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - `Tests/Editor/CommonspolyGameSessionSnapshotTests.cs`: comprueba que el cliente invitado reconstruye su roster desde el snapshot del anfitrión y restaura una decisión pendiente.
 - `Tests/Editor/CommonspolyRoomLifecycleRulesTests.cs`: seis casos de paridad de salas, capacidad, latido, migración y cola de acciones.
 
-**Importante:** la estrategia de proveedor por plataforma está documentada en [NETWORKING_PROVIDER_DECISION.md](Docs/NETWORKING_PROVIDER_DECISION.md): el SDK Firebase Unity desktop es beta para desarrollo y WebGL requiere un bridge JS o gateway compatible. El snapshot online es un DTO compacto; no se serializa `GameState` directamente. Los contratos y adaptadores neutrales de autenticación/publicación ya están implementados, pero el gateway concreto, la autenticación de plataforma y la escritura/lectura real en Firestore todavía no están conectados. La validación local en Unity complementa, pero nunca sustituye, las reglas de seguridad del backend. No considerar el modo online operativo hasta conectar y probar un proveedor real.
+**Importante:** la estrategia de proveedor por plataforma está documentada en [NETWORKING_PROVIDER_DECISION.md](Docs/NETWORKING_PROVIDER_DECISION.md). El código Firebase Unity está aislado por símbolo de compilación y usa los SDK oficiales para Auth, transacciones y listeners; no está conectado todavía a un `ICommonspolyRoomGateway` completo ni probado contra un proyecto backend. WebGL requiere bridge JS; escritorio debe respetar las limitaciones de distribución del SDK Firebase Unity. El snapshot online es un DTO compacto; no se serializa `GameState` directamente. La validación local en Unity complementa, pero nunca sustituye, las reglas del backend. No considerar el modo online operativo hasta conectar y probar dos o más clientes reales.
 
 
 ### Reglas de ciclo de vida de salas
