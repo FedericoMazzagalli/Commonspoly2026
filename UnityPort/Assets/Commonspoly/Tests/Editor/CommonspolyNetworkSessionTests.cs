@@ -191,8 +191,10 @@ namespace Commonspoly.Tests
                     RoomId = "room_ABCD23",
                     Uid = "guest",
                     HostUid = "host",
+                    DisplayAlias = "Guest",
                     TargetRound = 2,
-                    Kind = NetworkActionKind.RollDice
+                    Kind = NetworkActionKind.RollDice,
+                    PayloadJson = string.Empty
                 };
                 string rejection;
                 Assert.IsTrue(session.TrySubmitAction(action, out rejection), rejection);
