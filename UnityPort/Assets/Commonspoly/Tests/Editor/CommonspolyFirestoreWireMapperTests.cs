@@ -338,6 +338,22 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void FirestoreSnapshotReader_AlwaysRestoresFortyValidatedTileStates()
+        {
+            var snapshot = CommonspolyFirestoreWireMapper.FromRoomSnapshotFields(
+                "room_ABCD23", new Dictionary<string, object>
+                {
+                    { "tileStates", new List<object> { "PRIVATE", "BROKEN", "COMMON" } }
+                });
+
+            Assert.AreEqual(40, snapshot.TileStates.Count);
+            Assert.AreEqual("PRIVATE", snapshot.TileStates[0]);
+            Assert.AreEqual("NONE", snapshot.TileStates[1]);
+            Assert.AreEqual("COMMON", snapshot.TileStates[2]);
+            Assert.AreEqual("NONE", snapshot.TileStates[39]);
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
