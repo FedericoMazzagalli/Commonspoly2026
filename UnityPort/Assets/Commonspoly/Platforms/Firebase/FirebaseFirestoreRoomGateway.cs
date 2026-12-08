@@ -198,7 +198,7 @@ namespace Commonspoly.Platforms.Firebase
                 throw new InvalidOperationException("MEMBER_SELECTION_UID_MUST_MATCH_AUTH_UID");
 
             TransactRoom(_activeRoomId,
-                (room, out Dictionary<string, object> patch, out string rejection) =>
+                (NetworkRoomDescriptor room, out Dictionary<string, object> patch, out string rejection) =>
                     CommonspolyFirestoreRoomMutations.TryBuildMemberSelectionUpdate(
                         room, uid, characterId, ready, out patch, out rejection),
                 "FIRESTORE_MEMBER_SELECTION_FAILED");
@@ -330,7 +330,7 @@ namespace Commonspoly.Platforms.Firebase
             IList<string> copy = disconnectedUids == null
                 ? null : new List<string>(disconnectedUids);
             TransactRoom(_activeRoomId,
-                (room, out Dictionary<string, object> patch, out string rejection) =>
+                (NetworkRoomDescriptor room, out Dictionary<string, object> patch, out string rejection) =>
                     CommonspolyFirestoreRoomMutations.TryBuildDisconnectedMembersUpdate(
                         room, _identity.Uid, copy, out patch, out rejection),
                 "FIRESTORE_DISCONNECTED_MEMBERS_FAILED");
@@ -347,7 +347,7 @@ namespace Commonspoly.Platforms.Firebase
 
             string roomId = _activeRoomId;
             TransactRoom(roomId,
-                (room, out Dictionary<string, object> patch, out string rejection) =>
+                (NetworkRoomDescriptor room, out Dictionary<string, object> patch, out string rejection) =>
                     CommonspolyFirestoreRoomMutations.TryBuildLeaveUpdate(
                         room, _identity.Uid, out patch, out rejection),
                 "FIRESTORE_LEAVE_ROOM_FAILED",
