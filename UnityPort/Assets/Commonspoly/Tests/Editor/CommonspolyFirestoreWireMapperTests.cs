@@ -130,6 +130,79 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Snapshot_RoundTripsReferendumTrustAndDynamicWeatherDetails()
+        {
+            var snapshot = Snapshot();
+            snapshot.ActiveDecisionId = "nd_round_3";
+            snapshot.ActiveDecisionVotesCount = 2;
+            snapshot.HasActiveDecisionVoteDetails = true;
+            snapshot.ActiveDecisionVoterIds = new List<string> { "soraya", "carolina" };
+            snapshot.ActiveDecisionTrustAccumulated = 1.75;
+            snapshot.ActiveDecisionRequiredTrust = 2.5;
+            snapshot.HasActiveWeatherEventDetails = true;
+            snapshot.ActiveWeatherEvent = new NetworkWeatherEventSummary
+            {
+                Id = "weather_heatwave_3_41",
+                Kind = "HEATWAVE",
+                WeatherType = "DROUGHT",
+                Title = "Ola de Calor Urbano",
+                Description = "Impacto térmico",
+                AlertMessage = "Alerta de calor",
+                AffectedTileIds = new List<int> { 2, 3, 4 },
+                AffectedTileNames = new List<string> { "Hospital", "Centro", "Cooperativa" },
+                AffectedGoodTypes = new List<string> { "URBAN", "HEALTH" },
+                UnlockCostDelta = 2,
+                ResourceYieldDelta = -1,
+                TurnsRemaining = 2,
+                TotalTurns = 3,
+                Severity = "HAZARD",
+                TriggeredAtRound = 2
+            };
+            snapshot.TurnsSinceLastWeatherEvent = 3;
+            snapshot.LastWeatherKind = "SOLAR_BLOOM";
+            snapshot.TurnsSinceLastCrisis = 2;
+            snapshot.LastCrisisId = "crisis_water_stress";
+            snapshot.WeatherEventFrequencyMultiplier = 1.4;
+            snapshot.WeatherMinCooldownTurns = 4;
+
+            var fields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(snapshot);
+            var restored = CommonspolyFirestoreWireMapper.FromRoomSnapshotFields(snapshot.RoomId, fields);
+
+            Assert.IsTrue(restored.HasActiveDecisionVoteDetails);
+            CollectionAssert.AreEqual(snapshot.ActiveDecisionVoterIds, restored.ActiveDecisionVoterIds);
+            Assert.AreEqual(1.75, restored.ActiveDecisionTrustAccumulated, 0.0001);
+            Assert.AreEqual(2.5, restored.ActiveDecisionRequiredTrust, 0.0001);
+            Assert.IsTrue(restored.HasActiveWeatherEventDetails);
+            Assert.AreEqual("weather_heatwave_3_41", restored.ActiveWeatherEvent.Id);
+            CollectionAssert.AreEqual(new[] { 2, 3, 4 }, restored.ActiveWeatherEvent.AffectedTileIds);
+            CollectionAssert.AreEqual(new[] { "URBAN", "HEALTH" }, restored.ActiveWeatherEvent.AffectedGoodTypes);
+            Assert.AreEqual(3, restored.TurnsSinceLastWeatherEvent);
+            Assert.AreEqual("SOLAR_BLOOM", restored.LastWeatherKind);
+            Assert.AreEqual("crisis_water_stress", restored.LastCrisisId);
+            Assert.AreEqual(1.4, restored.WeatherEventFrequencyMultiplier, 0.0001);
+            Assert.AreEqual(4, restored.WeatherMinCooldownTurns);
+        }
+
+        [Test]
+        public void SnapshotReader_DefaultsExtendedDetailsForLegacyRoomDocuments()
+        {
+            var restored = CommonspolyFirestoreWireMapper.FromRoomSnapshotFields(
+                "room_ABCD23",
+                new Dictionary<string, object>
+                {
+                    { "activeDecisionId", "nd_legacy" },
+                    { "activeDecisionVotesCount", 1 }
+                });
+
+            Assert.IsFalse(restored.HasActiveDecisionVoteDetails);
+            Assert.AreEqual(0, restored.ActiveDecisionVoterIds.Count);
+            Assert.IsFalse(restored.HasActiveWeatherEventDetails);
+            Assert.IsNull(restored.ActiveWeatherEvent);
+            Assert.AreEqual(2.0, restored.ActiveDecisionRequiredTrust, 0.0001);
+            Assert.AreEqual(1.0, restored.WeatherEventFrequencyMultiplier, 0.0001);
+        }
+
+        [Test]
         public void Action_UsesOriginalActionDocumentSchema()
         {
             var action = new NetworkActionEnvelope
