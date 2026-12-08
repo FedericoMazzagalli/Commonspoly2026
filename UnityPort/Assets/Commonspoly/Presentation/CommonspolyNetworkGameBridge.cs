@@ -259,9 +259,26 @@ namespace Commonspoly.Presentation
                 RejectAndAcknowledge(action, "ACTION_MEMBER_NOT_FOUND");
                 return;
             }
+            if (member.DisplayAlias != action.DisplayAlias)
+            {
+                RejectAndAcknowledge(action, "ACTION_DISPLAY_ALIAS_MISMATCH");
+                return;
+            }
 
             if (action.Kind == NetworkActionKind.ReclaimSeat)
             {
+                bool markedDisconnected = room.DisconnectedUids != null &&
+                    room.DisconnectedUids.Contains(action.Uid);
+                var latest = _network.LatestSnapshot;
+                bool seatIsBotControlled = latest != null && latest.Players != null &&
+                    latest.Players.Any(p => p != null &&
+                        p.Id == member.CharacterId && p.Controller == "BOT");
+                if (!markedDisconnected && !seatIsBotControlled)
+                {
+                    RejectAndAcknowledge(action, "RECLAIM_NOT_REQUIRED");
+                    return;
+                }
+
                 if (!_game.UiSetPlayerControllerById(member.CharacterId, ControllerType.Human))
                 {
                     RejectAndAcknowledge(action, "RECLAIM_CHARACTER_NOT_FOUND");
