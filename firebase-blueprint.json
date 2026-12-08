@@ -343,6 +343,90 @@
           "type": "integer",
           "description": "Number of votes cast in the active neighborhood decision (0-8)."
         },
+        "hasActiveDecisionVoteDetails": {
+          "type": "boolean",
+          "description": "Optional compatibility flag indicating that voter IDs and trust values are included."
+        },
+        "activeDecisionVoterIds": {
+          "type": "array",
+          "description": "Optional unique player character IDs that have voted in the active neighborhood referendum (max 8).",
+          "items": { "type": "string", "maxLength": 32 },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "activeDecisionTrustAccumulated": {
+          "type": "number",
+          "description": "Optional accumulated trust/vote weight for the active referendum (0-32).",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "activeDecisionRequiredTrust": {
+          "type": "number",
+          "description": "Optional referendum trust threshold (0.1-32).",
+          "minimum": 0.1,
+          "maximum": 32
+        },
+        "hasActiveWeatherEventDetails": {
+          "type": "boolean",
+          "description": "Optional compatibility flag indicating that the complete dynamic weather event is synchronized."
+        },
+        "activeWeatherEvent": {
+          "type": ["object", "null"],
+          "description": "Optional bounded dynamic weather event shared by all room participants.",
+          "properties": {
+            "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "kind": { "type": "string", "enum": ["DROUGHT", "TORRENTIAL_RAIN", "HEATWAVE", "FROST_WAVE", "SOLAR_BLOOM"] },
+            "weatherType": { "type": "string", "enum": ["RAIN", "SNOW", "SUNNY", "DROUGHT", "TEMPERATE"] },
+            "title": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "description": { "type": "string", "maxLength": 240 },
+            "alertMessage": { "type": "string", "maxLength": 180 },
+            "affectedTileIds": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 39 }, "minItems": 1, "maxItems": 5, "uniqueItems": true },
+            "affectedTileNames": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "minItems": 1, "maxItems": 5 },
+            "affectedGoodTypes": { "type": "array", "items": { "type": "string", "enum": ["HEALTH", "URBAN", "KNOWLEDGE", "ENVIRONMENT"] }, "maxItems": 4, "uniqueItems": true },
+            "unlockCostDelta": { "type": "integer", "minimum": -6, "maximum": 6 },
+            "resourceYieldDelta": { "type": "integer", "minimum": -3, "maximum": 3 },
+            "turnsRemaining": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "totalTurns": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "severity": { "type": "string", "enum": ["HAZARD", "WARNING", "BENEFICIAL"] },
+            "triggeredAtRound": { "type": "integer", "minimum": 1, "maximum": 20 }
+          },
+          "required": ["id", "kind", "weatherType", "title", "description", "alertMessage", "affectedTileIds", "affectedTileNames", "affectedGoodTypes", "unlockCostDelta", "resourceYieldDelta", "turnsRemaining", "totalTurns", "severity", "triggeredAtRound"],
+          "additionalProperties": false
+        },
+        "turnsSinceLastWeatherEvent": {
+          "type": "integer",
+          "description": "Optional dynamic weather event cooldown counter (0-20).",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "lastWeatherKind": {
+          "type": "string",
+          "description": "Optional last weather event kind used to prevent consecutive repeats.",
+          "enum": ["", "DROUGHT", "TORRENTIAL_RAIN", "HEATWAVE", "FROST_WAVE", "SOLAR_BLOOM"]
+        },
+        "turnsSinceLastCrisis": {
+          "type": "integer",
+          "description": "Optional unexpected crisis cooldown counter (0-20).",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "lastCrisisId": {
+          "type": "string",
+          "description": "Optional last crisis template ID.",
+          "maxLength": 64
+        },
+        "weatherEventFrequencyMultiplier": {
+          "type": "number",
+          "description": "Optional dynamic weather event frequency multiplier (0-2).",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "weatherMinCooldownTurns": {
+          "type": "integer",
+          "description": "Optional minimum dynamic weather event cooldown (1-6).",
+          "minimum": 1,
+          "maximum": 6
+        },
         "recentChats": {
           "type": "array",
           "description": "Bounded list of up to 12 recent timestamped cooperative chat messages."
