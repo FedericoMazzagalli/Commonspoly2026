@@ -23,7 +23,7 @@ namespace Commonspoly.Core.Networking
 
             bool hasDecisionDetails = ReadBool(fields, "hasActiveDecisionVoteDetails", false);
             bool hasWeatherDetails = ReadBool(fields, "hasActiveWeatherEventDetails", false);
-            object rawWeatherEvent;
+            object rawWeatherEvent = null;
             if (hasDecisionDetails && !fields.ContainsKey("activeDecisionVoterIds"))
                 throw new FormatException("Decision voter details are flagged as present but the voter list is missing.");
             if (hasWeatherDetails && !fields.TryGetValue("activeWeatherEvent", out rawWeatherEvent))
