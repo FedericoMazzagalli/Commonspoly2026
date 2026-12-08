@@ -26,6 +26,9 @@ namespace Commonspoly.Presentation
         private float _nextHostPublishAttemptAt;
         private bool _roomChangedPending;
         private bool _connectionRestoredPending;
+        private bool _hostRecoveryPending;
+        private bool _hostRecoveryFailureReported;
+        private string _hostRecoveryRoomKey;
         private bool _initialized;
 
         public event Action<string, string> ChatReceived;
@@ -58,6 +61,7 @@ namespace Commonspoly.Presentation
             ProcessRoomChange();
 
             ProcessPendingSnapshot();
+            ProcessHostRecovery();
             ProcessHostStateChange();
 
             while (true)
@@ -118,20 +122,41 @@ namespace Commonspoly.Presentation
                     _hasPendingSnapshot = false;
                     _pendingActions.Clear();
                 }
+                _hostRecoveryPending = false;
+                _hostRecoveryRoomKey = null;
+                _hostRecoveryFailureReported = false;
                 return;
             }
 
             if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
+                if (!_network.IsHost)
+                {
+                    _hostRecoveryPending = false;
+                    _hostRecoveryRoomKey = null;
+                    _hostRecoveryFailureReported = false;
+                }
                 return;
             }
 
             var key = room.RoomId + ":" + room.HostUid;
+            bool isHostTakeover = _network.IsHost &&
+                !string.IsNullOrWhiteSpace(_network.PreviousHostUid) &&
+                !string.Equals(_network.PreviousHostUid, room.HostUid, StringComparison.Ordinal);
+            if (isHostTakeover && _hostRecoveryRoomKey != key)
+            {
+                _hostRecoveryPending = true;
+                _hostRecoveryFailureReported = false;
+                _hostRecoveryRoomKey = key;
+                _hostStateDirty = false;
+            }
+
             if (_subscribedRoomKey != key)
             {
                 _subscribedRoomKey = key;
-                _hostStateDirty = true;
+                if (!_hostRecoveryPending)
+                    _hostStateDirty = true;
                 _lastAppliedSnapshotVersion = 0;
                 try
                 {
@@ -152,7 +177,7 @@ namespace Commonspoly.Presentation
 
         private void ProcessHostStateChange()
         {
-            if (!_hostStateDirty || _network == null || _game == null ||
+            if (!_hostStateDirty || _hostRecoveryPending || _network == null || _game == null ||
                 !_network.IsHost || _network.Room == null ||
                 _network.Room.Status != NetworkRoomStatus.Playing ||
                 _game.State == null || Time.unscaledTime < _nextHostPublishAttemptAt)
@@ -198,6 +223,109 @@ namespace Commonspoly.Presentation
                     _pendingSnapshot = snapshot;
                 _hasPendingSnapshot = true;
             }
+        }
+
+        private void ProcessHostRecovery()
+        {
+            if (!_hostRecoveryPending || _network == null || _game == null ||
+                !_network.IsHost || _network.Room == null ||
+                _network.Room.Status != NetworkRoomStatus.Playing)
+                return;
+
+            var room = _network.Room;
+            var snapshot = _network.LatestSnapshot;
+            if (snapshot == null)
+            {
+                ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_MISSING");
+                return;
+            }
+
+            if (snapshot.RoomId != room.RoomId || snapshot.StateVersion != room.StateVersion)
+            {
+                ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_VERSION_MISMATCH");
+                return;
+            }
+
+            NetworkRoomDescriptor snapshotRoom = room;
+            if (snapshot.HostUid != room.HostUid)
+            {
+                if (string.IsNullOrWhiteSpace(_network.PreviousHostUid) ||
+                    snapshot.HostUid != _network.PreviousHostUid)
+                {
+                    ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_HOST_MISMATCH");
+                    return;
+                }
+
+                // This snapshot was accepted from the former host before the backend
+                // confirmed takeover. Its payload is authoritative at this exact version,
+                // while the current descriptor correctly names the successor as host.
+                snapshotRoom = CopyRoomWithHost(room, snapshot.HostUid);
+            }
+
+            string rejection;
+            IList<string> warnings;
+            if (!_game.UiApplyNetworkSnapshot(snapshotRoom, snapshot, out rejection, out warnings))
+            {
+                ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_APPLY_FAILED: " + rejection);
+                return;
+            }
+
+            _lastAppliedSnapshotVersion = snapshot.StateVersion;
+            _hostRecoveryPending = false;
+            _hostRecoveryFailureReported = false;
+            _hostStateDirty = true;
+            _nextHostPublishAttemptAt = 0f;
+            if (warnings != null && warnings.Count > 0)
+                SnapshotWarnings?.Invoke(warnings);
+        }
+
+        private void ReportHostRecoveryFailure(string reason)
+        {
+            if (_hostRecoveryFailureReported) return;
+            _hostRecoveryFailureReported = true;
+            ActionRejected?.Invoke("host_recovery", reason);
+        }
+
+        private static NetworkRoomDescriptor CopyRoomWithHost(
+            NetworkRoomDescriptor source,
+            string hostUid)
+        {
+            return new NetworkRoomDescriptor
+            {
+                RoomId = source.RoomId,
+                RoomCode = source.RoomCode,
+                HostUid = hostUid,
+                Status = source.Status,
+                StateVersion = source.StateVersion,
+                Round = source.Round,
+                ActivePlayerIndex = source.ActivePlayerIndex,
+                MaxPlayers = source.MaxPlayers,
+                IsPublic = source.IsPublic,
+                Difficulty = source.Difficulty,
+                RulesetMode = source.RulesetMode,
+                HostHeartbeatAtUnixMilliseconds = source.HostHeartbeatAtUnixMilliseconds,
+                DisconnectedUids = source.DisconnectedUids == null
+                    ? new List<string>()
+                    : new List<string>(source.DisconnectedUids),
+                RecentChats = source.RecentChats == null
+                    ? new List<string>()
+                    : new List<string>(source.RecentChats),
+                MemberUids = source.MemberUids == null
+                    ? new List<string>()
+                    : new List<string>(source.MemberUids),
+                Members = source.Members == null
+                    ? new List<NetworkMemberInfo>()
+                    : source.Members.Select(member => member == null ? null : new NetworkMemberInfo
+                    {
+                        Uid = member.Uid,
+                        DisplayAlias = member.DisplayAlias,
+                        CharacterId = member.CharacterId,
+                        Ready = member.Ready,
+                        IsHost = member.IsHost,
+                        Connected = member.Connected,
+                        LastSeenAtUnixMilliseconds = member.LastSeenAtUnixMilliseconds
+                    }).ToList()
+            };
         }
 
         private void ProcessPendingSnapshot()
@@ -462,6 +590,9 @@ namespace Commonspoly.Presentation
                 _connectionRestoredPending = false;
             }
 
+            _hostRecoveryPending = false;
+            _hostRecoveryFailureReported = false;
+            _hostRecoveryRoomKey = null;
             _game?.UiSetNetworkReplica(false);
             _network = null;
             _game = null;
