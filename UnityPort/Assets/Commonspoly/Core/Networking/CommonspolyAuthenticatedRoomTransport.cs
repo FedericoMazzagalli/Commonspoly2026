@@ -31,6 +31,7 @@ namespace Commonspoly.Core.Networking
         event Action<NetworkConnectionState> ConnectionStateChanged;
         void Connect(NetworkAuthIdentity identity);
         void CreateRoom(NetworkRoomDescriptor room);
+        void PublishSnapshot(NetworkGameSnapshot snapshot);
         void JoinRoom(string roomId);
         void JoinRoomByCode(string roomCode);
         void UpdateMemberSelection(string uid, string characterId, bool ready);
@@ -150,6 +151,21 @@ namespace Commonspoly.Core.Networking
                 throw new InvalidOperationException("NEW_ROOM_MUST_START_WITH_CREATOR_ONLY");
             _activeRoomId = room.RoomId;
             _gateway.CreateRoom(room);
+        }
+
+        public void PublishSnapshot(NetworkGameSnapshot snapshot)
+        {
+            RequireRoom();
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            if (snapshot.RoomId != _activeRoomId)
+                throw new InvalidOperationException("SNAPSHOT_ROOM_MISMATCH");
+            if (snapshot.HostUid != _identity.Uid)
+                throw new InvalidOperationException("SNAPSHOT_HOST_MUST_MATCH_AUTH_UID");
+            if (snapshot.StateVersion < 1 || snapshot.StateVersion > 999999)
+                throw new ArgumentOutOfRangeException(nameof(snapshot.StateVersion));
+            if (snapshot.TileStates == null || snapshot.TileStates.Count != CommonspolySnapshotMapper.TileStateCount)
+                throw new InvalidOperationException("INVALID_SNAPSHOT_TILE_STATES");
+            _gateway.PublishSnapshot(snapshot);
         }
 
         public void JoinRoom(string roomId)
