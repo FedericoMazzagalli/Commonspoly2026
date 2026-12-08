@@ -121,9 +121,18 @@ namespace Commonspoly.Core.Networking
                 latestSnapshot.Round != room.Round ||
                 latestSnapshot.ActivePlayerIndex != room.ActivePlayerIndex)
                 return Reject("HOST_CLAIM_SNAPSHOT_NOT_CURRENT", out rejection);
-            if (latestSnapshot.Players == null || latestSnapshot.Players.Count < 2 ||
+            if (latestSnapshot.Players == null || latestSnapshot.Players.Count < 1 ||
                 latestSnapshot.Players.Count > CommonspolySnapshotMapper.MaximumPlayers)
                 return Reject("HOST_CLAIM_PLAYER_SNAPSHOT_INVALID", out rejection);
+
+            var snapshotPlayerIds = new HashSet<string>();
+            for (int i = 0; i < latestSnapshot.Players.Count; i++)
+            {
+                var player = latestSnapshot.Players[i];
+                if (player == null || string.IsNullOrWhiteSpace(player.Id) ||
+                    !snapshotPlayerIds.Add(player.Id))
+                    return Reject("HOST_CLAIM_PLAYER_ROSTER_INVALID", out rejection);
+            }
 
             try
             {
@@ -159,14 +168,15 @@ namespace Commonspoly.Core.Networking
                     disconnected.Add(room.HostUid);
                 }
 
+                if (string.IsNullOrWhiteSpace(previousHostCharacterId) ||
+                    !snapshotPlayerIds.Contains(previousHostCharacterId))
+                    return Reject("HOST_CLAIM_PREVIOUS_HOST_CHARACTER_MISSING", out rejection);
+
                 var migratedSnapshot = CopySnapshot(latestSnapshot);
-                if (!string.IsNullOrWhiteSpace(previousHostCharacterId))
+                for (int i = 0; i < migratedSnapshot.Players.Count; i++)
                 {
-                    for (int i = 0; i < migratedSnapshot.Players.Count; i++)
-                    {
-                        if (migratedSnapshot.Players[i].Id == previousHostCharacterId)
-                            migratedSnapshot.Players[i].Controller = "BOT";
-                    }
+                    if (migratedSnapshot.Players[i].Id == previousHostCharacterId)
+                        migratedSnapshot.Players[i].Controller = "BOT";
                 }
 
                 var mappedSnapshot = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(migratedSnapshot);
