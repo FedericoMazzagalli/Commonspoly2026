@@ -21,6 +21,7 @@ namespace Commonspoly.Presentation
         private CommonspolyNetworkSession _network;
         private CommonspolyGameSession _game;
         private string _subscribedRoomKey;
+        private int _lastAppliedSnapshotVersion;
         private bool _roomChangedPending;
         private bool _initialized;
 
@@ -81,7 +82,20 @@ namespace Commonspoly.Presentation
 
             var room = _network.Room;
             _game?.UiSetNetworkReplica(room != null && !_network.IsHost);
-            if (room == null || room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
+            if (room == null)
+            {
+                _subscribedRoomKey = null;
+                _lastAppliedSnapshotVersion = 0;
+                lock (_queueLock)
+                {
+                    _pendingSnapshot = null;
+                    _hasPendingSnapshot = false;
+                    _pendingActions.Clear();
+                }
+                return;
+            }
+
+            if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
                 return;
@@ -139,6 +153,7 @@ namespace Commonspoly.Presentation
                 return;
             }
 
+            _lastAppliedSnapshotVersion = snapshot.StateVersion;
             if (warnings != null && warnings.Count > 0)
                 SnapshotWarnings?.Invoke(warnings);
         }
@@ -273,6 +288,14 @@ namespace Commonspoly.Presentation
                 return false;
             }
 
+            var latestSnapshot = _network.LatestSnapshot;
+            if (latestSnapshot == null || latestSnapshot.RoomId != _network.Room.RoomId ||
+                latestSnapshot.StateVersion != _lastAppliedSnapshotVersion)
+            {
+                rejection = "LATEST_SNAPSHOT_NOT_APPLIED";
+                return false;
+            }
+
             var member = _network.Room.Members.FirstOrDefault(m =>
                 m != null && m.Uid == _network.LocalUid);
             if (member == null || string.IsNullOrWhiteSpace(member.DisplayAlias))
@@ -345,6 +368,7 @@ namespace Commonspoly.Presentation
             _network = null;
             _game = null;
             _subscribedRoomKey = null;
+            _lastAppliedSnapshotVersion = 0;
             _initialized = false;
         }
 
