@@ -67,6 +67,15 @@ namespace Commonspoly.Core.Networking
                 throw new ArgumentException("Snapshot and room IDs must match.", nameof(snapshot));
             if (snapshot.HostUid != room.HostUid)
                 throw new ArgumentException("Snapshot and room host UIDs must match.", nameof(snapshot));
+            if (snapshot.Players == null || snapshot.Players.Count < 1 || snapshot.Players.Count > MaximumPlayers)
+                throw new ArgumentException("Firestore room snapshots require between one and eight players.", nameof(snapshot));
+            if (snapshot.Speculators == null || snapshot.Speculators.Count < 1 || snapshot.Speculators.Count > MaximumSpeculators)
+                throw new ArgumentException("Firestore room snapshots require between one and three speculators.", nameof(snapshot));
+            if (snapshot.TileStates == null || snapshot.TileStates.Count != TileStateCount)
+                throw new ArgumentException("Firestore room snapshots require exactly forty tile states.", nameof(snapshot));
+            if (room.MemberUids == null || room.MemberUids.Count > 4 ||
+                room.Members == null || room.Members.Count > 4)
+                throw new ArgumentException("Firestore rooms support at most four members.", nameof(room));
 
             var fields = ToRoomDescriptorFields(room);
             var stateFields = ToRoomSnapshotFields(snapshot);
