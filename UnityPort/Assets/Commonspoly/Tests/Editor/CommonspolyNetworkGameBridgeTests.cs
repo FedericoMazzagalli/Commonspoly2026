@@ -149,6 +149,10 @@ namespace Commonspoly.Tests
                     Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion);
                     Assert.AreEqual(9, transport.PublishedSnapshot.Players[0].Wellness);
                     Assert.AreEqual(7, network.Room.StateVersion);
+
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion,
+                        "A room notification caused by publication must not trigger another publish.");
                 }
                 finally
                 {
