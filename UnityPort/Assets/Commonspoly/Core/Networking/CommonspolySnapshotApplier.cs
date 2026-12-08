@@ -57,6 +57,8 @@ namespace Commonspoly.Core.Networking
                 snapshot.ActiveCrisisTurns < 0 || snapshot.ActiveCrisisTurns > 20 ||
                 snapshot.ActiveDecisionVotesCount < 0 || snapshot.ActiveDecisionVotesCount > 8)
                 return Reject("SNAPSHOT_FIELD_OUT_OF_RANGE", out rejection);
+            if (!Enum.IsDefined(typeof(NetworkRoomStatus), snapshot.Status))
+                return Reject("UNKNOWN_ROOM_STATUS", out rejection);
             if ((snapshot.Status == NetworkRoomStatus.Finished) != (phase == GamePhase.GameOver) ||
                 (phase == GamePhase.GameOver && gameResult == GameResult.None))
                 return Reject("GAME_RESULT_STATUS_MISMATCH", out rejection);
@@ -139,6 +141,9 @@ namespace Commonspoly.Core.Networking
                     return Reject("UNKNOWN_ROOM_DIFFICULTY", out rejection);
                 next.Difficulty = difficulty;
             }
+
+            var localPlayersById = next.Players.ToDictionary(p => p.Id, p => p);
+            next.Players = snapshot.Players.Select(row => localPlayersById[row.Id]).ToList();
 
             foreach (var player in next.Players)
             {
