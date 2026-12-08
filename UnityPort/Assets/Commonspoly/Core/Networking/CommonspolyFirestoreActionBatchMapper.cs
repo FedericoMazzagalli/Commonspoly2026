@@ -6,7 +6,7 @@ namespace Commonspoly.Core.Networking
     /// <summary>
     /// Converts the result of the Firestore pending-action query into a stable,
     /// bounded host queue. The SDK adapter should query processed == false,
-    /// orderBy createdAt ascending, and apply limit 25 before calling this mapper.
+    /// apply limit 25 before calling this mapper. The mapper sorts the received batch
     /// </summary>
     public static class CommonspolyFirestoreActionBatchMapper
     {
