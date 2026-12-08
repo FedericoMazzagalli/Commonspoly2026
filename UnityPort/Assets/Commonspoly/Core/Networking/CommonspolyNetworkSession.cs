@@ -232,11 +232,41 @@ namespace Commonspoly.Core.Networking
             }
             if (snapshot.Players == null || snapshot.Players.Count < 2 ||
                 snapshot.Players.Count > CommonspolySnapshotMapper.MaximumPlayers ||
-                snapshot.ActivePlayerIndex >= snapshot.Players.Count)
+                snapshot.ActivePlayerIndex >= snapshot.Players.Count ||
+                !HasValidPlayerSummaries(snapshot.Players))
                 return Reject("INVALID_PLAYER_SNAPSHOT", out rejection);
+            if (snapshot.Speculators == null ||
+                snapshot.Speculators.Count > CommonspolySnapshotMapper.MaximumSpeculators ||
+                !HasValidSpeculatorSummaries(snapshot.Speculators))
+                return Reject("INVALID_SPECULATOR_SNAPSHOT", out rejection);
             if (!Enum.IsDefined(typeof(NetworkRoomStatus), snapshot.Status) ||
                 (snapshot.Status != NetworkRoomStatus.Playing && snapshot.Status != NetworkRoomStatus.Finished))
                 return Reject("INVALID_SNAPSHOT_STATUS", out rejection);
+            if (!IsKnownSnapshotPhase(snapshot.Phase) ||
+                !IsKnownSnapshotModal(snapshot.ActiveModal) ||
+                !IsKnownSnapshotWeather(snapshot.WeatherMode) ||
+                !IsKnownSnapshotResult(snapshot.GameResult))
+                return Reject("INVALID_SNAPSHOT_ENUM_VALUE", out rejection);
+            if ((snapshot.Status == NetworkRoomStatus.Finished) != (snapshot.Phase == "GAME_OVER") ||
+                (snapshot.Status == NetworkRoomStatus.Finished && snapshot.GameResult == "NONE"))
+                return Reject("SNAPSHOT_STATUS_PHASE_MISMATCH", out rejection);
+            if (snapshot.CurrentDiceRoll < 0 || snapshot.CurrentDiceRoll > 6 ||
+                snapshot.WeatherIntensityPercent < 20 || snapshot.WeatherIntensityPercent > 100 ||
+                snapshot.ActiveCrisisTurns < 0 || snapshot.ActiveCrisisTurns > 20 ||
+                snapshot.ActiveDecisionVotesCount < 0 || snapshot.ActiveDecisionVotesCount > 8 ||
+                (snapshot.ActiveCrisisId ?? string.Empty).Length > 64 ||
+                (snapshot.ActiveDecisionId ?? string.Empty).Length > 64 ||
+                (snapshot.CurrentGlobalCardId ?? string.Empty).Length > 64 ||
+                (snapshot.CurrentSituationCardId ?? string.Empty).Length > 64 ||
+                (snapshot.GameResultDetails ?? string.Empty).Length > 240 ||
+                (snapshot.ActiveCrisisId == string.Empty && snapshot.ActiveCrisisTurns != 0) ||
+                (snapshot.ActiveDecisionId == string.Empty && snapshot.ActiveDecisionVotesCount != 0))
+                return Reject("INVALID_SNAPSHOT_FIELD_RANGE", out rejection);
+            if (snapshot.RecentChats == null || snapshot.RecentChats.Count > 12)
+                return Reject("INVALID_RECENT_CHAT_SNAPSHOT", out rejection);
+            for (int i = 0; i < snapshot.RecentChats.Count; i++)
+                if (snapshot.RecentChats[i] == null || snapshot.RecentChats[i].Length > 180)
+                    return Reject("INVALID_RECENT_CHAT_LINE", out rejection);
 
             _roomTransport.PublishSnapshot(snapshot);
 
@@ -466,6 +496,95 @@ namespace Commonspoly.Core.Networking
             if (ConnectionState == state) return;
             ConnectionState = state;
             ConnectionChanged?.Invoke(state);
+        }
+
+        private static bool HasValidPlayerSummaries(IList<NetworkPlayerSummary> players)
+        {
+            var seen = new HashSet<string>();
+            for (int i = 0; i < players.Count; i++)
+            {
+                var player = players[i];
+                if (player == null || !CommonspolyRoomLifecycleRules.IsValidMemberUid(player.Id) ||
+                    !seen.Add(player.Id) || string.IsNullOrWhiteSpace(player.Name) || player.Name.Length > 40 ||
+                    string.IsNullOrWhiteSpace(player.Color) || player.Color.Length > 16 ||
+                    (player.Controller != "HUMAN" && player.Controller != "BOT") ||
+                    player.Care < 0 || player.Care > 6 || player.Occupy < 0 || player.Occupy > 6 ||
+                    player.Share < 0 || player.Share > 6 || player.Regenerate < 0 || player.Regenerate > 6 ||
+                    player.NeighborhoodReputation < -20 || player.NeighborhoodReputation > 20 ||
+                    player.Wellness < 0 || player.Wellness > 99 ||
+                    player.Legitimacy < 0 || player.Legitimacy > 99 ||
+                    player.Position < 0 || player.Position > 100 ||
+                    player.DetentionRoundsLeft < 0 || player.DetentionRoundsLeft > 10 ||
+                    player.RoundsInAgora < 0 || player.RoundsInAgora > 10)
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool HasValidSpeculatorSummaries(IList<NetworkSpeculatorSummary> speculators)
+        {
+            var seen = new HashSet<int>();
+            for (int i = 0; i < speculators.Count; i++)
+            {
+                var item = speculators[i];
+                if (item == null || item.Id < 1 || !seen.Add(item.Id) ||
+                    item.Position < 0 || item.Position > 100 ||
+                    string.IsNullOrWhiteSpace(item.Name) || item.Name.Length > 40 ||
+                    string.IsNullOrWhiteSpace(item.Color) || item.Color.Length > 16)
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsKnownSnapshotPhase(string value)
+        {
+            switch (value)
+            {
+                case "TITLE":
+                case "SETUP":
+                case "GLOBAL_CARD":
+                case "PLAYER_TURN_READY":
+                case "DICE_ROLLING":
+                case "MOVE_ANIMATING":
+                case "TILE_ACTION_DECISION":
+                case "AGORA_COUNCIL":
+                case "SPECULATOR_TURN":
+                case "ROUND_TRANSITION":
+                case "GAME_OVER":
+                    return true;
+                default: return false;
+            }
+        }
+
+        private static bool IsKnownSnapshotModal(string value)
+        {
+            switch (value)
+            {
+                case "NONE":
+                case "GLOBAL_CARD":
+                case "SITUATION_CARD":
+                case "SPECULATOR_ATTACK":
+                case "AGORA_INSURRECTION":
+                case "DETENTION_RESCUE":
+                case "TRAGEDY_VOTE":
+                case "BUREAUCRACY":
+                case "CROWDFUNDING":
+                case "ACHIEVEMENTS":
+                case "RULES":
+                case "NEIGHBORHOOD_DECISION":
+                    return true;
+                default: return false;
+            }
+        }
+
+        private static bool IsKnownSnapshotWeather(string value)
+        {
+            return value == "AUTO" || value == "RAIN" || value == "SNOW" || value == "SUNNY";
+        }
+
+        private static bool IsKnownSnapshotResult(string value)
+        {
+            return value == "NONE" || value == "VICTORY" || value == "DRAW" || value == "DEFEAT";
         }
 
         private static bool Reject(string reason, out string rejection)
