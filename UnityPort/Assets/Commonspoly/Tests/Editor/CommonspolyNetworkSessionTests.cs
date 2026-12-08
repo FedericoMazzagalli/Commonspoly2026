@@ -354,7 +354,7 @@ namespace Commonspoly.Tests
                     new NetworkRoomAction
                     {
                         ActionId = "act_valid", Uid = "guest", HostUid = "host",
-                        DisplayAlias = "Invitada", Kind = NetworkActionKind.RollDice,
+                        DisplayAlias = "Guest", Kind = NetworkActionKind.RollDice,
                         PayloadText = "", TargetRound = 2, Processed = false,
                         CreatedAtUnixMilliseconds = 200
                     },
@@ -376,6 +376,12 @@ namespace Commonspoly.Tests
                         ActionId = "act_old_round", Uid = "guest", HostUid = "host",
                         DisplayAlias = "Invitada", Kind = NetworkActionKind.RollDice,
                         PayloadText = "", TargetRound = 1, Processed = false
+                    },
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_alias_spoof", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Impostora", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 2, Processed = false
                     },
                     new NetworkRoomAction
                     {
