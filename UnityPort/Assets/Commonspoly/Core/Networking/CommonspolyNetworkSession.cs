@@ -343,6 +343,40 @@ namespace Commonspoly.Core.Networking
             return true;
         }
 
+        /// <summary>
+        /// Requests an atomic host takeover from the authenticated room gateway.
+        /// The local authority is not changed optimistically: wait for the validated
+        /// room descriptor carrying the new host UID and server heartbeat timestamp.
+        /// </summary>
+        public bool TryClaimHost(long nowUnixMilliseconds, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (Room == null)
+                return Reject("NO_ACTIVE_ROOM", out rejection);
+
+            if (!CommonspolyRoomLifecycleRules.CanClaimHost(
+                Room, LocalUid, Room.HostHeartbeatAtUnixMilliseconds, nowUnixMilliseconds, out rejection))
+                return false;
+
+            try
+            {
+                _roomTransport.ClaimHost(LocalUid);
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                LastError = "HOST_CLAIM_FAILED: " + exception.Message;
+                rejection = LastError;
+                return false;
+            }
+        }
+
         public void SubscribeToPendingActions()
         {
             ThrowIfDisposed();
