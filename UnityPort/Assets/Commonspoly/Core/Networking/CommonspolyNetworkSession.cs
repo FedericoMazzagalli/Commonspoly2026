@@ -398,6 +398,21 @@ namespace Commonspoly.Core.Networking
                 !Enum.IsDefined(typeof(NetworkActionKind), action.Kind))
                 return false;
 
+            NetworkMemberInfo sender = null;
+            if (Room.Members != null)
+            {
+                for (int i = 0; i < Room.Members.Count; i++)
+                {
+                    if (Room.Members[i] != null && Room.Members[i].Uid == action.Uid)
+                    {
+                        sender = Room.Members[i];
+                        break;
+                    }
+                }
+            }
+            if (sender == null || sender.DisplayAlias != action.DisplayAlias)
+                return false;
+
             var envelope = new NetworkActionEnvelope
             {
                 ActionId = action.ActionId,
