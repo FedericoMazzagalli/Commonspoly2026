@@ -21,6 +21,17 @@ namespace Commonspoly.Core.Networking
             if (fields == null) throw new ArgumentNullException(nameof(fields));
             if (string.IsNullOrWhiteSpace(roomId)) throw new ArgumentException("Room ID is required.", nameof(roomId));
 
+            bool hasDecisionDetails = ReadBool(fields, "hasActiveDecisionVoteDetails", false);
+            bool hasWeatherDetails = ReadBool(fields, "hasActiveWeatherEventDetails", false);
+            object rawWeatherEvent;
+            if (hasDecisionDetails && !fields.ContainsKey("activeDecisionVoterIds"))
+                throw new FormatException("Decision voter details are flagged as present but the voter list is missing.");
+            if (hasWeatherDetails && !fields.TryGetValue("activeWeatherEvent", out rawWeatherEvent))
+                throw new FormatException("Weather event details are flagged as present but the event field is missing.");
+            if (hasWeatherDetails && rawWeatherEvent != null &&
+                !(rawWeatherEvent is IDictionary<string, object>))
+                throw new FormatException("Active weather event must be a Firestore map or null.");
+
             var snapshot = new NetworkGameSnapshot
             {
                 RoomId = roomId,
