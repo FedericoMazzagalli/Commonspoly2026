@@ -104,6 +104,32 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void RoomDescriptor_MapsMembershipAndLobbyMetadata()
+        {
+            var fields = CommonspolyFirestoreWireMapper.ToRoomDescriptorFields(new NetworkRoomDescriptor
+            {
+                RoomId = "room_ABCD23", RoomCode = "ABCD23", HostUid = "host-1",
+                Status = NetworkRoomStatus.Waiting, IsPublic = true,
+                Difficulty = "COMUNLANDIA", RulesetMode = "OFFICIAL",
+                MaxPlayers = 4, StateVersion = 1, Round = 1, ActivePlayerIndex = 0,
+                MemberUids = new List<string> { "host-1", "guest-1" },
+                Members = new List<NetworkMemberInfo>
+                {
+                    new NetworkMemberInfo { Uid = "host-1", DisplayAlias = "Host", CharacterId = "carolina", Ready = true, IsHost = true },
+                    new NetworkMemberInfo { Uid = "guest-1", DisplayAlias = "Guest", CharacterId = "soraya", Ready = false, IsHost = false }
+                }
+            });
+
+            Assert.AreEqual("ABCD23", fields["roomCode"]);
+            Assert.AreEqual("WAITING", fields["status"]);
+            Assert.AreEqual("COMUNLANDIA", fields["difficulty"]);
+            Assert.AreEqual("OFFICIAL", fields["rulesetMode"]);
+            Assert.AreEqual(2, ((List<string>)fields["memberUids"]).Count);
+            Assert.AreEqual(2, ((List<Dictionary<string, object>>)fields["members"]).Count);
+            Assert.IsTrue((bool)fields["isPublic"]);
+        }
+
+        [Test]
         public void Member_MapsOnlyTheFiveOriginalMemberFields()
         {
             var fields = CommonspolyFirestoreWireMapper.ToMemberFields(new NetworkMemberInfo
