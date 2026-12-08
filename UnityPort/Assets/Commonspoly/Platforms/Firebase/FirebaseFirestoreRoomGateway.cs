@@ -1,0 +1,702 @@
+#if COMMONSPOLY_FIREBASE_UNITY
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Firebase;
+using Firebase.Auth;
+using Firebase.Extensions;
+using Firebase.Firestore;
+using Commonspoly.Core.Data;
+using Commonspoly.Core.Networking;
+
+namespace Commonspoly.Platforms.Firebase
+{
+    /// <summary>
+    /// Concrete Firebase Unity implementation of the room gateway. It joins the
+    /// provider-neutral room/session contracts to Auth, Firestore transactions,
+    /// and realtime listeners while leaving game rules in the core assembly.
+    ///
+    /// Create this only after FirebaseUnityBootstrap.CheckDependencies succeeds.
+    /// </summary>
+    public sealed class FirebaseFirestoreRoomGateway :
+        ICommonspolyRoomGateway, IDisposable
+    {
+        private delegate bool TryBuildRoomPatch(
+            NetworkRoomDescriptor room,
+            out Dictionary<string, object> patch,
+            out string rejection);
+
+        private readonly FirebaseAuth _auth;
+        private readonly FirebaseFirestore _firestore;
+        private readonly CommonspolyFirestoreRoomTransactionService _roomTransactions;
+        private readonly CommonspolyFirestoreActionQueueService _actionQueue;
+
+        private NetworkAuthIdentity _identity;
+        private string _activeRoomId;
+        private NetworkRoomDescriptor _currentRoom;
+        private FirebaseFirestoreRoomSubscription _roomSubscription;
+        private FirebaseFirestorePendingActionsSubscription _pendingActionsSubscription;
+        private Action<IList<NetworkRoomAction>> _pendingActionsCallback;
+        private string _pendingActionsHostUid;
+        private int _roomOperationVersion;
+        private int _lastDeliveredSnapshotVersion;
+        private bool _disposed;
+
+        public event Action<NetworkGameSnapshot> SnapshotReceived;
+        public event Action<NetworkRoomDescriptor> RoomJoined;
+        public event Action<NetworkConnectionState> ConnectionStateChanged;
+
+        public string LastError { get; private set; }
+
+        /// <summary>
+        /// Optional lobby defaults. A caller may set these before JoinRoom;
+        /// UpdateMemberSelection can replace the provisional character later.
+        /// </summary>
+        public string DefaultDisplayAlias { get; set; }
+        public string PreferredCharacterId { get; set; } = "carolina";
+
+        public FirebaseFirestoreRoomGateway(
+            FirebaseAuth auth = null,
+            FirebaseFirestore firestore = null)
+        {
+            _auth = auth ?? FirebaseAuth.DefaultInstance;
+            _firestore = firestore ?? FirebaseFirestore.DefaultInstance;
+
+            var roomRunner = new FirebaseFirestoreRoomTransactionRunner(_firestore);
+            var actionRunner = new FirebaseFirestoreActionTransactionRunner(_firestore);
+            _roomTransactions = new CommonspolyFirestoreRoomTransactionService(roomRunner);
+            _actionQueue = new CommonspolyFirestoreActionQueueService(actionRunner);
+        }
+
+        public void Connect(NetworkAuthIdentity identity)
+        {
+            ThrowIfDisposed();
+            LastError = null;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connecting);
+
+            FirebaseUser user = _auth.CurrentUser;
+            if (identity == null || user == null ||
+                user.UserId != identity.Uid || !user.IsEmailVerified ||
+                !identity.EmailVerified || string.IsNullOrWhiteSpace(identity.IdToken))
+            {
+                Fail("FIREBASE_AUTH_IDENTITY_MISMATCH");
+                return;
+            }
+
+            _identity = identity;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected);
+        }
+
+        public void CreateRoom(NetworkRoomDescriptor room)
+        {
+            RequireAuthenticated();
+            if (room == null) throw new ArgumentNullException(nameof(room));
+            if (room.HostUid != _identity.Uid)
+                throw new InvalidOperationException("ROOM_HOST_MUST_MATCH_AUTH_UID");
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId))
+                throw new ArgumentException("INVALID_ROOM_ID", nameof(room));
+
+            Dictionary<string, object> fields;
+            string rejection;
+            if (!CommonspolyFirestoreRoomProvisioning.TryBuildWaitingRoomDocument(
+                room, CreateDeterministicSeed(room.RoomId), out fields, out rejection))
+            {
+                LastError = rejection;
+                throw new InvalidOperationException(rejection);
+            }
+
+            StopRoomListeners();
+            _activeRoomId = room.RoomId;
+            int operation = ++_roomOperationVersion;
+            DocumentReference roomRef = RoomReference(room.RoomId);
+
+            try
+            {
+                Task write = roomRef.SetAsync(
+                    FirebaseFirestoreValueConverter.ToFirestoreFields(fields), null);
+                write.ContinueWithOnMainThread(task =>
+                {
+                    if (_disposed || operation != _roomOperationVersion) return;
+                    if (!CompleteOperation(task, "FIRESTORE_CREATE_ROOM_FAILED")) return;
+                    StartRoomSubscription(room.RoomId);
+                });
+            }
+            catch (Exception exception)
+            {
+                Fail("FIRESTORE_CREATE_ROOM_FAILED: " + exception.Message);
+            }
+        }
+
+        public void JoinRoom(string roomId)
+        {
+            RequireAuthenticated();
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
+                throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
+
+            StopRoomListeners();
+            _activeRoomId = roomId;
+            int operation = ++_roomOperationVersion;
+            DocumentReference roomRef = RoomReference(roomId);
+
+            try
+            {
+                Task<bool> task = _firestore.RunTransactionAsync(async transaction =>
+                {
+                    DocumentSnapshot snapshot = await transaction.GetSnapshotAsync(roomRef);
+                    if (!snapshot.Exists)
+                        throw new InvalidOperationException("ROOM_NOT_FOUND");
+
+                    IDictionary<string, object> raw =
+                        FirebaseFirestoreValueConverter.FromFirestoreFields(snapshot.ToDictionary());
+                    NetworkRoomDescriptor room = ReadValidRoom(roomId, raw);
+
+                    // A reconnecting member does not add a duplicate membership entry.
+                    if (room.MemberUids.Contains(_identity.Uid))
+                        return true;
+
+                    string characterId = ChooseFreeCharacter(room,
+                        PreferredCharacterId);
+                    Dictionary<string, object> patch;
+                    string rejection;
+                    if (!CommonspolyFirestoreRoomMutations.TryBuildJoinUpdate(
+                        room, _identity.Uid, ResolveDisplayAlias(), characterId,
+                        out patch, out rejection))
+                        throw new InvalidOperationException(rejection ?? "ROOM_JOIN_REJECTED");
+
+                    transaction.Update(roomRef,
+                        FirebaseFirestoreValueConverter.ToFirestoreFields(patch));
+                    return true;
+                });
+
+                task.ContinueWithOnMainThread(completed =>
+                {
+                    if (_disposed || operation != _roomOperationVersion) return;
+                    if (!CompleteOperation(completed, "FIRESTORE_JOIN_ROOM_FAILED")) return;
+                    StartRoomSubscription(roomId);
+                });
+            }
+            catch (Exception exception)
+            {
+                Fail("FIRESTORE_JOIN_ROOM_FAILED: " + exception.Message);
+            }
+        }
+
+        public void JoinRoomByCode(string roomCode)
+        {
+            RequireAuthenticated();
+            string normalized = CommonspolyRoomLifecycleRules.NormalizeRoomCode(roomCode);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(normalized))
+                throw new ArgumentException("INVALID_ROOM_CODE", nameof(roomCode));
+            JoinRoom("room_" + normalized);
+        }
+
+        public void UpdateMemberSelection(string uid, string characterId, bool ready)
+        {
+            RequireRoom();
+            if (uid != _identity.Uid)
+                throw new InvalidOperationException("MEMBER_SELECTION_UID_MUST_MATCH_AUTH_UID");
+
+            TransactRoom(_activeRoomId,
+                (room, out Dictionary<string, object> patch, out string rejection) =>
+                    CommonspolyFirestoreRoomMutations.TryBuildMemberSelectionUpdate(
+                        room, uid, characterId, ready, out patch, out rejection),
+                "FIRESTORE_MEMBER_SELECTION_FAILED");
+        }
+
+        public void PublishSnapshot(NetworkGameSnapshot snapshot)
+        {
+            RequireRoom();
+            if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
+            _roomTransactions.PublishSnapshot(_activeRoomId, _identity.Uid, snapshot,
+                (success, error) => RecordOperation(success, error, "FIRESTORE_SNAPSHOT_PUBLISH_FAILED"));
+        }
+
+        public void SendAction(NetworkActionEnvelope action)
+        {
+            RequireRoom();
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            if (action.RoomId != _activeRoomId || action.Uid != _identity.Uid)
+                throw new InvalidOperationException("ACTION_AUTHORITY_MISMATCH");
+
+            _actionQueue.Submit(_activeRoomId, _identity.Uid, action,
+                (success, error) => RecordOperation(success, error, "FIRESTORE_ACTION_SUBMIT_FAILED"));
+        }
+
+        public void SendHostHeartbeat(string roomId, string hostUid)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId || hostUid != _identity.Uid)
+                throw new InvalidOperationException("HEARTBEAT_AUTHORITY_MISMATCH");
+
+            _roomTransactions.SendHeartbeat(roomId, _identity.Uid,
+                (success, error) => RecordOperation(success, error, "FIRESTORE_HEARTBEAT_FAILED"));
+        }
+
+        public void ClaimHost(string roomId, string candidateUid)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId || candidateUid != _identity.Uid)
+                throw new InvalidOperationException("HOST_CLAIM_AUTHORITY_MISMATCH");
+
+            _roomTransactions.ClaimHost(roomId, _identity.Uid,
+                (success, error) => RecordOperation(success, error, "FIRESTORE_HOST_CLAIM_FAILED"));
+        }
+
+        public void FetchPublicWaitingRooms(
+            int maxRows,
+            Action<IList<NetworkRoomDescriptor>> completed)
+        {
+            RequireAuthenticated();
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            if (maxRows < 1 || maxRows > 25)
+                throw new ArgumentOutOfRangeException(nameof(maxRows));
+
+            try
+            {
+                Query query = _firestore.Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
+                    .WhereEqualTo("isPublic", true)
+                    .WhereEqualTo("status", "WAITING")
+                    .Limit(maxRows);
+
+                query.GetSnapshotAsync().ContinueWithOnMainThread(task =>
+                {
+                    if (task.IsCanceled)
+                    {
+                        LastError = "FIRESTORE_WAITING_ROOMS_CANCELLED";
+                        completed(new List<NetworkRoomDescriptor>());
+                        return;
+                    }
+                    if (task.IsFaulted)
+                    {
+                        LastError = "FIRESTORE_WAITING_ROOMS_FAILED: " +
+                            task.Exception?.GetBaseException().Message;
+                        completed(new List<NetworkRoomDescriptor>());
+                        return;
+                    }
+
+                    try
+                    {
+                        var rooms = new List<NetworkRoomDescriptor>();
+                        foreach (DocumentSnapshot document in task.Result.Documents)
+                        {
+                            if (!document.Exists) continue;
+                            var fields = FirebaseFirestoreValueConverter
+                                .FromFirestoreFields(document.ToDictionary());
+                            NetworkRoomDescriptor room =
+                                ReadValidRoom(document.Id, fields);
+                            if (room.IsPublic && room.Status == NetworkRoomStatus.Waiting)
+                                rooms.Add(room);
+                        }
+
+                        rooms.Sort((left, right) =>
+                            right.UpdatedAtUnixMilliseconds.CompareTo(left.UpdatedAtUnixMilliseconds));
+                        LastError = null;
+                        completed(rooms);
+                    }
+                    catch (Exception exception)
+                    {
+                        LastError = "WAITING_ROOM_MAPPING_FAILED: " + exception.Message;
+                        completed(new List<NetworkRoomDescriptor>());
+                    }
+                });
+            }
+            catch (Exception exception)
+            {
+                LastError = "FIRESTORE_WAITING_ROOMS_FAILED: " + exception.Message;
+                completed(new List<NetworkRoomDescriptor>());
+            }
+        }
+
+        public void SubscribeToPendingActions(
+            Action<IList<NetworkRoomAction>> onActions)
+        {
+            RequireRoom();
+            _pendingActionsCallback = onActions ??
+                throw new ArgumentNullException(nameof(onActions));
+            RefreshPendingActionsSubscription();
+        }
+
+        public void MarkActionProcessed(string actionId)
+        {
+            RequireRoom();
+            _actionQueue.MarkProcessed(_activeRoomId, actionId, _identity.Uid,
+                (success, error) => RecordOperation(success, error, "FIRESTORE_ACTION_ACK_FAILED"));
+        }
+
+        public void UpdateDisconnectedMembers(IList<string> disconnectedUids)
+        {
+            RequireRoom();
+            IList<string> copy = disconnectedUids == null
+                ? null : new List<string>(disconnectedUids);
+            TransactRoom(_activeRoomId,
+                (room, out Dictionary<string, object> patch, out string rejection) =>
+                    CommonspolyFirestoreRoomMutations.TryBuildDisconnectedMembersUpdate(
+                        room, _identity.Uid, copy, out patch, out rejection),
+                "FIRESTORE_DISCONNECTED_MEMBERS_FAILED");
+        }
+
+        public void LeaveRoom()
+        {
+            ThrowIfDisposed();
+            if (string.IsNullOrEmpty(_activeRoomId))
+            {
+                StopRoomListeners();
+                return;
+            }
+
+            string roomId = _activeRoomId;
+            TransactRoom(roomId,
+                (room, out Dictionary<string, object> patch, out string rejection) =>
+                    CommonspolyFirestoreRoomMutations.TryBuildLeaveUpdate(
+                        room, _identity.Uid, out patch, out rejection),
+                "FIRESTORE_LEAVE_ROOM_FAILED",
+                (success, error) =>
+                {
+                    StopRoomListeners();
+                    _activeRoomId = null;
+                    _currentRoom = null;
+                    _lastDeliveredSnapshotVersion = 0;
+                    if (!success)
+                        LastError = error ?? "FIRESTORE_LEAVE_ROOM_FAILED";
+                });
+        }
+
+        public void Disconnect()
+        {
+            if (_disposed) return;
+            _roomOperationVersion++;
+            StopRoomListeners();
+            _activeRoomId = null;
+            _currentRoom = null;
+            _identity = null;
+            _lastDeliveredSnapshotVersion = 0;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
+        }
+
+        private void StartRoomSubscription(string roomId)
+        {
+            if (_disposed || roomId != _activeRoomId) return;
+            StopRoomSubscription();
+            _currentRoom = null;
+            _lastDeliveredSnapshotVersion = 0;
+
+            try
+            {
+                _roomSubscription = new FirebaseFirestoreRoomSubscription(
+                    _firestore,
+                    roomId,
+                    OnRoomDescriptorReceived,
+                    OnGameSnapshotReceived,
+                    error =>
+                    {
+                        if (_disposed || roomId != _activeRoomId) return;
+                        LastError = error;
+                        ConnectionStateChanged?.Invoke(NetworkConnectionState.Reconnecting);
+                    });
+            }
+            catch (Exception exception)
+            {
+                Fail("FIRESTORE_ROOM_LISTENER_START_FAILED: " + exception.Message);
+            }
+        }
+
+        private void OnRoomDescriptorReceived(NetworkRoomDescriptor room)
+        {
+            if (_disposed || room == null || room.RoomId != _activeRoomId) return;
+            if (_identity == null || room.MemberUids == null ||
+                !room.MemberUids.Contains(_identity.Uid))
+            {
+                Fail("ROOM_MEMBERSHIP_LOST");
+                return;
+            }
+
+            _currentRoom = room;
+            LastError = null;
+            RoomJoined?.Invoke(room);
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected);
+            RefreshPendingActionsSubscription();
+        }
+
+        private void OnGameSnapshotReceived(NetworkGameSnapshot snapshot)
+        {
+            if (_disposed || snapshot == null || _currentRoom == null ||
+                snapshot.RoomId != _activeRoomId ||
+                snapshot.Status == NetworkRoomStatus.Waiting ||
+                snapshot.StateVersion < 1 ||
+                snapshot.StateVersion == _lastDeliveredSnapshotVersion)
+                return;
+
+            _lastDeliveredSnapshotVersion = snapshot.StateVersion;
+            SnapshotReceived?.Invoke(snapshot);
+        }
+
+        private void RefreshPendingActionsSubscription()
+        {
+            if (_disposed || _pendingActionsCallback == null ||
+                _currentRoom == null ||
+                _currentRoom.Status != NetworkRoomStatus.Playing ||
+                _identity == null ||
+                _currentRoom.HostUid != _identity.Uid)
+            {
+                StopPendingActionsSubscription();
+                return;
+            }
+
+            if (_pendingActionsSubscription != null &&
+                _pendingActionsHostUid == _currentRoom.HostUid)
+                return;
+
+            StopPendingActionsSubscription();
+            try
+            {
+                _pendingActionsHostUid = _currentRoom.HostUid;
+                _pendingActionsSubscription = new FirebaseFirestorePendingActionsSubscription(
+                    _firestore,
+                    _activeRoomId,
+                    _pendingActionsHostUid,
+                    actions => _pendingActionsCallback?.Invoke(actions),
+                    error =>
+                    {
+                        if (_disposed) return;
+                        LastError = error;
+                        ConnectionStateChanged?.Invoke(NetworkConnectionState.Reconnecting);
+                    });
+            }
+            catch (Exception exception)
+            {
+                LastError = "FIRESTORE_ACTION_LISTENER_START_FAILED: " + exception.Message;
+            }
+        }
+
+        private void TransactRoom(
+            string roomId,
+            TryBuildRoomPatch buildPatch,
+            string errorCode,
+            Action<bool, string> completed = null)
+        {
+            RequireAuthenticated();
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
+            {
+                CompleteMutation(false, "INVALID_ROOM_ID", errorCode, completed);
+                return;
+            }
+
+            DocumentReference roomRef = RoomReference(roomId);
+            try
+            {
+                Task<bool> task = _firestore.RunTransactionAsync(async transaction =>
+                {
+                    DocumentSnapshot snapshot = await transaction.GetSnapshotAsync(roomRef);
+                    if (!snapshot.Exists)
+                        throw new InvalidOperationException("ROOM_DOCUMENT_MISSING");
+
+                    IDictionary<string, object> raw =
+                        FirebaseFirestoreValueConverter.FromFirestoreFields(snapshot.ToDictionary());
+                    NetworkRoomDescriptor room = ReadValidRoom(roomId, raw);
+
+                    Dictionary<string, object> patch;
+                    string rejection;
+                    if (!buildPatch(room, out patch, out rejection))
+                        throw new InvalidOperationException(rejection ?? "ROOM_MUTATION_REJECTED");
+
+                    // Idempotent operations such as rejoining an existing member
+                    // can legitimately succeed without staging a Firestore write.
+                    if (patch != null && patch.Count > 0)
+                        transaction.Update(roomRef,
+                            FirebaseFirestoreValueConverter.ToFirestoreFields(patch));
+                    return true;
+                });
+
+                task.ContinueWithOnMainThread(taskResult =>
+                {
+                    bool success = taskResult.Status == TaskStatus.RanToCompletion &&
+                        taskResult.Result;
+                    string error = null;
+                    if (taskResult.IsCanceled)
+                        error = errorCode + ": CANCELLED";
+                    else if (taskResult.IsFaulted)
+                        error = errorCode + ": " +
+                            taskResult.Exception?.GetBaseException().Message;
+
+                    CompleteMutation(success, error, errorCode, completed);
+                });
+            }
+            catch (Exception exception)
+            {
+                CompleteMutation(false, exception.Message, errorCode, completed);
+            }
+        }
+
+        private NetworkRoomDescriptor ReadValidRoom(
+            string roomId, IDictionary<string, object> fields)
+        {
+            NetworkRoomDescriptor room =
+                CommonspolyFirestoreWireMapper.FromRoomDescriptorFields(roomId, fields);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
+                room.RoomCode != room.RoomId.Substring(5) ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(room.HostUid) ||
+                room.MemberUids == null || room.Members == null ||
+                room.MemberUids.Count < 1 ||
+                room.MemberUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers ||
+                room.MemberUids.Count != room.Members.Count ||
+                !room.MemberUids.Contains(room.HostUid))
+                throw new InvalidOperationException("INVALID_ROOM_MEMBERSHIP");
+
+            var unique = new HashSet<string>();
+            for (int i = 0; i < room.MemberUids.Count; i++)
+            {
+                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(room.MemberUids[i]) ||
+                    !unique.Add(room.MemberUids[i]) ||
+                    room.Members[i] == null ||
+                    room.Members[i].Uid != room.MemberUids[i])
+                    throw new InvalidOperationException("ROOM_MEMBER_ORDER_MISMATCH");
+            }
+            return room;
+        }
+
+        private string ResolveDisplayAlias()
+        {
+            string alias = DefaultDisplayAlias;
+            if (string.IsNullOrWhiteSpace(alias) && _identity != null &&
+                !string.IsNullOrWhiteSpace(_identity.Email))
+            {
+                int separator = _identity.Email.IndexOf('@');
+                alias = separator > 0 ? _identity.Email.Substring(0, separator) : _identity.Email;
+            }
+
+            if (string.IsNullOrWhiteSpace(alias))
+                alias = "Activista";
+            alias = alias.Trim();
+            return alias.Length > 32 ? alias.Substring(0, 32) : alias;
+        }
+
+        private static string ChooseFreeCharacter(
+            NetworkRoomDescriptor room, string preferred)
+        {
+            var available = OfficialCharacterCatalog.CreateCharacters();
+            if (!string.IsNullOrWhiteSpace(preferred) &&
+                available.Exists(character => character.Id == preferred) &&
+                !room.Members.Exists(member => member.CharacterId == preferred))
+                return preferred;
+
+            for (int i = 0; i < available.Count; i++)
+                if (!room.Members.Exists(member => member.CharacterId == available[i].Id))
+                    return available[i].Id;
+
+            throw new InvalidOperationException("NO_FREE_OFFICIAL_CHARACTERS");
+        }
+
+        private static uint CreateDeterministicSeed(string roomId)
+        {
+            unchecked
+            {
+                uint hash = 2166136261u;
+                for (int i = 0; i < roomId.Length; i++)
+                {
+                    hash ^= roomId[i];
+                    hash *= 16777619u;
+                }
+                return hash == 0 ? 1u : hash;
+            }
+        }
+
+        private DocumentReference RoomReference(string roomId)
+        {
+            return _firestore.Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
+                .Document(roomId);
+        }
+
+        private void CompleteMutation(
+            bool success,
+            string error,
+            string fallback,
+            Action<bool, string> completed)
+        {
+            RecordOperation(success, error, fallback);
+            completed?.Invoke(success, success ? null : LastError);
+        }
+
+        private void RecordOperation(bool success, string error, string fallback)
+        {
+            LastError = success ? null :
+                (string.IsNullOrWhiteSpace(error) ? fallback : error);
+        }
+
+        private bool CompleteOperation(Task task, string fallback)
+        {
+            if (task.IsCanceled)
+            {
+                Fail(fallback + ": CANCELLED");
+                return false;
+            }
+            if (task.IsFaulted)
+            {
+                Fail(fallback + ": " + task.Exception?.GetBaseException().Message);
+                return false;
+            }
+            LastError = null;
+            return true;
+        }
+
+        private void StopRoomListeners()
+        {
+            StopRoomSubscription();
+            StopPendingActionsSubscription();
+            _pendingActionsCallback = null;
+        }
+
+        private void StopRoomSubscription()
+        {
+            if (_roomSubscription == null) return;
+            _roomSubscription.Dispose();
+            _roomSubscription = null;
+        }
+
+        private void StopPendingActionsSubscription()
+        {
+            if (_pendingActionsSubscription != null)
+            {
+                _pendingActionsSubscription.Dispose();
+                _pendingActionsSubscription = null;
+            }
+            _pendingActionsHostUid = null;
+        }
+
+        private void RequireAuthenticated()
+        {
+            ThrowIfDisposed();
+            FirebaseUser user = _auth.CurrentUser;
+            if (_identity == null || user == null ||
+                user.UserId != _identity.Uid || !user.IsEmailVerified)
+                throw new InvalidOperationException("FIREBASE_AUTHENTICATION_REQUIRED");
+        }
+
+        private void RequireRoom()
+        {
+            RequireAuthenticated();
+            if (string.IsNullOrWhiteSpace(_activeRoomId))
+                throw new InvalidOperationException("NO_ACTIVE_ROOM");
+        }
+
+        private void Fail(string error)
+        {
+            LastError = error;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Failed);
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(FirebaseFirestoreRoomGateway));
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            Disconnect();
+            _disposed = true;
+        }
+    }
+}
+#endif
