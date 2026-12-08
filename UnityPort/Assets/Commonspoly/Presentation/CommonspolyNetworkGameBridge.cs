@@ -189,6 +189,55 @@ namespace Commonspoly.Presentation
             }
         }
 
+        /// <summary>Queues a guest intent for the current host; host-owned turns stay local.</summary>
+        public bool TrySendGuestAction(NetworkActionKind kind, string payloadText, out string rejection)
+        {
+            rejection = null;
+            if (!_initialized || _network == null || _network.Room == null)
+            {
+                rejection = "NO_ACTIVE_ROOM";
+                return false;
+            }
+            if (_network.IsHost)
+            {
+                rejection = "HOST_ACTIONS_ARE_LOCAL";
+                return false;
+            }
+            if (_network.Room.Status != NetworkRoomStatus.Playing)
+            {
+                rejection = "ROOM_NOT_PLAYING";
+                return false;
+            }
+
+            var member = _network.Room.Members.FirstOrDefault(m =>
+                m != null && m.Uid == _network.LocalUid);
+            if (member == null || string.IsNullOrWhiteSpace(member.DisplayAlias))
+            {
+                rejection = "LOCAL_ROOM_MEMBER_MISSING";
+                return false;
+            }
+            if (_game == null || _game.State == null || _game.State.ActivePlayer == null ||
+                _game.State.ActivePlayer.Id != member.CharacterId)
+            {
+                rejection = "NOT_LOCAL_PLAYER_TURN";
+                return false;
+            }
+
+            var action = new NetworkActionEnvelope
+            {
+                ActionId = "act_" + Guid.NewGuid().ToString("N"),
+                RoomId = _network.Room.RoomId,
+                Uid = _network.LocalUid,
+                HostUid = _network.Room.HostUid,
+                DisplayAlias = member.DisplayAlias,
+                TargetRound = _network.Room.Round,
+                Kind = kind,
+                PayloadJson = payloadText ?? string.Empty
+            };
+
+            return _network.TrySubmitAction(action, out rejection);
+        }
+
         public void Shutdown()
         {
             if (_network != null)
