@@ -28,9 +28,12 @@ import {
   CharacterSkills,
   CooperativeChatMessage,
   DifficultyLevel,
+  DynamicWeatherEvent,
+  DynamicWeatherEventKind,
   GameEngineState,
   GamePhase,
   GoodState,
+  NeighborhoodDecision,
   RulesetMode,
   SetupInitialRolls,
   Speculator,
@@ -124,6 +127,18 @@ export interface MultiplayerRoom {
   activeCrisisTurns: number;
   activeDecisionId: string;
   activeDecisionVotesCount: number;
+  hasActiveDecisionVoteDetails?: boolean;
+  activeDecisionVoterIds?: string[];
+  activeDecisionTrustAccumulated?: number;
+  activeDecisionRequiredTrust?: number;
+  hasActiveWeatherEventDetails?: boolean;
+  activeWeatherEvent?: DynamicWeatherEvent | null;
+  turnsSinceLastWeatherEvent?: number;
+  lastWeatherKind?: DynamicWeatherEventKind | null;
+  turnsSinceLastCrisis?: number;
+  lastCrisisId?: string;
+  weatherEventFrequencyMultiplier?: number;
+  weatherMinCooldownTurns?: number;
   recentChats: string[];
   playersSummary: CompactRoomPlayer[];
   speculatorsSummary: CompactRoomSpeculator[];
@@ -349,6 +364,81 @@ export function serializeSpeculatorsSummary(speculators: Speculator[]): CompactR
   }));
 }
 
+const DYNAMIC_WEATHER_KINDS: DynamicWeatherEventKind[] = [
+  'DROUGHT', 'TORRENTIAL_RAIN', 'HEATWAVE', 'FROST_WAVE', 'SOLAR_BLOOM'
+];
+const WEATHER_TYPES = ['RAIN', 'SNOW', 'SUNNY', 'DROUGHT', 'TEMPERATE'] as const;
+const WEATHER_GOODS = ['HEALTH', 'URBAN', 'KNOWLEDGE', 'ENVIRONMENT'] as const;
+
+function finiteNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizeDynamicWeatherEvent(raw: unknown): DynamicWeatherEvent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const row = raw as Record<string, unknown>;
+  if (typeof row.id !== 'string' || !row.id || row.id.length > 64 ||
+      !DYNAMIC_WEATHER_KINDS.includes(row.kind as DynamicWeatherEventKind) ||
+      !(WEATHER_TYPES as readonly unknown[]).includes(row.weatherType) ||
+      (row.severity !== 'HAZARD' && row.severity !== 'WARNING' && row.severity !== 'BENEFICIAL') ||
+      typeof row.title !== 'string' || !row.title.trim() || row.title.length > 64)
+    return null;
+
+  const tileIds = Array.isArray(row.affectedTileIds)
+    ? row.affectedTileIds.filter((v): v is number =>
+        typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 40).slice(0, 5)
+    : [];
+  const tileNames = Array.isArray(row.affectedTileNames)
+    ? row.affectedTileNames.filter((v): v is string => typeof v === 'string').slice(0, 5).map(v => v.slice(0, 40))
+    : [];
+  const goods = Array.isArray(row.affectedGoodTypes)
+    ? row.affectedGoodTypes.filter((v): v is typeof WEATHER_GOODS[number] =>
+        (WEATHER_GOODS as readonly unknown[]).includes(v)).slice(0, 4)
+    : [];
+  const turnsRemaining = clampInt(finiteNumber(row.turnsRemaining, 0), 0, 20);
+  const totalTurns = clampInt(finiteNumber(row.totalTurns, 0), 1, 20);
+  if (tileIds.length < 1 || tileNames.length !== tileIds.length ||
+      new Set(tileIds).size !== tileIds.length ||
+      turnsRemaining < 1 || totalTurns < turnsRemaining)
+    return null;
+
+  return {
+    id: row.id,
+    kind: row.kind as DynamicWeatherEventKind,
+    weatherType: row.weatherType as DynamicWeatherEvent['weatherType'],
+    title: row.title.slice(0, 64),
+    description: typeof row.description === 'string' ? row.description.slice(0, 240) : '',
+    alertMessage: typeof row.alertMessage === 'string' ? row.alertMessage.slice(0, 180) : '',
+    affectedTileIds: tileIds,
+    affectedTileNames: tileNames,
+    affectedGoodTypes: [...new Set(goods)],
+    unlockCostDelta: clampInt(finiteNumber(row.unlockCostDelta, 0), -6, 6),
+    resourceYieldDelta: clampInt(finiteNumber(row.resourceYieldDelta, 0), -3, 3),
+    turnsRemaining,
+    totalTurns,
+    severity: row.severity,
+    triggeredAtRound: clampInt(finiteNumber(row.triggeredAtRound, 1), 1, 20)
+  };
+}
+
+function serializeDynamicWeatherEvent(event: DynamicWeatherEvent | null | undefined): DynamicWeatherEvent | null {
+  return event ? {
+    ...event,
+    id: event.id.slice(0, 64),
+    title: event.title.slice(0, 64),
+    description: event.description.slice(0, 240),
+    alertMessage: event.alertMessage.slice(0, 180),
+    affectedTileIds: event.affectedTileIds.slice(0, 5).map(id => clampInt(id, 0, 39)),
+    affectedTileNames: event.affectedTileNames.slice(0, 5).map(name => name.slice(0, 40)),
+    affectedGoodTypes: event.affectedGoodTypes.slice(0, 4),
+    unlockCostDelta: clampInt(event.unlockCostDelta, -6, 6),
+    resourceYieldDelta: clampInt(event.resourceYieldDelta, -3, 3),
+    turnsRemaining: clampInt(event.turnsRemaining, 0, 20),
+    totalTurns: clampInt(event.totalTurns, 1, 20),
+    triggeredAtRound: clampInt(event.triggeredAtRound, 1, 20)
+  } : null;
+}
+
 export function docToRoom(id: string, data: Record<string, unknown>): MultiplayerRoom {
   const rawMembers = Array.isArray(data.members) ? data.members : [];
   const members: MultiplayerMember[] = rawMembers
@@ -428,6 +518,22 @@ export function docToRoom(id: string, data: Record<string, unknown>): Multiplaye
   const disconnectedUids = Array.isArray(data.disconnectedUids)
     ? data.disconnectedUids.filter((u): u is string => typeof u === 'string').slice(0, 4)
     : [];
+  const activeDecisionVoterIds = Array.isArray(data.activeDecisionVoterIds)
+    ? data.activeDecisionVoterIds.filter((v): v is string => typeof v === 'string' && v.length > 0).slice(0, 8)
+    : [];
+  const activeDecisionVotesCount = clampInt(Number(data.activeDecisionVotesCount ?? 0), 0, 8);
+  const hasActiveDecisionVoteDetails =
+    data.hasActiveDecisionVoteDetails === true &&
+    activeDecisionVoterIds.length === activeDecisionVotesCount;
+  const parsedActiveWeatherEvent = data.hasActiveWeatherEventDetails === true
+    ? sanitizeDynamicWeatherEvent(data.activeWeatherEvent)
+    : null;
+  const hasActiveWeatherEventDetails =
+    data.hasActiveWeatherEventDetails === true &&
+    (data.activeWeatherEvent == null || parsedActiveWeatherEvent !== null);
+  const lastWeatherKind = DYNAMIC_WEATHER_KINDS.includes(data.lastWeatherKind as DynamicWeatherEventKind)
+    ? data.lastWeatherKind as DynamicWeatherEventKind
+    : null;
 
   return {
     roomId: id,
@@ -457,7 +563,19 @@ export function docToRoom(id: string, data: Record<string, unknown>): Multiplaye
     activeCrisisId: typeof data.activeCrisisId === 'string' ? data.activeCrisisId.slice(0, 64) : '',
     activeCrisisTurns: clampInt(Number(data.activeCrisisTurns ?? 0), 0, 20),
     activeDecisionId: typeof data.activeDecisionId === 'string' ? data.activeDecisionId.slice(0, 64) : '',
-    activeDecisionVotesCount: clampInt(Number(data.activeDecisionVotesCount ?? 0), 0, 8),
+    activeDecisionVotesCount,
+    hasActiveDecisionVoteDetails,
+    activeDecisionVoterIds,
+    activeDecisionTrustAccumulated: Math.max(0, Math.min(32, finiteNumber(data.activeDecisionTrustAccumulated, 0))),
+    activeDecisionRequiredTrust: Math.max(0.1, Math.min(32, finiteNumber(data.activeDecisionRequiredTrust, 2))),
+    hasActiveWeatherEventDetails,
+    activeWeatherEvent: hasActiveWeatherEventDetails ? parsedActiveWeatherEvent : null,
+    turnsSinceLastWeatherEvent: clampInt(finiteNumber(data.turnsSinceLastWeatherEvent, 0), 0, 20),
+    lastWeatherKind,
+    turnsSinceLastCrisis: clampInt(finiteNumber(data.turnsSinceLastCrisis, 0), 0, 20),
+    lastCrisisId: typeof data.lastCrisisId === 'string' ? data.lastCrisisId.slice(0, 64) : '',
+    weatherEventFrequencyMultiplier: Math.max(0, Math.min(2, finiteNumber(data.weatherEventFrequencyMultiplier, 1))),
+    weatherMinCooldownTurns: clampInt(finiteNumber(data.weatherMinCooldownTurns, 2), 1, 6),
     recentChats,
     playersSummary,
     speculatorsSummary,
@@ -470,6 +588,33 @@ export function docToRoom(id: string, data: Record<string, unknown>): Multiplaye
       typeof data.gameResultDetails === 'string' ? data.gameResultDetails.slice(0, 240) : '',
     createdAtMs: toMillis(data.createdAt),
     updatedAtMs: toMillis(data.updatedAt)
+  };
+}
+
+export function rehydrateNeighborhoodDecisionFromRoom(
+  room: Pick<MultiplayerRoom,
+    'activeDecisionId' | 'activeDecisionVotesCount' | 'hasActiveDecisionVoteDetails' |
+    'activeDecisionVoterIds' | 'activeDecisionTrustAccumulated' | 'activeDecisionRequiredTrust'>
+): NeighborhoodDecision | null {
+  if (!room.activeDecisionId) return null;
+  const votesCast = room.hasActiveDecisionVoteDetails
+    ? (room.activeDecisionVoterIds ?? []).slice(0, 8)
+    : Array.from({ length: clampInt(room.activeDecisionVotesCount, 0, 8) }, (_, i) => `remote_vote_${i + 1}`);
+
+  return {
+    id: room.activeDecisionId,
+    i18nKey: 'nd_referendum',
+    title: 'Referéndum de Asignación de Espacios Vecinales',
+    description: 'El vecindario convoca una votación in-situ para decidir el destino de los solares y locales comunes. Desplázate a las casillas de Urna habilitadas (Cooperativa [4], Red P2P [14], Centro Social [24], Tienda Ecológica [31]) para emitir tu voto. La confianza vecinal determina el peso de cada voto.',
+    targetTileIds: [4, 14, 24, 31],
+    votesCast,
+    trustAccumulated: room.hasActiveDecisionVoteDetails
+      ? Math.max(0, Math.min(32, finiteNumber(room.activeDecisionTrustAccumulated, 0)))
+      : 0,
+    requiredTrust: room.hasActiveDecisionVoteDetails
+      ? Math.max(0.1, Math.min(32, finiteNumber(room.activeDecisionRequiredTrust, 2)))
+      : 2,
+    rewardSummary: '+2 Legitimidad, +2 Bienestar y conversión automática de 1 bien a Común.'
   };
 }
 
@@ -933,6 +1078,18 @@ export async function syncHostGameStateToRoom(
       activeCrisisTurns: clampInt(state.activeCrisis?.turnsRemaining ?? 0, 0, 20),
       activeDecisionId: (state.neighborhoodDecision?.id ?? '').slice(0, 64),
       activeDecisionVotesCount: clampInt(state.neighborhoodDecision?.votesCast.length ?? 0, 0, 8),
+      hasActiveDecisionVoteDetails: true,
+      activeDecisionVoterIds: (state.neighborhoodDecision?.votesCast ?? []).slice(0, 8),
+      activeDecisionTrustAccumulated: Math.max(0, Math.min(32, finiteNumber(state.neighborhoodDecision?.trustAccumulated, 0))),
+      activeDecisionRequiredTrust: Math.max(0.1, Math.min(32, finiteNumber(state.neighborhoodDecision?.requiredTrust, 2))),
+      hasActiveWeatherEventDetails: true,
+      activeWeatherEvent: serializeDynamicWeatherEvent(state.activeWeatherEvent),
+      turnsSinceLastWeatherEvent: clampInt(state.turnsSinceLastWeatherEvent ?? 0, 0, 20),
+      lastWeatherKind: state.lastWeatherKind ?? '',
+      turnsSinceLastCrisis: clampInt(state.turnsSinceLastCrisis ?? 0, 0, 20),
+      lastCrisisId: (state.lastCrisisId ?? '').slice(0, 64),
+      weatherEventFrequencyMultiplier: Math.max(0, Math.min(2, finiteNumber(state.weatherAdvancedConfig?.eventFrequencyMultiplier, 1))),
+      weatherMinCooldownTurns: clampInt(state.weatherAdvancedConfig?.minCooldownTurns ?? 2, 1, 6),
       disconnectedUids: disconnectedUids.slice(0, 4),
       recentChats,
       playersSummary: serializePlayersSummary(state.players),
