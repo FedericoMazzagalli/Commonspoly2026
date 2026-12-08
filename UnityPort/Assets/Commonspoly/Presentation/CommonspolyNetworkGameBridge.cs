@@ -22,6 +22,8 @@ namespace Commonspoly.Presentation
         private CommonspolyGameSession _game;
         private string _subscribedRoomKey;
         private int _lastAppliedSnapshotVersion;
+        private bool _hostStateDirty;
+        private float _nextHostPublishAttemptAt;
         private bool _roomChangedPending;
         private bool _initialized;
 
@@ -40,7 +42,9 @@ namespace Commonspoly.Presentation
             _network.RoomChanged += HandleRoomChanged;
             _network.PendingActionsReceived += EnqueueActions;
             _network.SnapshotApplied += EnqueueSnapshot;
+            _game.StateChanged += HandleGameStateChanged;
             _initialized = true;
+            _hostStateDirty = _network.IsHost;
             lock (_queueLock) _roomChangedPending = true;
             if (!_network.IsHost && _network.LatestSnapshot != null)
                 EnqueueSnapshot(_network.LatestSnapshot);
@@ -52,6 +56,7 @@ namespace Commonspoly.Presentation
             ProcessRoomChange();
 
             ProcessPendingSnapshot();
+            ProcessHostStateChange();
 
             while (true)
             {
@@ -102,16 +107,67 @@ namespace Commonspoly.Presentation
             }
 
             var key = room.RoomId + ":" + room.HostUid;
-            if (_subscribedRoomKey == key) return;
-
-            try
+            if (_subscribedRoomKey != key)
             {
-                _network.SubscribeToPendingActions();
                 _subscribedRoomKey = key;
+                _hostStateDirty = true;
+                _lastAppliedSnapshotVersion = 0;
+                try
+                {
+                    _network.SubscribeToPendingActions();
+                }
+                catch (Exception exception)
+                {
+                    ActionRejected?.Invoke(string.Empty, "ACTION_SUBSCRIPTION_FAILED: " + exception.Message);
+                }
             }
             catch (Exception exception)
             {
                 ActionRejected?.Invoke(string.Empty, "ACTION_SUBSCRIPTION_FAILED: " + exception.Message);
+            }
+        }
+
+        private void HandleGameStateChanged(GameState state)
+        {
+            if (_network != null && _network.IsHost && state != null)
+                _hostStateDirty = true;
+        }
+
+        private void ProcessHostStateChange()
+        {
+            if (!_hostStateDirty || _network == null || _game == null ||
+                !_network.IsHost || _network.Room == null ||
+                _network.Room.Status == NetworkRoomStatus.Finished ||
+                _game.State == null || Time.unscaledTime < _nextHostPublishAttemptAt)
+                return;
+
+            try
+            {
+                var nextVersion = _network.Room.StateVersion + 1;
+                if (nextVersion > 999999)
+                {
+                    ActionRejected?.Invoke(string.Empty, "SNAPSHOT_VERSION_LIMIT_REACHED");
+                    _hostStateDirty = false;
+                    return;
+                }
+
+                var snapshot = CommonspolySnapshotMapper.Create(
+                    _game.State, _network.Room, nextVersion, _game.NetworkActiveModal);
+                string rejection;
+                if (!_network.TryPublishSnapshot(snapshot, out rejection))
+                {
+                    ActionRejected?.Invoke("snapshot_" + nextVersion, rejection ?? "SNAPSHOT_PUBLISH_REJECTED");
+                    _nextHostPublishAttemptAt = Time.unscaledTime + 1f;
+                    return;
+                }
+
+                _hostStateDirty = false;
+                _nextHostPublishAttemptAt = 0f;
+            }
+            catch (Exception exception)
+            {
+                ActionRejected?.Invoke(string.Empty, "SNAPSHOT_PUBLISH_EXCEPTION: " + exception.Message);
+                _nextHostPublishAttemptAt = Time.unscaledTime + 1f;
             }
         }
 
@@ -355,6 +411,8 @@ namespace Commonspoly.Presentation
                 _network.PendingActionsReceived -= EnqueueActions;
                 _network.SnapshotApplied -= EnqueueSnapshot;
             }
+            if (_game != null)
+                _game.StateChanged -= HandleGameStateChanged;
 
             lock (_queueLock)
             {
@@ -369,6 +427,8 @@ namespace Commonspoly.Presentation
             _game = null;
             _subscribedRoomKey = null;
             _lastAppliedSnapshotVersion = 0;
+            _hostStateDirty = false;
+            _nextHostPublishAttemptAt = 0f;
             _initialized = false;
         }
 
