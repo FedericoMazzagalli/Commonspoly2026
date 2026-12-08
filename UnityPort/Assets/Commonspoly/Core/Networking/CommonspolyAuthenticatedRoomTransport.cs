@@ -64,6 +64,7 @@ namespace Commonspoly.Core.Networking
 
         public event Action<NetworkGameSnapshot> SnapshotReceived;
         public event Action<NetworkConnectionState> ConnectionStateChanged;
+        public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
 
         public NetworkAuthIdentity Identity { get { return _identity; } }
         public string ExpectedUid { get; set; }
@@ -254,16 +255,45 @@ namespace Commonspoly.Core.Networking
 
         private void ForwardRoomJoined(NetworkRoomDescriptor room)
         {
-            if (room == null || !CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
-                room.MemberUids == null || !IsAuthenticated || !room.MemberUids.Contains(_identity.Uid) ||
-                (!string.IsNullOrEmpty(_expectedRoomCode) &&
-                 CommonspolyRoomLifecycleRules.NormalizeRoomCode(room.RoomCode) != _expectedRoomCode))
+            if (!IsValidJoinedRoom(room))
             {
                 LastError = "ROOM_JOIN_REJECTED";
                 return;
             }
+
             _activeRoomId = room.RoomId;
             _expectedRoomCode = null;
+            RoomDescriptorReceived?.Invoke(room);
+        }
+
+        private bool IsValidJoinedRoom(NetworkRoomDescriptor room)
+        {
+            if (room == null || !IsAuthenticated ||
+                !CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
+                !CommonspolyRoomLifecycleRules.IsValidRoomCode(room.RoomCode) ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(room.HostUid) ||
+                room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers ||
+                room.MemberUids == null || room.MemberUids.Count < 1 ||
+                room.MemberUids.Count > room.MaxPlayers ||
+                room.Members == null || room.Members.Count != room.MemberUids.Count ||
+                !room.MemberUids.Contains(_identity.Uid) ||
+                !room.MemberUids.Contains(room.HostUid))
+                return false;
+
+            if (!string.IsNullOrEmpty(_expectedRoomCode) &&
+                CommonspolyRoomLifecycleRules.NormalizeRoomCode(room.RoomCode) != _expectedRoomCode)
+                return false;
+
+            var uniqueUids = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < room.MemberUids.Count; i++)
+            {
+                string uid = room.MemberUids[i];
+                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
+                    !uniqueUids.Add(uid) || room.Members[i] == null ||
+                    room.Members[i].Uid != uid)
+                    return false;
+            }
+            return true;
         }
 
         private void ForwardSnapshot(NetworkGameSnapshot snapshot)
