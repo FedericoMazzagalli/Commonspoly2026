@@ -524,6 +524,18 @@ namespace Commonspoly.Presentation
                     case "CROWDFUNDING": _pendingChoice = PendingChoice.Crowdfunding; break;
                     case "NEIGHBORHOOD_DECISION": _pendingChoice = PendingChoice.NeighborhoodVote; break;
                 }
+
+                if (_pendingChoice == PendingChoice.None && State.Phase == GamePhase.TileActionDecision)
+                {
+                    var activeTile = State.Tiles.FirstOrDefault(t => t.Id == State.ActivePlayer.Position);
+                    if (activeTile != null &&
+                        (activeTile.Category == TileCategory.Resource || activeTile.Category == TileCategory.AgoraEntry))
+                        _pendingChoice = PendingChoice.Resource;
+                    else if (State.NeighborhoodDecision != null && State.ActivePlayer != null &&
+                        NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) &&
+                        !State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id))
+                        _pendingChoice = PendingChoice.NeighborhoodVote;
+                }
             }
 
             _status = warnings != null && warnings.Count > 0
