@@ -96,12 +96,44 @@ namespace Commonspoly.Core.Networking
         public int ActiveCrisisTurns;
         public string ActiveDecisionId;
         public int ActiveDecisionVotesCount;
+        public bool HasActiveDecisionVoteDetails;
+        public List<string> ActiveDecisionVoterIds = new List<string>();
+        public double ActiveDecisionTrustAccumulated;
+        public double ActiveDecisionRequiredTrust = 2.0;
+        public bool HasActiveWeatherEventDetails;
+        public NetworkWeatherEventSummary ActiveWeatherEvent;
+        public int TurnsSinceLastWeatherEvent;
+        public string LastWeatherKind;
+        public int TurnsSinceLastCrisis;
+        public string LastCrisisId;
+        public double WeatherEventFrequencyMultiplier = 1.0;
+        public int WeatherMinCooldownTurns = 2;
         public List<string> RecentChats = new List<string>();
         public string GameResult;
         public string GameResultDetails;
         public List<string> TileStates = new List<string>();
         public List<NetworkPlayerSummary> Players = new List<NetworkPlayerSummary>();
         public List<NetworkSpeculatorSummary> Speculators = new List<NetworkSpeculatorSummary>();
+    }
+
+    [Serializable]
+    public sealed class NetworkWeatherEventSummary
+    {
+        public string Id;
+        public string Kind;
+        public string WeatherType;
+        public string Title;
+        public string Description;
+        public string AlertMessage;
+        public List<int> AffectedTileIds = new List<int>();
+        public List<string> AffectedTileNames = new List<string>();
+        public List<string> AffectedGoodTypes = new List<string>();
+        public int UnlockCostDelta;
+        public int ResourceYieldDelta;
+        public int TurnsRemaining;
+        public int TotalTurns;
+        public string Severity;
+        public int TriggeredAtRound;
     }
 
     [Serializable]
