@@ -221,6 +221,7 @@ namespace Commonspoly.Core.Networking
             Room.Round = snapshot.Round;
             Room.ActivePlayerIndex = snapshot.ActivePlayerIndex;
             Room.Status = snapshot.Status;
+            RoomChanged?.Invoke(Room);
             SnapshotApplied?.Invoke(snapshot);
             return true;
         }
@@ -309,6 +310,34 @@ namespace Commonspoly.Core.Networking
             };
             string rejection;
             return CommonspolyRoomLifecycleRules.CanHostProcessAction(Room, LocalUid, envelope, out rejection);
+        }
+
+        public bool TryUpdateDisconnectedMembers(IList<string> disconnectedUids, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null || Room == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (!IsHost)
+                return Reject("HOST_ONLY", out rejection);
+            if (disconnectedUids == null || disconnectedUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers)
+                return Reject("INVALID_DISCONNECTED_MEMBER_LIST", out rejection);
+
+            var unique = new HashSet<string>();
+            var next = new List<string>();
+            for (int i = 0; i < disconnectedUids.Count; i++)
+            {
+                string uid = disconnectedUids[i];
+                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
+                    !Room.MemberUids.Contains(uid) || !unique.Add(uid))
+                    return Reject("INVALID_DISCONNECTED_MEMBER", out rejection);
+                next.Add(uid);
+            }
+
+            _roomTransport.UpdateDisconnectedMembers(next);
+            Room.DisconnectedUids = next;
+            RoomChanged?.Invoke(Room);
+            return true;
         }
 
         public bool TryMarkActionProcessed(string actionId)
