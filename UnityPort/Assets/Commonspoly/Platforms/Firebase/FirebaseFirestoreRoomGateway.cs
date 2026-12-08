@@ -41,6 +41,7 @@ namespace Commonspoly.Platforms.Firebase
         private string _pendingActionsHostUid;
         private int _roomOperationVersion;
         private int _lastDeliveredSnapshotVersion;
+        private NetworkConnectionState _connectionState = NetworkConnectionState.Disconnected;
         private bool _disposed;
 
         public event Action<NetworkGameSnapshot> SnapshotReceived;
@@ -73,7 +74,7 @@ namespace Commonspoly.Platforms.Firebase
         {
             ThrowIfDisposed();
             LastError = null;
-            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connecting);
+            SetConnectionState(NetworkConnectionState.Connecting);
 
             FirebaseUser user = _auth.CurrentUser;
             if (identity == null || user == null ||
@@ -85,7 +86,7 @@ namespace Commonspoly.Platforms.Firebase
             }
 
             _identity = identity;
-            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected);
+            SetConnectionState(NetworkConnectionState.Connected);
         }
 
         public void CreateRoom(NetworkRoomDescriptor room)
@@ -371,7 +372,7 @@ namespace Commonspoly.Platforms.Firebase
             _currentRoom = null;
             _identity = null;
             _lastDeliveredSnapshotVersion = 0;
-            ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
+            SetConnectionState(NetworkConnectionState.Disconnected);
         }
 
         private void StartRoomSubscription(string roomId)
@@ -392,7 +393,7 @@ namespace Commonspoly.Platforms.Firebase
                     {
                         if (_disposed || roomId != _activeRoomId) return;
                         LastError = error;
-                        ConnectionStateChanged?.Invoke(NetworkConnectionState.Reconnecting);
+                        SetConnectionState(NetworkConnectionState.Reconnecting);
                     });
             }
             catch (Exception exception)
@@ -414,7 +415,7 @@ namespace Commonspoly.Platforms.Firebase
             _currentRoom = room;
             LastError = null;
             RoomJoined?.Invoke(room);
-            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected);
+            SetConnectionState(NetworkConnectionState.Connected);
             RefreshPendingActionsSubscription();
         }
 
@@ -460,7 +461,7 @@ namespace Commonspoly.Platforms.Firebase
                     {
                         if (_disposed) return;
                         LastError = error;
-                        ConnectionStateChanged?.Invoke(NetworkConnectionState.Reconnecting);
+                        SetConnectionState(NetworkConnectionState.Reconnecting);
                     });
             }
             catch (Exception exception)
@@ -682,7 +683,15 @@ namespace Commonspoly.Platforms.Firebase
         private void Fail(string error)
         {
             LastError = error;
-            ConnectionStateChanged?.Invoke(NetworkConnectionState.Failed);
+            SetConnectionState(NetworkConnectionState.Failed);
+        }
+
+        private void SetConnectionState(NetworkConnectionState next)
+        {
+            if (_connectionState == next)
+                return;
+            _connectionState = next;
+            ConnectionStateChanged?.Invoke(next);
         }
 
         private void ThrowIfDisposed()
