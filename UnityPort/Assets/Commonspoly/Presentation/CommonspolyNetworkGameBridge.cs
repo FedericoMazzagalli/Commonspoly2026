@@ -55,6 +55,70 @@ namespace Commonspoly.Presentation
                 EnqueueSnapshot(_network.LatestSnapshot);
         }
 
+        private bool _launchPending;
+
+        /// <summary>
+        /// Host-only launch entry point for the online lobby UI. The local game
+        /// loop stays paused until Firestore confirms the room transaction.
+        /// </summary>
+        public bool TryLaunchOnlineRoom(uint seed, out string rejection)
+        {
+            rejection = null;
+            if (!_initialized || _network == null || _game == null)
+            {
+                rejection = "NETWORK_BRIDGE_NOT_INITIALIZED";
+                return false;
+            }
+            if (_launchPending)
+            {
+                rejection = "ROOM_LAUNCH_ALREADY_PENDING";
+                return false;
+            }
+
+            NetworkRoomDescriptor room = _network.Room;
+            if (room == null || room.Status != NetworkRoomStatus.Waiting)
+            {
+                rejection = "ROOM_NOT_WAITING";
+                return false;
+            }
+            if (!_network.IsHost)
+            {
+                rejection = "HOST_ONLY_ROOM_LAUNCH";
+                return false;
+            }
+
+            GameState previousState = _game.State == null ? null : _game.State.DeepClone();
+            NetworkGameSnapshot initialSnapshot;
+            if (!_game.UiPrepareOnlineLaunch(room, seed, out initialSnapshot, out rejection))
+                return false;
+
+            _launchPending = true;
+            if (!_network.TryLaunchRoom(initialSnapshot, (success, error) =>
+            {
+                _launchPending = false;
+                if (_game == null) return;
+
+                if (success)
+                {
+                    _game.UiSetNetworkLaunchPending(false);
+                    _hostStateDirty = true;
+                    _nextHostPublishAttemptAt = 0f;
+                    return;
+                }
+
+                _game.UiRestoreNetworkLaunchState(previousState);
+                _hostStateDirty = false;
+                ActionRejected?.Invoke("room_launch", error ?? "ROOM_LAUNCH_FAILED");
+            }, out rejection))
+            {
+                _launchPending = false;
+                _game.UiRestoreNetworkLaunchState(previousState);
+                return false;
+            }
+
+            return true;
+        }
+
         private void Update()
         {
             if (!_initialized) return;
