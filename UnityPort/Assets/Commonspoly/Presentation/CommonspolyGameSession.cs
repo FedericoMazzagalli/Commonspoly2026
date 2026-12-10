@@ -1194,7 +1194,10 @@ namespace Commonspoly.Presentation
         public void UiSkipRescue()
         {
             if (_pendingChoice == PendingChoice.Rescue)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.SkipDetentionRescue, string.Empty)) return;
                 SkipRescue();
+            }
         }
 
         public void UiPassOptionalDecision()
