@@ -77,7 +77,11 @@ namespace Commonspoly.Presentation
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _authenticatedTransport = transport as CommonspolyAuthenticatedRoomTransport;
             _networkSession = networkSession;
+            if (networkGameBridge != null)
+                networkGameBridge.ActionRejected -= OnBridgeActionRejected;
             if (gameBridge != null) networkGameBridge = gameBridge;
+            if (networkGameBridge != null)
+                networkGameBridge.ActionRejected += OnBridgeActionRejected;
             _transport.ConnectionStateChanged += OnConnectionStateChanged;
             _transport.RoomDescriptorReceived += OnRoomDescriptorReceived;
             SetStatus("Conectá tu cuenta para entrar al vestíbulo.");
@@ -99,9 +103,13 @@ namespace Commonspoly.Presentation
 
         private void OnDestroy()
         {
-            if (_transport == null) return;
-            _transport.ConnectionStateChanged -= OnConnectionStateChanged;
-            _transport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
+            if (_transport != null)
+            {
+                _transport.ConnectionStateChanged -= OnConnectionStateChanged;
+                _transport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
+            }
+            if (networkGameBridge != null)
+                networkGameBridge.ActionRejected -= OnBridgeActionRejected;
         }
 
         private void BuildInterface()
@@ -529,6 +537,12 @@ namespace Commonspoly.Presentation
                 _currentRoom.HostUid == (_authenticatedTransport == null ||
                     _authenticatedTransport.Identity == null ? string.Empty : _authenticatedTransport.Identity.Uid) &&
                 networkGameBridge != null);
+        }
+
+        private void OnBridgeActionRejected(string actionId, string reason)
+        {
+            SetStatus("Acción rechazada · " + (actionId ?? string.Empty) + ": " +
+                (reason ?? "ERROR_DESCONOCIDO"));
         }
 
         private void ReportError(string message)
