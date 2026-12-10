@@ -54,6 +54,73 @@ namespace Commonspoly.Tests
             return CommonspolySnapshotMapper.Create(state, room, room.StateVersion);
         }
 
+        private static NetworkGameSnapshot LaunchSnapshot(NetworkRoomDescriptor room)
+        {
+            GameState state;
+            string rejection;
+            if (!CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 77u, out state, out rejection))
+                throw new InvalidOperationException(rejection);
+            return CommonspolySnapshotMapper.Create(state, room, room.StateVersion + 1);
+        }
+
+        [Test]
+        public void LaunchRoomUpdate_AtomicallyStartsMatchWithServerTimestamps()
+        {
+            var room = Room();
+            room.Status = NetworkRoomStatus.Waiting;
+            room.Round = 1;
+            room.StateVersion = 5;
+            var snapshot = LaunchSnapshot(room);
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection), rejection);
+
+            Assert.AreEqual("PLAYING", fields["status"]);
+            Assert.AreEqual("host", fields["hostUid"]);
+            Assert.AreEqual(6, fields["stateVersion"]);
+            Assert.AreEqual(1, fields["round"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["hostHeartbeatAt"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["updatedAt"]);
+            Assert.AreEqual(4, ((List<Dictionary<string, object>>)fields["playersSummary"]).Count);
+            Assert.AreEqual(40, ((List<string>)fields["tileStates"]).Count);
+        }
+
+        [Test]
+        public void LaunchRoomUpdate_RejectsWrongHostWrongStateAndStaleOrMismatchedRoster()
+        {
+            var room = Room();
+            room.Status = NetworkRoomStatus.Waiting;
+            room.Round = 1;
+            room.StateVersion = 5;
+            var snapshot = LaunchSnapshot(room);
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "guest", out fields, out rejection));
+            Assert.AreEqual("HOST_UID_MISMATCH", rejection);
+
+            room.Status = NetworkRoomStatus.Playing;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("ROOM_NOT_WAITING", rejection);
+
+            room.Status = NetworkRoomStatus.Waiting;
+            snapshot.StateVersion--;
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("INVALID_INITIAL_LAUNCH_SNAPSHOT", rejection);
+
+            snapshot = LaunchSnapshot(room);
+            snapshot.Players[0].Controller = "BOT";
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("LAUNCH_ROOM_MEMBER_NOT_HUMAN", rejection);
+        }
+
         [Test]
         public void SnapshotUpdate_UsesOnlyHostAllowedFieldsAndServerTimestamps()
         {
