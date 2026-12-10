@@ -96,6 +96,148 @@ namespace Commonspoly.Core.Networking
         }
 
         /// <summary>
+        /// Adopts a connection that was authenticated by an interactive UI before
+        /// this session was attached. No second sign-in or network connect is issued.
+        /// </summary>
+        public bool AdoptAuthenticatedConnection(string localUid, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            var authenticated = _transport as CommonspolyAuthenticatedRoomTransport;
+            if (authenticated == null || !authenticated.IsAuthenticated ||
+                authenticated.Identity == null || authenticated.Identity.Uid != localUid)
+                return Reject("AUTHENTICATED_TRANSPORT_IDENTITY_MISMATCH", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(localUid))
+                return Reject("INVALID_LOCAL_UID", out rejection);
+
+            LocalUid = localUid;
+            Room = null;
+            PreviousHostUid = null;
+            LatestSnapshot = null;
+            ClearActionCaches();
+            _requestedRoomId = null;
+            _requestedRoomCode = null;
+            authenticated.ExpectedUid = localUid;
+            RoomChanged?.Invoke(null);
+            LastError = null;
+            SetConnectionState(NetworkConnectionState.Connected);
+            return true;
+        }
+
+        /// <summary>Joins a known room using an already authenticated transport.</summary>
+        public bool JoinRoomAuthenticated(string localUid, string roomId, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected || LocalUid != localUid)
+                return Reject("NOT_AUTHENTICATED_AS_LOCAL_UID", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
+                return Reject("INVALID_ROOM_ID", out rejection);
+
+            Room = null;
+            PreviousHostUid = null;
+            LatestSnapshot = null;
+            ClearActionCaches();
+            _requestedRoomId = roomId;
+            _requestedRoomCode = null;
+            RoomChanged?.Invoke(null);
+            try
+            {
+                _roomTransport.JoinRoom(roomId);
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                _requestedRoomId = null;
+                return Reject("ROOM_JOIN_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        /// <summary>Joins by six-character code without re-authenticating.</summary>
+        public bool JoinRoomByCodeAuthenticated(
+            string localUid, string roomCode, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected || LocalUid != localUid)
+                return Reject("NOT_AUTHENTICATED_AS_LOCAL_UID", out rejection);
+            string normalized = CommonspolyRoomLifecycleRules.NormalizeRoomCode(roomCode);
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomCode(normalized))
+                return Reject("INVALID_ROOM_CODE", out rejection);
+
+            Room = null;
+            PreviousHostUid = null;
+            LatestSnapshot = null;
+            ClearActionCaches();
+            _requestedRoomId = null;
+            _requestedRoomCode = normalized;
+            RoomChanged?.Invoke(null);
+            try
+            {
+                _roomTransport.JoinRoomByCode(normalized);
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                _requestedRoomCode = null;
+                return Reject("ROOM_JOIN_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        public bool TryUpdateMemberSelection(
+            string characterId, bool ready, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null || Room == null)
+                return Reject("NO_ACTIVE_ROOM", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (string.IsNullOrWhiteSpace(characterId) || characterId.Length > 40)
+                return Reject("INVALID_CHARACTER_ID", out rejection);
+            try
+            {
+                _roomTransport.UpdateMemberSelection(characterId, ready);
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                return Reject("MEMBER_SELECTION_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        public bool TryFetchPublicWaitingRooms(
+            int maxRows, Action<IList<NetworkRoomDescriptor>> completed, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (maxRows < 1 || maxRows > 25)
+                return Reject("INVALID_ROOM_LIST_LIMIT", out rejection);
+            try
+            {
+                _roomTransport.FetchPublicWaitingRooms(maxRows, completed);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                return Reject("PUBLIC_ROOM_LIST_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        /// <summary>
         /// Creates a WAITING room after ConnectAuthenticated. The room descriptor
         /// is validated locally and remains pending until the gateway returns the
         /// authoritative Firestore room document through RoomDescriptorReceived.
