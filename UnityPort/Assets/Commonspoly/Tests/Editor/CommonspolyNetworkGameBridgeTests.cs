@@ -467,7 +467,7 @@ namespace Commonspoly.Tests
                     // The guest catches up with the host's current version before acting.
                     guestRoomTransport.PushSnapshot(hostRoomTransport.PublishedSnapshot);
                     guestBridge.SendMessage("Update");
-                    Assert.AreEqual(6, guestBridge.LastAppliedSnapshotVersionForTests);
+                    Assert.AreEqual(6, guestBridge.LastAppliedSnapshotVersion);
                     Assert.AreEqual(hostGame.State.ActivePlayer.Position, guestGame.State.ActivePlayer.Position);
 
                     int guestPositionBeforeRoll = guestGame.State.ActivePlayer.Position;
@@ -525,7 +525,7 @@ namespace Commonspoly.Tests
                     Assert.AreEqual(hostRoomTransport.PublishedSnapshot.CurrentDiceRoll,
                         CommonspolySnapshotMapper.Create(
                             guestGame.State, guestNetwork.Room, guestNetwork.Room.StateVersion).CurrentDiceRoll);
-                    Assert.IsFalse(guestGame.IsHumanTurnReady || guestGame.StatusMessage.Contains("Acción enviada"),
+                    Assert.IsFalse(guestGame.IsNetworkActionPending,
                         "The guest input lock is released only after applying the new authoritative snapshot.");
                 }
                 finally
