@@ -221,12 +221,30 @@ namespace Commonspoly.Core.Networking
                 return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
             if (room.Status != NetworkRoomStatus.Waiting)
                 return Reject("ROOM_NOT_WAITING", out rejection);
-            if (room.MemberUids == null || room.Members == null ||
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(room.RoomId) ||
+                !CommonspolyRoomLifecycleRules.IsValidRoomCode(room.RoomCode) ||
+                room.RoomCode != room.RoomId.Substring(5))
+                return Reject("INVALID_ROOM_ID_OR_CODE", out rejection);
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(room.HostUid) ||
+                room.MemberUids == null || room.Members == null ||
                 room.MemberUids.Count < 1 || room.MemberUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers ||
-                room.MemberUids.Count != room.Members.Count || room.MaxPlayers < 2 ||
+                room.MemberUids.Count != room.Members.Count ||
+                room.MaxPlayers < 2 || room.MaxPlayers > CommonspolyRoomLifecycleRules.MaximumMembers ||
                 room.MemberUids.Count > room.MaxPlayers ||
                 !room.MemberUids.Contains(room.HostUid))
                 return Reject("INVALID_ROOM_MEMBERSHIP", out rejection);
+            if (room.StateVersion < 1 || room.StateVersion >= 999999 ||
+                room.Round != 1 || room.ActivePlayerIndex != 0)
+                return Reject("INVALID_INITIAL_ROOM_STATE", out rejection);
+
+            string difficultyKey = (room.Difficulty ?? string.Empty).Trim().ToUpperInvariant();
+            if (difficultyKey != "MAD_MAX" &&
+                difficultyKey != "COMUNLANDIA" &&
+                difficultyKey != "EN_TRANSICION")
+                return Reject("INVALID_ROOM_DIFFICULTY", out rejection);
+            string rulesetKey = (room.RulesetMode ?? string.Empty).Trim().ToUpperInvariant();
+            if (rulesetKey != "OFFICIAL" && rulesetKey != "EXPANDED")
+                return Reject("INVALID_ROOM_RULESET", out rejection);
 
             var official = OfficialCharacterCatalog.CreateCharacters();
             var selectedIds = new List<string>();
