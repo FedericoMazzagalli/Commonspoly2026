@@ -44,11 +44,13 @@ namespace Commonspoly.Tests
             public bool SelectedReady;
             public NetworkRoomDescriptor CreatedRoom;
             public int PublicRoomFetchLimit;
+            public int ConnectCount;
             public IList<NetworkRoomDescriptor> PublicRooms =
                 new List<NetworkRoomDescriptor>();
 
             public void Connect(NetworkAuthIdentity identity)
             {
+                ConnectCount++;
                 ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected);
             }
 
@@ -143,6 +145,8 @@ namespace Commonspoly.Tests
                 string rejection;
                 Assert.IsTrue(session.AdoptAuthenticatedConnection("host", out rejection), rejection);
                 Assert.AreEqual("host", session.LocalUid);
+                Assert.AreEqual(1, gateway.ConnectCount,
+                    "Adopting the already authenticated connection must not reconnect the gateway.");
                 Assert.AreEqual(NetworkConnectionState.Connected, session.ConnectionState);
                 Assert.IsNull(session.Room);
             }
