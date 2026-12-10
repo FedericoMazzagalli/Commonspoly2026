@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **276 casos NUnit declarados** (incluye los 9 casos parametrizados) (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **278 casos NUnit declarados** (incluye los 9 casos parametrizados) (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
@@ -145,14 +145,14 @@ La migración Unity prepara una capa independiente del proveedor:
 - La vista recibe un `ICommonspolyRoomTransport` mediante `Configure(...)`; para las funciones que dependen del UID autenticado utiliza `CommonspolyAuthenticatedRoomTransport`. No guarda contraseñas ni crea una sesión Firebase por sí misma.
 - Para mostrarla, agregar un `UIDocument` y este componente a un GameObject de la escena, y llamar a `Configure(transport)` desde el bootstrap de plataforma después de construir el transporte. El documento genera sus controles en runtime, por lo que no necesita UXML/USS adicional.
 - La lista pública y los cambios de sala se muestran con datos devueltos por el transporte. La pantalla no declara conectividad real por sí sola: la cuenta Firebase, el gateway compatible con el target y las reglas del proyecto backend deben estar configurados.
-- Pendiente de la siguiente iteración: conectar el bootstrap Firebase de cada plataforma, añadir botón de lanzamiento que invoque el bridge de partida autoritativa, mostrar errores detallados de gateway y ejecutar pruebas de UI/flujo en Unity Editor. El lobby todavía no sustituye la verificación de compilación ni las pruebas con dos clientes.
+- El bootstrap Firebase de la escena online crea el transporte, la sesión de red y el bridge de juego. El botón de lanzamiento de anfitrión invoca la transición autoritativa de sala. La vista muestra rechazos del bridge y se oculta cuando la sala pasa a PLAYING. La verificación de compilación, UI runtime y conectividad real de dos clientes siguen pendientes.
 
 
 ## Lobby online: autenticación por credenciales y bootstrap de escena
 - `ICommonspolyCredentialAuthProvider` agrega una capacidad opcional de autenticación interactiva sin exponer contraseñas en `NetworkAuthIdentity`. `CommonspolyAuthenticatedRoomTransport.ConnectWithCredentials` valida UID esperado, correo verificado y token antes de abrir la conexión al gateway.
 - `FirebaseUnityAuthProvider` implementa el contrato con Firebase Auth email/password. La contraseña se usa únicamente durante la llamada de inicio de sesión; el formulario la limpia al enviar.
 - `FirebaseOnlineLobbyBootstrap` espera `FirebaseUnityBootstrap.CheckDependencies` y recién entonces crea los singletons Auth/Firestore, el gateway Firebase y el transporte autenticado. Se activa con el símbolo `COMMONSPOLY_FIREBASE_UNITY` y los paquetes oficiales instalados.
-- La pantalla UI Toolkit ahora incluye correo/contraseña, utiliza los IDs reales del catálogo oficial (carolina, chelsea, matsuko, moha, prafulla, temple, whina, yayo) y dispone de un botón de lanzamiento que invoca `CommonspolyNetworkGameBridge.TryLaunchOnlineRoom`. Para habilitarlo hay que asignar el bridge ya inicializado al campo `Network Game Bridge` del componente.
+- La pantalla UI Toolkit incluye correo/contraseña, utiliza los IDs reales del catálogo oficial (carolina, chelsea, matsuko, moha, prafulla, temple, whina, yayo) y dispone de un botón de lanzamiento que invoca `CommonspolyNetworkGameBridge.TryLaunchOnlineRoom`. El bootstrap de la escena crea y asigna el bridge automáticamente.
 - Este wiring no crea credenciales Firebase ni configura reglas/índices de proyecto. La cuenta debe tener correo verificado y el proyecto Firebase debe tener Auth email/password y Firestore habilitados. WebGL y desktop requieren además su configuración específica de plataforma.
 - Verificación pendiente: importar SDK, abrir proyecto en Unity 6.3, compilar con y sin `COMMONSPOLY_FIREBASE_UNITY`, ejecutar EditMode tests y probar dos clientes conectados.
 
@@ -165,4 +165,13 @@ La migración Unity prepara una capa independiente del proveedor:
 - Cuando la sala pasa a PLAYING, el documento del lobby se oculta y el HUD del tablero queda visible. Escape permite alternar nuevamente el panel online; al volver a un estado no activo se reconstruye su contenido.
 - Los adaptadores Firebase ahora están aislados en `Platforms/Firebase/Commonspoly.Platforms.Firebase.asmdef`, dependiente de Core y Presentation y condicionado por `COMMONSPOLY_FIREBASE_UNITY`. Así el código Firebase que usa UnityEngine ya no se compila dentro de la assembly Core, que conserva `noEngineReferences=true`.
 - La escena generada todavía necesita el Firebase Unity SDK, `google-services.json` / `GoogleService-Info.plist` según plataforma, proveedor Email/Password habilitado y reglas/índices publicados. La conexión realtime de dos clientes y la compilación con SDK quedan pendientes de ejecución en Unity.
-- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 276 casos; no se han ejecutado en Unity Editor.
+- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 278 casos; no se han ejecutado en Unity Editor.
+
+
+## Primer turno online: envío del invitado y resolución del anfitrión
+- `CommonspolyGameSession` conserva el modo de autoridad: cuando se ejecuta como réplica invitada, las acciones de la interfaz ya no modifican localmente el `GameState`; se traducen a intents de red enviados por `CommonspolyNetworkGameBridge.TrySendGuestAction`.
+- El botón **LANZAR DADO** y la tecla Espacio usan `UiRollActivePlayer`, por lo que ambos siguen el mismo camino. El invitado bloquea nuevas acciones mientras espera la instantánea siguiente y libera ese bloqueo recién después de aplicar el snapshot autoritativo.
+- Se conectaron también las decisiones de recurso, carta, burocracia, crowdfunding, tragedia, Ágora, rescate, omisión de rescate, referéndum y cierre de decisiones opcionales al mismo canal de acciones. `SKIP_DETENTION_RESCUE` tiene nombre de cable Firestore explícito.
+- El anfitrión procesa la cola de acciones, verifica que la acción corresponda al miembro y personaje activos, aplica las reglas existentes, confirma el documento procesado y publica una nueva versión del estado. El invitado reconstruye su tablero desde esa versión; no genera resultados de dados por su cuenta.
+- Se agregó una prueba EditMode de recorrido entre dos sesiones simuladas: snapshot inicial, envío de `ROLL_DICE` desde el botón público del invitado, recepción en la cola del anfitrión, aplicación de reglas, confirmación, publicación y aplicación de la instantánea nueva en el invitado. También se prueba el bloqueo contra doble envío y el mapeo Firestore del nuevo tipo de acción.
+- La suite pasa a 278 casos declarados. Estos son tests escritos, no ejecutados: hace falta abrir el proyecto con Unity 6.3 y ejecutar Test Runner/compilación. El test de dos sesiones usa transportes falsos y no sustituye una prueba real contra Firestore con dos clientes.
