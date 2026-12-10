@@ -63,6 +63,88 @@ namespace Commonspoly.Core.Networking
             }
         }
 
+        /// <summary>
+        /// Starts a room from WAITING to PLAYING with its complete initial match
+        /// snapshot in one allowlisted host mutation. The caller must evaluate this
+        /// builder inside a transaction against the current room document.
+        /// </summary>
+        public static bool TryBuildLaunchRoomUpdate(
+            NetworkRoomDescriptor room,
+            NetworkGameSnapshot initialSnapshot,
+            string authenticatedUid,
+            out Dictionary<string, object> fields,
+            out string rejection)
+        {
+            fields = null;
+            rejection = null;
+
+            if (!ValidateRoomAndHost(room, authenticatedUid, out rejection))
+                return false;
+            if (room.Status != NetworkRoomStatus.Waiting)
+                return Reject("ROOM_NOT_WAITING", out rejection);
+            if (room.StateVersion < 1 || room.StateVersion >= 999999)
+                return Reject("ROOM_VERSION_LIMIT_REACHED", out rejection);
+            if (initialSnapshot == null)
+                return Reject("LAUNCH_SNAPSHOT_MISSING", out rejection);
+            if (initialSnapshot.RoomId != room.RoomId ||
+                initialSnapshot.HostUid != authenticatedUid)
+                return Reject("LAUNCH_SNAPSHOT_AUTHORITY_MISMATCH", out rejection);
+            if (initialSnapshot.StateVersion != room.StateVersion + 1 ||
+                initialSnapshot.Status != NetworkRoomStatus.Playing ||
+                initialSnapshot.Round != 1 ||
+                initialSnapshot.ActivePlayerIndex != 0)
+                return Reject("INVALID_INITIAL_LAUNCH_SNAPSHOT", out rejection);
+            if (initialSnapshot.Players == null ||
+                initialSnapshot.Players.Count != 4 ||
+                initialSnapshot.Speculators == null ||
+                initialSnapshot.Speculators.Count < 1 ||
+                initialSnapshot.Speculators.Count > 3 ||
+                initialSnapshot.TileStates == null ||
+                initialSnapshot.TileStates.Count != CommonspolySnapshotMapper.TileStateCount)
+                return Reject("INCOMPLETE_INITIAL_LAUNCH_SNAPSHOT", out rejection);
+
+            var playersById = new Dictionary<string, NetworkPlayerSummary>();
+            for (int i = 0; i < initialSnapshot.Players.Count; i++)
+            {
+                NetworkPlayerSummary player = initialSnapshot.Players[i];
+                if (player == null || string.IsNullOrWhiteSpace(player.Id) ||
+                    !playersById.TryAdd(player.Id, player))
+                    return Reject("INVALID_LAUNCH_PLAYER_ROSTER", out rejection);
+            }
+
+            // Every registered room member must appear as a HUMAN in the same
+            // room order. Additional official seats may be controlled by BOTs.
+            for (int i = 0; i < room.Members.Count; i++)
+            {
+                NetworkMemberInfo member = room.Members[i];
+                NetworkPlayerSummary player;
+                if (member == null ||
+                    !playersById.TryGetValue(member.CharacterId, out player) ||
+                    player.Controller != "HUMAN")
+                    return Reject("LAUNCH_ROOM_MEMBER_NOT_HUMAN", out rejection);
+            }
+
+            for (int i = 0; i < initialSnapshot.Players.Count; i++)
+            {
+                NetworkPlayerSummary player = initialSnapshot.Players[i];
+                if (player.Controller != "HUMAN" && player.Controller != "BOT")
+                    return Reject("INVALID_LAUNCH_PLAYER_CONTROLLER", out rejection);
+            }
+
+            try
+            {
+                fields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(initialSnapshot);
+                fields["hostHeartbeatAt"] = CommonspolyFirestoreServerTimestamp.Value;
+                fields["updatedAt"] = CommonspolyFirestoreServerTimestamp.Value;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                fields = null;
+                return Reject("LAUNCH_SNAPSHOT_MAPPING_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
         public static bool TryBuildHeartbeatUpdate(
             NetworkRoomDescriptor room,
             string authenticatedUid,
