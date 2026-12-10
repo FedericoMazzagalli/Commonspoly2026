@@ -93,7 +93,8 @@ namespace Commonspoly.Presentation
 
         private void Update()
         {
-            if (State == null || State.Phase == GamePhase.GameOver || _onlineReplica) return;
+            if (State == null || State.Phase == GamePhase.GameOver ||
+                _onlineReplica || _networkLaunchPending) return;
 
             if (State.PendingAgoraVote)
                 _pendingChoice = PendingChoice.AgoraVote;
@@ -125,6 +126,81 @@ namespace Commonspoly.Presentation
                 _nextBotActionTime = Time.unscaledTime + 0.55f;
                 ProcessBotTurn();
             }
+        }
+
+        private bool _networkLaunchPending;
+
+        /// <summary>
+        /// Builds the official online match state from a waiting room and returns
+        /// its first PLAYING snapshot. The game loop is paused until Firestore
+        /// confirms the atomic room transition.
+        /// </summary>
+        public bool UiPrepareOnlineLaunch(
+            NetworkRoomDescriptor room,
+            uint seed,
+            out NetworkGameSnapshot initialSnapshot,
+            out string rejection)
+        {
+            initialSnapshot = null;
+            rejection = null;
+            if (room == null)
+            {
+                rejection = "ROOM_DESCRIPTOR_MISSING";
+                return false;
+            }
+            if (room.Status != NetworkRoomStatus.Waiting)
+            {
+                rejection = "ROOM_NOT_WAITING";
+                return false;
+            }
+
+            GameState onlineState;
+            if (!CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, seed, out onlineState, out rejection))
+                return false;
+
+            try
+            {
+                initialSnapshot = CommonspolySnapshotMapper.Create(
+                    onlineState, room, room.StateVersion + 1);
+            }
+            catch (Exception exception)
+            {
+                initialSnapshot = null;
+                rejection = "ONLINE_LAUNCH_SNAPSHOT_FAILED: " + exception.Message;
+                return false;
+            }
+
+            State = onlineState;
+            _pendingChoice = PendingChoice.None;
+            _tragedySelection.Clear();
+            _onlineReplica = false;
+            _networkLaunchPending = true;
+            _status = "Preparando partida online; esperando confirmación del servidor.";
+            _nextBotActionTime = Time.unscaledTime + 0.5f;
+            RefreshView();
+            return true;
+        }
+
+        public void UiSetNetworkLaunchPending(bool pending)
+        {
+            if (_networkLaunchPending == pending) return;
+            _networkLaunchPending = pending;
+            if (!pending)
+                _status = "Partida online iniciada.";
+            RefreshView();
+        }
+
+        public void UiRestoreNetworkLaunchState(GameState previousState)
+        {
+            if (previousState != null)
+                State = previousState;
+            _networkLaunchPending = false;
+            _onlineReplica = false;
+            _pendingChoice = PendingChoice.None;
+            _tragedySelection.Clear();
+            _status = "No se pudo iniciar la partida online. La sala sigue en espera.";
+            RefreshView();
         }
 
         private bool IsBotDecision()
