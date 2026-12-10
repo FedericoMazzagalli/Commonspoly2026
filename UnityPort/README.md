@@ -138,3 +138,11 @@ La migración Unity prepara una capa independiente del proveedor:
 - La elección automática respeta el orden de `memberUids`, priorizando miembros no marcados como desconectados.
 - Las acciones de invitados quedan ligadas a sala, UID autenticado, anfitrión vigente y ronda, siguiendo el formato de Firestore original. La versión monotónica se aplica a snapshots del anfitrión; el anfitrión es el único que puede procesar la cola.
 - `ICommonspolyRoomTransport` define las operaciones de alto nivel. `FirebaseFirestoreRoomGateway` satisface `ICommonspolyRoomGateway` cuando se activa el símbolo Firebase; cada escritura sensible se aplica mediante transacción o reglas Firestore allowlisted y queda validada también por la seguridad del backend.
+
+
+## Vestíbulo online — primera interfaz runtime
+- `Presentation/CommonspolyOnlineLobbyView.cs` agrega una pantalla UI Toolkit adaptable con inicio de sesión, alias, selección de los ocho personajes oficiales, dificultad, creación de sala pública/privada, unión por código de seis caracteres, listado de salas públicas, disponibilidad y salida.
+- La vista recibe un `ICommonspolyRoomTransport` mediante `Configure(...)`; para las funciones que dependen del UID autenticado utiliza `CommonspolyAuthenticatedRoomTransport`. No guarda contraseñas ni crea una sesión Firebase por sí misma.
+- Para mostrarla, agregar un `UIDocument` y este componente a un GameObject de la escena, y llamar a `Configure(transport)` desde el bootstrap de plataforma después de construir el transporte. El documento genera sus controles en runtime, por lo que no necesita UXML/USS adicional.
+- La lista pública y los cambios de sala se muestran con datos devueltos por el transporte. La pantalla no declara conectividad real por sí sola: la cuenta Firebase, el gateway compatible con el target y las reglas del proyecto backend deben estar configurados.
+- Pendiente de la siguiente iteración: conectar el bootstrap Firebase de cada plataforma, añadir botón de lanzamiento que invoque el bridge de partida autoritativa, mostrar errores detallados de gateway y ejecutar pruebas de UI/flujo en Unity Editor. El lobby todavía no sustituye la verificación de compilación ni las pruebas con dos clientes.
