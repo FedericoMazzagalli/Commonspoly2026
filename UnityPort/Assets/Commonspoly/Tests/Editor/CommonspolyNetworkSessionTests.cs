@@ -7,13 +7,15 @@ namespace Commonspoly.Tests
 {
     public sealed class CommonspolyNetworkSessionTests
     {
-        private sealed class FakeTransport : ICommonspolyRoomTransport
+        private sealed class FakeTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public NetworkActionEnvelope LastAction;
             public NetworkGameSnapshot PublishedSnapshot;
+            public NetworkGameSnapshot LaunchedSnapshot;
+            public bool LaunchShouldSucceed = true;
             public string JoinedRoom;
             public string JoinedRoomCode;
             public bool Connected;
@@ -25,6 +27,11 @@ namespace Commonspoly.Tests
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
             public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
+            public void LaunchRoom(NetworkGameSnapshot snapshot, Action<bool, string> completed)
+            {
+                LaunchedSnapshot = snapshot;
+                completed?.Invoke(LaunchShouldSucceed, LaunchShouldSucceed ? null : "launch rejected");
+            }
             public void JoinRoomByCode(string roomCode) { JoinedRoomCode = roomCode; }
             public void UpdateMemberSelection(string characterId, bool ready) { }
             public void SendHostHeartbeat() { }
@@ -82,6 +89,120 @@ namespace Commonspoly.Tests
             };
             for (int i = 0; i < 40; i++) snapshot.TileStates.Add("COMMON");
             return snapshot;
+        }
+
+        private static NetworkGameSnapshot CreateLaunchSnapshot(NetworkRoomDescriptor room)
+        {
+            var snapshot = new NetworkGameSnapshot
+            {
+                RoomId = room.RoomId,
+                HostUid = room.HostUid,
+                StateVersion = room.StateVersion + 1,
+                Status = NetworkRoomStatus.Playing,
+                Round = 1,
+                ActivePlayerIndex = 0,
+                Phase = "PLAYER_TURN_READY",
+                ActiveModal = "NONE",
+                WeatherMode = "AUTO",
+                WeatherIntensityPercent = 85,
+                GameResult = "NONE",
+                GameResultDetails = string.Empty,
+                TileStates = new List<string>(),
+                Players = new List<NetworkPlayerSummary>
+                {
+                    new NetworkPlayerSummary { Id = "carolina", Name = "Carolina", Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "soraya", Name = "Soraya", Controller = "HUMAN" },
+                    new NetworkPlayerSummary { Id = "matsuko", Name = "Matsuko", Controller = "BOT" },
+                    new NetworkPlayerSummary { Id = "moha", Name = "Moha", Controller = "BOT" }
+                },
+                Speculators = new List<NetworkSpeculatorSummary>
+                {
+                    new NetworkSpeculatorSummary { Id = 1, Name = "Fondo", Position = 0 }
+                }
+            };
+            for (int i = 0; i < 40; i++) snapshot.TileStates.Add("COMMON");
+            return snapshot;
+        }
+
+        [Test]
+        public void TryLaunchRoom_IsHostOnlyAndWaitsForAuthoritativeRoomDescriptor()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Waiting;
+                room.StateVersion = 5;
+                room.Round = 1;
+                session.SetRoomDescriptor(room);
+
+                bool callbackSuccess = false;
+                string callbackError = null;
+                string rejection;
+                var snapshot = CreateLaunchSnapshot(room);
+
+                Assert.IsTrue(session.TryLaunchRoom(snapshot,
+                    (success, error) => { callbackSuccess = success; callbackError = error; },
+                    out rejection), rejection);
+                Assert.IsTrue(callbackSuccess, callbackError);
+                Assert.AreSame(snapshot, transport.LaunchedSnapshot);
+                Assert.AreEqual(NetworkRoomStatus.Waiting, session.Room.Status);
+                Assert.AreEqual(5, session.Room.StateVersion);
+
+                var nextRoom = CreateRoom();
+                nextRoom.Status = NetworkRoomStatus.Playing;
+                nextRoom.StateVersion = 6;
+                nextRoom.Round = 1;
+                session.SetRoomDescriptor(nextRoom);
+                Assert.AreEqual(NetworkRoomStatus.Playing, session.Room.Status);
+                Assert.AreEqual(6, session.Room.StateVersion);
+            }
+        }
+
+        [Test]
+        public void TryLaunchRoom_RejectsGuestStaleVersionAndBackendFailure()
+        {
+            var guestTransport = new FakeTransport();
+            using (var guest = new CommonspolyNetworkSession(guestTransport))
+            {
+                guest.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Waiting;
+                room.StateVersion = 5;
+                room.Round = 1;
+                guest.SetRoomDescriptor(room);
+                string rejection;
+
+                Assert.IsFalse(guest.TryLaunchRoom(CreateLaunchSnapshot(room), null, out rejection));
+                Assert.AreEqual("HOST_ONLY_ROOM_LAUNCH", rejection);
+            }
+
+            var hostTransport = new FakeTransport { LaunchShouldSucceed = false };
+            using (var host = new CommonspolyNetworkSession(hostTransport))
+            {
+                host.Connect("host", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Waiting;
+                room.StateVersion = 5;
+                room.Round = 1;
+                host.SetRoomDescriptor(room);
+                var stale = CreateLaunchSnapshot(room);
+                stale.StateVersion++;
+                string rejection;
+
+                Assert.IsFalse(host.TryLaunchRoom(stale, null, out rejection));
+                Assert.AreEqual("INVALID_INITIAL_LAUNCH_SNAPSHOT", rejection);
+
+                bool callbackSuccess = true;
+                string callbackError = null;
+                Assert.IsTrue(host.TryLaunchRoom(CreateLaunchSnapshot(room),
+                    (success, error) => { callbackSuccess = success; callbackError = error; },
+                    out rejection), rejection);
+                Assert.IsFalse(callbackSuccess);
+                StringAssert.Contains("ROOM_LAUNCH_FAILED", callbackError);
+                Assert.AreEqual(NetworkRoomStatus.Waiting, host.Room.Status);
+            }
         }
 
         [Test]
