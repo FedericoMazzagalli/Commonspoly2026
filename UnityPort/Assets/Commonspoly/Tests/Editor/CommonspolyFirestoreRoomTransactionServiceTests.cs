@@ -117,9 +117,10 @@ namespace Commonspoly.Tests
             room.Round = 1;
             room.StateVersion = 1;
             var snapshot = CreateLaunchSnapshot(room);
+            var currentLobbySnapshot = CreateSnapshot(room);
             var runner = new FakeTransactionRunner
             {
-                RoomFields = CreateRoomDocument(room, snapshot)
+                RoomFields = CreateRoomDocument(room, currentLobbySnapshot)
             };
             var service = new CommonspolyFirestoreRoomTransactionService(runner);
             bool success = false;
@@ -144,9 +145,10 @@ namespace Commonspoly.Tests
             room.Round = 1;
             room.StateVersion = 1;
             var snapshot = CreateLaunchSnapshot(room);
+            var currentLobbySnapshot = CreateSnapshot(room);
             var runner = new FakeTransactionRunner
             {
-                RoomFields = CreateRoomDocument(room, snapshot)
+                RoomFields = CreateRoomDocument(room, currentLobbySnapshot)
             };
             var service = new CommonspolyFirestoreRoomTransactionService(runner);
             bool success = true;
