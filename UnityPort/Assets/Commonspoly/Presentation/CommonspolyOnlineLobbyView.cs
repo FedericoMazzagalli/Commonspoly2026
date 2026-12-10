@@ -21,7 +21,7 @@ namespace Commonspoly.Presentation
         private UIDocument _document;
         private ICommonspolyRoomTransport _transport;
         private CommonspolyAuthenticatedRoomTransport _authenticatedTransport;
-        private TextField _aliasField;
+        private TextField _emailField;\n        private TextField _passwordField;\n        private TextField _aliasField;
         private TextField _roomCodeField;
         private DropdownField _characterField;
         private DropdownField _difficultyField;
@@ -112,6 +112,15 @@ namespace Commonspoly.Presentation
             scroll.Add(header);
 
             var account = MakePanel();
+            account.Add(MakeLabel("CUENTA", 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _emailField = new TextField("Correo electrónico");
+            _emailField.value = string.Empty;
+            account.Add(_emailField);
+            _passwordField = new TextField("Contraseña") { isPasswordField = true };
+            account.Add(_passwordField);
+            account.Add(MakeLabel("Se requiere una cuenta con correo verificado.", 11, false,
+                new Color(0.68f, 0.75f, 0.78f)));
+
             account.Add(MakeLabel("TU PARTICIPANTE", 15, true, new Color(0.95f, 0.72f, 0.22f)));
             _aliasField = new TextField("Alias");
             _aliasField.value = "Participante";
@@ -136,8 +145,18 @@ namespace Commonspoly.Presentation
 
             var connect = MakeButton("INICIAR SESIÓN", () =>
             {
-                if (_transport == null) { SetStatus("Falta configurar el transporte de red."); return; }
-                try { _transport.Connect(); SetStatus("Conectando y verificando la cuenta…"); }
+                if (_authenticatedTransport == null)
+                {
+                    SetStatus("Falta configurar el transporte autenticado.");
+                    return;
+                }
+                try
+                {
+                    _authenticatedTransport.ConnectWithCredentials(
+                        _emailField.value, _passwordField.value);
+                    _passwordField.value = string.Empty;
+                    SetStatus("Autenticando y verificando el correo…");
+                }
                 catch (Exception ex) { ReportError(ex.Message); }
             }, true);
             account.Add(connect);
