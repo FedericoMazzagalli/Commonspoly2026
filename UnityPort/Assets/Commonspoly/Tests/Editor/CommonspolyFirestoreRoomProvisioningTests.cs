@@ -233,6 +233,24 @@ namespace Commonspoly.Tests
             Assert.IsFalse(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
                 room, 123u, out state, out rejection));
             Assert.AreEqual("ROOM_NOT_WAITING", rejection);
+
+            room = WaitingRoom();
+            room.Difficulty = "UNKNOWN";
+            Assert.IsFalse(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 123u, out state, out rejection));
+            Assert.AreEqual("INVALID_ROOM_DIFFICULTY", rejection);
+
+            room = WaitingRoom();
+            room.StateVersion = 0;
+            Assert.IsFalse(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 123u, out state, out rejection));
+            Assert.AreEqual("INVALID_INITIAL_ROOM_STATE", rejection);
+
+            room = WaitingRoom();
+            room.RoomCode = "ZZZZZZ";
+            Assert.IsFalse(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 123u, out state, out rejection));
+            Assert.AreEqual("INVALID_ROOM_ID_OR_CODE", rejection);
         }
 
     }
