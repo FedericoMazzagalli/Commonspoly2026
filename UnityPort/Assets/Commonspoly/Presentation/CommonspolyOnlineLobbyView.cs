@@ -16,12 +16,15 @@ namespace Commonspoly.Presentation
     {
         [SerializeField] private string defaultCharacterId = "carolina";
         [SerializeField] private string defaultDifficulty = "EN_TRANSICION";
-        [SerializeField] private bool createPublicRooms = true;\n        [SerializeField] private CommonspolyNetworkGameBridge networkGameBridge;
+        [SerializeField] private bool createPublicRooms = true;
+        [SerializeField] private CommonspolyNetworkGameBridge networkGameBridge;
 
         private UIDocument _document;
         private ICommonspolyRoomTransport _transport;
         private CommonspolyAuthenticatedRoomTransport _authenticatedTransport;
-        private TextField _emailField;\n        private TextField _passwordField;\n        private TextField _aliasField;
+        private TextField _emailField;
+        private TextField _passwordField;
+        private TextField _aliasField;
         private TextField _roomCodeField;
         private DropdownField _characterField;
         private DropdownField _difficultyField;
@@ -34,7 +37,8 @@ namespace Commonspoly.Presentation
         private Button _joinButton;
         private Button _refreshButton;
         private Button _readyButton;
-        private Button _leaveButton;\n        private Button _launchButton;
+        private Button _leaveButton;
+        private Button _launchButton;
         private string _selectedCharacterId;
         private NetworkRoomDescriptor _currentRoom;
         private bool _ready;
