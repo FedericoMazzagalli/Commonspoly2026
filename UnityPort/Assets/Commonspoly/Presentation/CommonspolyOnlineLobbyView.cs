@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Commonspoly.Core.Networking;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Commonspoly.Presentation
@@ -430,7 +431,7 @@ namespace Commonspoly.Presentation
         private void Update()
         {
             if (_currentRoom == null || _currentRoom.Status != NetworkRoomStatus.Playing ||
-                _document == null || !Input.GetKeyDown(KeyCode.Escape))
+                _document == null || (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame))
                 return;
 
             _document.enabled = !_document.enabled;
