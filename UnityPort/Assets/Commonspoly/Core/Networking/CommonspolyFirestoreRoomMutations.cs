@@ -108,8 +108,9 @@ namespace Commonspoly.Core.Networking
             {
                 NetworkPlayerSummary player = initialSnapshot.Players[i];
                 if (player == null || string.IsNullOrWhiteSpace(player.Id) ||
-                    !playersById.TryAdd(player.Id, player))
+                    playersById.ContainsKey(player.Id))
                     return Reject("INVALID_LAUNCH_PLAYER_ROSTER", out rejection);
+                playersById.Add(player.Id, player);
             }
 
             // Every registered room member must appear as a HUMAN in the same
