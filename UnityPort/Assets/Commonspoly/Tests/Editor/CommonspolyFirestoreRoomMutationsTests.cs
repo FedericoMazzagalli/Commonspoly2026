@@ -119,6 +119,24 @@ namespace Commonspoly.Tests
             Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
                 room, snapshot, "host", out fields, out rejection));
             Assert.AreEqual("LAUNCH_ROOM_MEMBER_NOT_HUMAN", rejection);
+
+            snapshot = LaunchSnapshot(room);
+            snapshot.Phase = "SETUP";
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("INVALID_INITIAL_LAUNCH_SNAPSHOT", rejection);
+
+            snapshot = LaunchSnapshot(room);
+            snapshot.Players[2].Id = "invented_character";
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("INVALID_LAUNCH_PLAYER_ROSTER", rejection);
+
+            snapshot = LaunchSnapshot(room);
+            snapshot.Players[2].Controller = "HUMAN";
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildLaunchRoomUpdate(
+                room, snapshot, "host", out fields, out rejection));
+            Assert.AreEqual("LAUNCH_HUMAN_COUNT_MISMATCH", rejection);
         }
 
         [Test]
