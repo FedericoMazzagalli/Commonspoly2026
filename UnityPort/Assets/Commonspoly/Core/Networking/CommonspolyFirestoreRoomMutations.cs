@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Commonspoly.Core.Data;
-using Commonspoly.Core.Data;
 
 namespace Commonspoly.Core.Networking
 {
@@ -107,19 +106,29 @@ namespace Commonspoly.Core.Networking
                 initialSnapshot.TileStates.Count != CommonspolySnapshotMapper.TileStateCount)
                 return Reject("INCOMPLETE_INITIAL_LAUNCH_SNAPSHOT", out rejection);
 
+            List<Commonspoly.Core.Domain.PlayerState> officialCharacters =
+                OfficialCharacterCatalog.CreateCharacters();
             var playersById = new Dictionary<string, NetworkPlayerSummary>();
+            int humanCount = 0;
             for (int i = 0; i < initialSnapshot.Players.Count; i++)
             {
                 NetworkPlayerSummary player = initialSnapshot.Players[i];
                 if (player == null || string.IsNullOrWhiteSpace(player.Id) ||
                     playersById.ContainsKey(player.Id) ||
-                    !OfficialCharacterCatalog.CreateCharacters().Exists(character => character.Id == player.Id))
+                    !officialCharacters.Exists(character => character.Id == player.Id))
                     return Reject("INVALID_LAUNCH_PLAYER_ROSTER", out rejection);
+                if (player.Controller == "HUMAN")
+                    humanCount++;
+                else if (player.Controller != "BOT")
+                    return Reject("INVALID_LAUNCH_PLAYER_CONTROLLER", out rejection);
                 playersById.Add(player.Id, player);
             }
 
             // Every registered room member must appear as a HUMAN in the same
-            // room order. Additional official seats may be controlled by BOTs.
+            // room order; no unregistered human seats may be added.
+            if (humanCount != room.Members.Count)
+                return Reject("LAUNCH_HUMAN_COUNT_MISMATCH", out rejection);
+
             for (int i = 0; i < room.Members.Count; i++)
             {
                 NetworkMemberInfo member = room.Members[i];
@@ -130,12 +139,17 @@ namespace Commonspoly.Core.Networking
                     return Reject("LAUNCH_ROOM_MEMBER_NOT_HUMAN", out rejection);
             }
 
-            for (int i = 0; i < initialSnapshot.Players.Count; i++)
+            for (int i = 0; i < initialSnapshot.TileStates.Count; i++)
             {
-                NetworkPlayerSummary player = initialSnapshot.Players[i];
-                if (player.Controller != "HUMAN" && player.Controller != "BOT")
-                    return Reject("INVALID_LAUNCH_PLAYER_CONTROLLER", out rejection);
+                string tileState = initialSnapshot.TileStates[i];
+                if (tileState != "PRIVATE" && tileState != "PUBLIC" &&
+                    tileState != "COMMON" && tileState != "NONE")
+                    return Reject("INVALID_LAUNCH_TILE_STATE", out rejection);
             }
+
+            for (int i = 0; i < initialSnapshot.Speculators.Count; i++)
+                if (initialSnapshot.Speculators[i] == null)
+                    return Reject("INVALID_LAUNCH_SPECULATOR", out rejection);
 
             try
             {
