@@ -1,0 +1,19 @@
+{
+  "name": "Commonspoly.Platforms.Firebase",
+  "rootNamespace": "Commonspoly.Platforms.Firebase",
+  "references": [
+    "Commonspoly.Core",
+    "Commonspoly.Presentation"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "COMMONSPOLY_FIREBASE_UNITY"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
