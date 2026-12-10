@@ -184,13 +184,13 @@ namespace Commonspoly.Core.Networking
 
             try
             {
+                LastError = null;
                 launchTransport.LaunchRoom(initialSnapshot, (success, error) =>
                 {
                     LastError = success ? null :
                         ("ROOM_LAUNCH_FAILED: " + (error ?? "FIRESTORE_TRANSACTION_REJECTED"));
                     completed?.Invoke(success, success ? null : LastError);
                 });
-                LastError = null;
                 return true;
             }
             catch (Exception exception)
