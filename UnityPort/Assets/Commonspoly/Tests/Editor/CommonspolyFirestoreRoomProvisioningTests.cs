@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Commonspoly.Core.Domain;
 using Commonspoly.Core.Networking;
 using NUnit.Framework;
 
@@ -177,5 +178,62 @@ namespace Commonspoly.Tests
                 room, 77u, out fields, out rejection));
             Assert.AreEqual("INVALID_ROOM_DIFFICULTY", rejection);
         }
+        [Test]
+        public void OnlineLaunchState_FillsFourOfficialSeatsWithMembersThenBots()
+        {
+            var room = WaitingRoom();
+            room.MemberUids.Add("guest");
+            room.Members.Add(new NetworkMemberInfo
+            {
+                Uid = "guest",
+                DisplayAlias = "Guest",
+                CharacterId = "chelsea",
+                Ready = false,
+                IsHost = false
+            });
+
+            GameState state;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 123u, out state, out rejection), rejection);
+
+            Assert.AreEqual(GameMode.OnlineMultiplayer, state.Mode);
+            Assert.AreEqual(4, state.Players.Count);
+            Assert.AreEqual(2, state.Speculators.Count);
+            Assert.AreEqual(ControllerType.Human, state.Players[0].Controller);
+            Assert.AreEqual("carolina", state.Players[0].Id);
+            Assert.AreEqual(ControllerType.Human, state.Players[1].Controller);
+            Assert.AreEqual("chelsea", state.Players[1].Id);
+            Assert.AreEqual(ControllerType.Bot, state.Players[2].Controller);
+            Assert.AreEqual(ControllerType.Bot, state.Players[3].Controller);
+            Assert.AreEqual(1, state.Round);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, state.Phase);
+        }
+
+        [Test]
+        public void OnlineLaunchState_RejectsDuplicateRoomCharactersAndInvalidRoomStatus()
+        {
+            var room = WaitingRoom();
+            room.MemberUids.Add("guest");
+            room.Members.Add(new NetworkMemberInfo
+            {
+                Uid = "guest",
+                DisplayAlias = "Guest",
+                CharacterId = "carolina"
+            });
+
+            GameState state;
+            string rejection;
+            Assert.IsFalse(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 123u, out state, out rejection));
+            Assert.AreEqual("INVALID_ROOM_MEMBER_ROSTER", rejection);
+
+            room = WaitingRoom();
+            room.Status = NetworkRoomStatus.Playing;
+            Assert.IsFalse(CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 123u, out state, out rejection));
+            Assert.AreEqual("ROOM_NOT_WAITING", rejection);
+        }
+
     }
 }
