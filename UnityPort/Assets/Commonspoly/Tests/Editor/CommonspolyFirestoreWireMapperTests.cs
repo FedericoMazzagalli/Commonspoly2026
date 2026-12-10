@@ -450,6 +450,29 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void SkipDetentionRescueAction_RoundTripsThroughFirestoreWireName()
+        {
+            Assert.AreEqual("SKIP_DETENTION_RESCUE",
+                CommonspolyFirestoreWireMapper.ActionKindToWire(
+                    NetworkActionKind.SkipDetentionRescue));
+
+            var fields = new Dictionary<string, object>
+            {
+                { "actionType", "SKIP_DETENTION_RESCUE" },
+                { "uid", "guest-1" },
+                { "hostUid", "host-1" },
+                { "displayAlias", "Invitada" },
+                { "payloadText", "" },
+                { "targetRound", 2 },
+                { "processed", false }
+            };
+            var action = CommonspolyFirestoreWireMapper.FromActionFields("action-43", fields);
+
+            Assert.AreEqual(NetworkActionKind.SkipDetentionRescue, action.Kind);
+            Assert.AreEqual("action-43", action.ActionId);
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
