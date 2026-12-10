@@ -149,7 +149,19 @@ namespace Commonspoly.Presentation
             _characterField.RegisterValueChangedCallback(evt =>
             {
                 int index = Array.IndexOf(CharacterNames, evt.newValue);
-                if (index >= 0) _selectedCharacterId = CharacterIds[index];
+                if (index < 0) return;
+                _selectedCharacterId = CharacterIds[index];
+
+                if (_currentRoom != null && _currentRoom.Status == NetworkRoomStatus.Waiting &&
+                    _networkSession != null)
+                {
+                    string rejection;
+                    if (!_networkSession.TryUpdateMemberSelection(
+                        _selectedCharacterId, _ready, out rejection))
+                        ReportError(rejection ?? "CHARACTER_SELECTION_REJECTED");
+                    else
+                        SetStatus("Selección de personaje enviada; esperando confirmación de la sala.");
+                }
             });
             account.Add(_characterField);
 
