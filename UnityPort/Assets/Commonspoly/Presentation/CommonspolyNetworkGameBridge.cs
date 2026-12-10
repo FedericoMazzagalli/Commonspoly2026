@@ -43,6 +43,7 @@ namespace Commonspoly.Presentation
 
             _network = network;
             _game = game;
+            _game.UiSetNetworkBridge(this);
             _network.RoomChanged += HandleRoomChanged;
             _network.ConnectionChanged += HandleConnectionChanged;
             _network.PendingActionsReceived += EnqueueActions;
@@ -659,6 +660,7 @@ namespace Commonspoly.Presentation
             _hostRecoveryFailureReported = false;
             _hostRecoveryRoomKey = null;
             _game?.UiSetNetworkReplica(false);
+            _game?.UiSetNetworkBridge(null);
             _network = null;
             _game = null;
             _subscribedRoomKey = null;
