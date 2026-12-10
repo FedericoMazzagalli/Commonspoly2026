@@ -51,7 +51,7 @@ namespace Commonspoly.Core.Networking
     /// binds every guest action to the authenticated UID before reaching a gateway.
     /// The gateway is injected so no Firebase SDK leaks into the game domain.
     /// </summary>
-    public sealed class CommonspolyAuthenticatedRoomTransport : ICommonspolyRoomTransport, IDisposable
+    public sealed class CommonspolyAuthenticatedRoomTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport, IDisposable
     {
         private readonly ICommonspolyAuthProvider _auth;
         private readonly ICommonspolyRoomGateway _gateway;
@@ -207,6 +207,25 @@ namespace Commonspoly.Core.Networking
             if (action.PayloadJson != null && action.PayloadJson.Length > 180)
                 throw new ArgumentException("ACTION_PAYLOAD_TOO_LARGE", nameof(action));
             _gateway.SendAction(action);
+        }
+
+        public void LaunchRoom(
+            NetworkGameSnapshot initialSnapshot,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            if (initialSnapshot == null)
+                throw new ArgumentNullException(nameof(initialSnapshot));
+            if (initialSnapshot.RoomId != _activeRoomId ||
+                initialSnapshot.HostUid != _identity.Uid ||
+                initialSnapshot.Status != NetworkRoomStatus.Playing)
+                throw new InvalidOperationException("INVALID_ROOM_LAUNCH_SNAPSHOT");
+
+            var launchGateway = _gateway as ICommonspolyRoomLaunchGateway;
+            if (launchGateway == null)
+                throw new NotSupportedException("ROOM_LAUNCH_NOT_SUPPORTED_BY_GATEWAY");
+
+            launchGateway.LaunchRoom(initialSnapshot, completed);
         }
 
         public void SendHostHeartbeat()
