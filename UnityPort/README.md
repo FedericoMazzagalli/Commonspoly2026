@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **272 casos NUnit declarados** (incluye los 9 casos parametrizados) (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **276 casos NUnit declarados** (incluye los 9 casos parametrizados) (incluye los casos de networking, ciclo de vida de salas y compatibilidad del esquema Firestore). Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
@@ -155,3 +155,14 @@ La migración Unity prepara una capa independiente del proveedor:
 - La pantalla UI Toolkit ahora incluye correo/contraseña, utiliza los IDs reales del catálogo oficial (carolina, chelsea, matsuko, moha, prafulla, temple, whina, yayo) y dispone de un botón de lanzamiento que invoca `CommonspolyNetworkGameBridge.TryLaunchOnlineRoom`. Para habilitarlo hay que asignar el bridge ya inicializado al campo `Network Game Bridge` del componente.
 - Este wiring no crea credenciales Firebase ni configura reglas/índices de proyecto. La cuenta debe tener correo verificado y el proyecto Firebase debe tener Auth email/password y Firestore habilitados. WebGL y desktop requieren además su configuración específica de plataforma.
 - Verificación pendiente: importar SDK, abrir proyecto en Unity 6.3, compilar con y sin `COMMONSPOLY_FIREBASE_UNITY`, ejecutar EditMode tests y probar dos clientes conectados.
+
+
+## Escena online y cableado de sesiones
+- En Unity Editor, ejecutar **Commonspoly → Online → Create Online Lobby Scene**. El generador crea `Assets/Scenes/CommonspolyOnline.unity` con dos UIDocuments independientes: HUD del tablero y panel del lobby; incorpora el bootstrap Firebase si su assembly está habilitado.
+- `FirebaseOnlineLobbyBootstrap` espera a que `CommonspolyGameSession.Start()` haya creado el estado inicial, verifica dependencias Firebase y crea el transporte autenticado, `CommonspolyNetworkSession` y `CommonspolyNetworkGameBridge`. El bridge se agrega al GameObject de la sesión de juego y se inicializa antes de configurar la vista del lobby.
+- La vista ya no crea/unifica salas directamente desde el gateway: creación, unión por código, unión desde listado público y selección de personaje se canalizan a través de `CommonspolyNetworkSession`, que valida identidad local, estado de conexión y descriptor recibido del servidor.
+- `AdoptAuthenticatedConnection` permite que la sesión de red adopte una autenticación interactiva ya completada sin pedir un segundo inicio de sesión. Las operaciones de unión autenticada conservan la verificación de UID y código de sala.
+- Cuando la sala pasa a PLAYING, el documento del lobby se oculta y el HUD del tablero queda visible. Escape permite alternar nuevamente el panel online; al volver a un estado no activo se reconstruye su contenido.
+- Los adaptadores Firebase ahora están aislados en `Platforms/Firebase/Commonspoly.Platforms.Firebase.asmdef`, dependiente de Core y Presentation y condicionado por `COMMONSPOLY_FIREBASE_UNITY`. Así el código Firebase que usa UnityEngine ya no se compila dentro de la assembly Core, que conserva `noEngineReferences=true`.
+- La escena generada todavía necesita el Firebase Unity SDK, `google-services.json` / `GoogleService-Info.plist` según plataforma, proveedor Email/Password habilitado y reglas/índices publicados. La conexión realtime de dos clientes y la compilación con SDK quedan pendientes de ejecución en Unity.
+- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 276 casos; no se han ejecutado en Unity Editor.
