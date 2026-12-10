@@ -7,9 +7,6 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
-#if COMMONSPOLY_FIREBASE_UNITY
-using Commonspoly.Platforms.Firebase;
-#endif
 
 namespace Commonspoly.Editor
 {
@@ -45,13 +42,14 @@ namespace Commonspoly.Editor
             lobbyDocument.sortingOrder = 30;
             lobbyDocument.enabled = true;
             lobbyRoot.AddComponent<CommonspolyOnlineLobbyView>();
-#if COMMONSPOLY_FIREBASE_UNITY
-            lobbyRoot.AddComponent<FirebaseOnlineLobbyBootstrap>();
-#else
-            Debug.LogWarning(
-                "COMMONSPOLY_FIREBASE_UNITY is not defined. The online lobby UI will be created, " +
-                "but authentication and Firestore bootstrap will remain unavailable.");
-#endif
+            System.Type firebaseBootstrapType = System.Type.GetType(
+                "Commonspoly.Platforms.Firebase.FirebaseOnlineLobbyBootstrap, Commonspoly.Platforms.Firebase");
+            if (firebaseBootstrapType != null)
+                lobbyRoot.AddComponent(firebaseBootstrapType);
+            else
+                Debug.LogWarning(
+                    "Firebase bootstrap assembly is unavailable. Import Firebase Unity SDK and define " +
+                    "COMMONSPOLY_FIREBASE_UNITY before regenerating this scene.");
 
             CreateCameraAndLighting();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -60,12 +58,9 @@ namespace Commonspoly.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            string firebaseMessage =
-#if COMMONSPOLY_FIREBASE_UNITY
-                "Firebase bootstrap included. Configure Firebase App/Auth/Firestore and verified email accounts.";
-#else
-                "Firebase bootstrap was not included. Install Firebase Unity SDK and define COMMONSPOLY_FIREBASE_UNITY to enable it.";
-#endif
+            string firebaseMessage = firebaseBootstrapType != null
+                ? "Firebase bootstrap included. Configure Firebase App/Auth/Firestore and verified email accounts."
+                : "Firebase bootstrap was not included. Install Firebase Unity SDK and define COMMONSPOLY_FIREBASE_UNITY to enable it.";
 
             EditorUtility.DisplayDialog(
                 "Commonspoly Online",
