@@ -37,6 +37,7 @@ namespace Commonspoly.Core.Networking
         OpenNeighborhoodDecision,
         NeighborhoodVote,
         CloseModal,
+        SkipDetentionRescue,
         RescuePlayer,
         ReclaimSeat,
         Chat
