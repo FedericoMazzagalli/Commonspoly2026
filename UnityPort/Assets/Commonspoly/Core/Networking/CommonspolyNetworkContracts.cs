@@ -194,6 +194,25 @@ namespace Commonspoly.Core.Networking
         public long CreatedAtUnixMilliseconds;
     }
 
+    /// <summary>
+    /// Optional launch capability kept separate from the base room transport so
+    /// non-Firebase/test transports can opt in without fake implementations.
+    /// Completion fires after the backend transaction has committed or failed.
+    /// </summary>
+    public interface ICommonspolyRoomLaunchGateway
+    {
+        void LaunchRoom(
+            NetworkGameSnapshot initialSnapshot,
+            Action<bool, string> completed);
+    }
+
+    public interface ICommonspolyRoomLaunchTransport
+    {
+        void LaunchRoom(
+            NetworkGameSnapshot initialSnapshot,
+            Action<bool, string> completed);
+    }
+
     public interface ICommonspolyRoomTransport : ICommonspolyTransport
     {
         // Emitted only after the authenticated transport validates membership and room identity.
