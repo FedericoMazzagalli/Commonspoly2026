@@ -477,6 +477,7 @@ service cloud.firestore {
           'OPEN_NEIGHBORHOOD_DECISION',
           'NEIGHBORHOOD_VOTE',
           'CLOSE_MODAL',
+          'SKIP_DETENTION_RESCUE',
           'RESCUE_PLAYER',
           'RECLAIM_SEAT',
           'CHAT'
