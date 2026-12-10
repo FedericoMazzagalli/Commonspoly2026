@@ -154,6 +154,8 @@ namespace Commonspoly.Presentation
 
             _difficultyField = new DropdownField("Dificultad",
                 new List<string> { "En transición", "Comúnlandia", "Mad Max" }, 0);
+            _difficultyField.index = defaultDifficulty == "COMUNLANDIA" ? 1 :
+                defaultDifficulty == "MAD_MAX" ? 2 : 0;
             account.Add(_difficultyField);
             _publicToggle = new Toggle("Publicar sala en el listado") { value = createPublicRooms };
             account.Add(_publicToggle);
@@ -332,7 +334,7 @@ namespace Commonspoly.Presentation
                 {
                     try
                     {
-                        string rejection;
+                        string rejection = null;
                         if (_networkSession == null || _authenticatedTransport == null ||
                             _authenticatedTransport.Identity == null ||
                             !_networkSession.JoinRoomAuthenticated(
@@ -404,12 +406,39 @@ namespace Commonspoly.Presentation
         private void OnRoomDescriptorReceived(NetworkRoomDescriptor room)
         {
             _currentRoom = room;
-            RenderRoom(room);
-            SetStatus(room.Status == NetworkRoomStatus.Waiting
-                ? "Sala conectada · esperando participantes."
-                : "Sala conectada · partida en curso.");
+            if (room.Status == NetworkRoomStatus.Playing)
+            {
+                SetStatus("Partida iniciada · presioná Escape para volver al vestíbulo.");
+                if (_document != null) _document.enabled = false;
+            }
+            else
+            {
+                if (_document != null && !_document.enabled)
+                {
+                    _document.enabled = true;
+                    BuildInterface();
+                }
+                RenderRoom(room);
+                SetStatus(room.Status == NetworkRoomStatus.Waiting
+                    ? "Sala conectada · esperando participantes."
+                    : "Partida finalizada.");
+            }
             RoomDescriptorChanged?.Invoke(room);
             RefreshButtonStates();
+        }
+
+        private void Update()
+        {
+            if (_currentRoom == null || _currentRoom.Status != NetworkRoomStatus.Playing ||
+                _document == null || !Input.GetKeyDown(KeyCode.Escape))
+                return;
+
+            _document.enabled = !_document.enabled;
+            if (_document.enabled)
+            {
+                BuildInterface();
+                SetStatus("Partida en curso · Escape oculta este panel.");
+            }
         }
 
         private void RenderRoom(NetworkRoomDescriptor room)
