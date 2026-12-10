@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using Commonspoly.Core.Networking;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Commonspoly.Presentation
+{
+    /// <summary>
+    /// Runtime UI Toolkit lobby. Inject an authenticated room transport before
+    /// showing the document. The transport owns authentication and backend writes;
+    /// this view only collects player intent and renders authoritative room data.
+    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class CommonspolyOnlineLobbyView : MonoBehaviour
+    {
+        [SerializeField] private string defaultCharacterId = "marcos";
+        [SerializeField] private string defaultDifficulty = "EN_TRANSICION";
+        [SerializeField] private bool createPublicRooms = true;
+
+        private UIDocument _document;
+        private ICommonspolyRoomTransport _transport;
+        private CommonspolyAuthenticatedRoomTransport _authenticatedTransport;
+        private TextField _aliasField;
+        private TextField _roomCodeField;
+        private DropdownField _characterField;
+        private DropdownField _difficultyField;
+        private Toggle _publicToggle;
+        private Label _status;
+        private VisualElement _roomList;
+        private VisualElement _memberList;
+        private Label _roomCodeLabel;
+        private Button _createButton;
+        private Button _joinButton;
+        private Button _refreshButton;
+        private Button _readyButton;
+        private Button _leaveButton;
+        private string _selectedCharacterId;
+        private NetworkRoomDescriptor _currentRoom;
+        private bool _ready;
+
+        private static readonly string[] CharacterIds =
+        {
+            "marcos", "sofia", "soraya", "lucia", "malik", "noelia", "tatu", "zillow"
+        };
+
+        private static readonly string[] CharacterNames =
+        {
+            "Marcos", "Sofía", "Soraya", "Lucía", "Malik", "Noelia", "Tatu", "Zillow"
+        };
+
+        public event Action<NetworkRoomDescriptor> RoomDescriptorChanged;
+        public event Action<string> LobbyError;
+
+        public void Configure(ICommonspolyRoomTransport transport)
+        {
+            if (_transport != null)
+            {
+                _transport.ConnectionStateChanged -= OnConnectionStateChanged;
+                _transport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
+            }
+
+            _transport = transport ?? throw new ArgumentNullException(nameof(transport));
+            _authenticatedTransport = transport as CommonspolyAuthenticatedRoomTransport;
+            _transport.ConnectionStateChanged += OnConnectionStateChanged;
+            _transport.RoomDescriptorReceived += OnRoomDescriptorReceived;
+            SetStatus("Conectá tu cuenta para entrar al vestíbulo.");
+            RefreshButtonStates();
+        }
+
+        private void Awake()
+        {
+            _document = GetComponent<UIDocument>();
+            BuildInterface();
+        }
+
+        private void OnEnable()
+        {
+            if (_document == null) _document = GetComponent<UIDocument>();
+            if (_document != null && _document.rootVisualElement.childCount == 0)
+                BuildInterface();
+        }
+
+        private void OnDestroy()
+        {
+            if (_transport == null) return;
+            _transport.ConnectionStateChanged -= OnConnectionStateChanged;
+            _transport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
+        }
+
+        private void BuildInterface()
+        {
+            if (_document == null) return;
+            VisualElement root = _document.rootVisualElement;
+            root.Clear();
+            root.style.flexGrow = 1;
+            root.style.backgroundColor = new Color(0.055f, 0.075f, 0.09f);
+            root.style.paddingLeft = 22;
+            root.style.paddingRight = 22;
+            root.style.paddingTop = 18;
+            root.style.paddingBottom = 18;
+
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            root.Add(scroll);
+
+            var header = new VisualElement();
+            header.style.marginBottom = 16;
+            header.Add(MakeLabel("COMMONSPOLY", 30, true, new Color(0.95f, 0.72f, 0.22f)));
+            header.Add(MakeLabel("VESTÍBULO ONLINE · JUGAR EN COMUNIDAD", 12, true, Color.white));
+            header.Add(MakeLabel("Creá una sala, compartí el código o sumate a una partida pública.", 13, false, new Color(0.68f, 0.75f, 0.78f)));
+            scroll.Add(header);
+
+            var account = MakePanel();
+            account.Add(MakeLabel("TU PARTICIPANTE", 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _aliasField = new TextField("Alias");
+            _aliasField.value = "Participante";
+            account.Add(_aliasField);
+
+            _characterField = new DropdownField("Personaje", new List<string>(CharacterNames), 0);
+            int defaultIndex = Array.IndexOf(CharacterIds, defaultCharacterId);
+            _characterField.index = Mathf.Max(0, defaultIndex);
+            _selectedCharacterId = CharacterIds[_characterField.index];
+            _characterField.RegisterValueChangedCallback(evt =>
+            {
+                int index = Array.IndexOf(CharacterNames, evt.newValue);
+                if (index >= 0) _selectedCharacterId = CharacterIds[index];
+            });
+            account.Add(_characterField);
+
+            _difficultyField = new DropdownField("Dificultad",
+                new List<string> { "En transición", "Comúnlandia", "Mad Max" }, 0);
+            account.Add(_difficultyField);
+            _publicToggle = new Toggle("Publicar sala en el listado") { value = createPublicRooms };
+            account.Add(_publicToggle);
+
+            var connect = MakeButton("INICIAR SESIÓN", () =>
+            {
+                if (_transport == null) { SetStatus("Falta configurar el transporte de red."); return; }
+                try { _transport.Connect(); SetStatus("Conectando y verificando la cuenta…"); }
+                catch (Exception ex) { ReportError(ex.Message); }
+            }, true);
+            account.Add(connect);
+            scroll.Add(account);
+
+            var actions = new VisualElement();
+            actions.style.flexDirection = FlexDirection.Row;
+            actions.style.flexWrap = Wrap.Wrap;
+            actions.style.marginTop = 12;
+            actions.style.marginBottom = 12;
+
+            _createButton = MakeButton("CREAR SALA", CreateRoom, true);
+            actions.Add(_createButton);
+
+            var joinPanel = MakePanel();
+            joinPanel.style.flexGrow = 1;
+            joinPanel.style.minWidth = 240;
+            joinPanel.Add(MakeLabel("UNIRSE CON CÓDIGO", 14, true, Color.white));
+            _roomCodeField = new TextField("Código de 6 caracteres");
+            _roomCodeField.maxLength = 6;
+            joinPanel.Add(_roomCodeField);
+            _joinButton = MakeButton("UNIRME", JoinByCode, false);
+            joinPanel.Add(_joinButton);
+            actions.Add(joinPanel);
+            scroll.Add(actions);
+
+            var rooms = MakePanel();
+            rooms.Add(MakeLabel("SALAS PÚBLICAS", 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _refreshButton = MakeButton("ACTUALIZAR LISTA", RefreshPublicRooms, false);
+            rooms.Add(_refreshButton);
+            _roomList = new VisualElement();
+            rooms.Add(_roomList);
+            scroll.Add(rooms);
+
+            var current = MakePanel();
+            current.style.marginTop = 12;
+            current.Add(MakeLabel("TU SALA", 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _roomCodeLabel = MakeLabel("Todavía no estás en una sala.", 18, true, Color.white);
+            current.Add(_roomCodeLabel);
+            _memberList = new VisualElement();
+            current.Add(_memberList);
+            _readyButton = MakeButton("CAMBIAR DISPONIBILIDAD", ToggleReady, false);
+            _leaveButton = MakeButton("SALIR DE LA SALA", LeaveRoom, false);
+            current.Add(_readyButton);
+            current.Add(_leaveButton);
+            scroll.Add(current);
+
+            _status = MakeLabel("Desconectado · iniciá sesión para continuar.", 13, true, new Color(0.55f, 0.86f, 0.67f));
+            _status.style.marginTop = 14;
+            scroll.Add(_status);
+            RefreshButtonStates();
+        }
+
+        private void CreateRoom()
+        {
+            try
+            {
+                if (_authenticatedTransport == null || !_authenticatedTransport.IsAuthenticated)
+                {
+                    SetStatus("Primero iniciá sesión con una cuenta verificada.");
+                    return;
+                }
+
+                string difficulty = DifficultyValue(_difficultyField.value);
+                NetworkRoomDescriptor room = CommonspolyFirestoreRoomProvisioning.CreateWaitingRoomDescriptor(
+                    _authenticatedTransport.Identity.Uid,
+                    _aliasField.value,
+                    _selectedCharacterId,
+                    difficulty,
+                    "EXPANDED",
+                    4,
+                    _publicToggle.value);
+
+                _transport.CreateRoom(room);
+                _currentRoom = room;
+                RenderRoom(room);
+                SetStatus("Sala creada. Compartí el código para invitar a otras personas.");
+                RoomDescriptorChanged?.Invoke(room);
+            }
+            catch (Exception ex) { ReportError(ex.Message); }
+        }
+
+        private void JoinByCode()
+        {
+            try
+            {
+                if (_transport == null) { SetStatus("Configurá primero el transporte."); return; }
+                _transport.JoinRoomByCode((_roomCodeField.value ?? string.Empty).Trim().ToUpperInvariant());
+                SetStatus("Buscando sala y verificando tu invitación…");
+            }
+            catch (Exception ex) { ReportError(ex.Message); }
+        }
+
+        private void RefreshPublicRooms()
+        {
+            try
+            {
+                if (_transport == null) { SetStatus("Configurá primero el transporte."); return; }
+                _transport.FetchPublicWaitingRooms(20, RenderPublicRooms);
+                SetStatus("Actualizando salas públicas…");
+            }
+            catch (Exception ex) { ReportError(ex.Message); }
+        }
+
+        private void RenderPublicRooms(IList<NetworkRoomDescriptor> rooms)
+        {
+            _roomList.Clear();
+            if (rooms == null || rooms.Count == 0)
+            {
+                _roomList.Add(MakeLabel("No hay salas públicas disponibles en este momento.", 12, false, Color.white));
+                return;
+            }
+
+            foreach (NetworkRoomDescriptor room in rooms)
+            {
+                if (room == null) continue;
+                var row = new VisualElement();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.alignItems = Align.Center;
+                row.style.paddingTop = 8;
+                row.style.paddingBottom = 8;
+                row.Add(MakeLabel(room.RoomCode + " · " + room.Members.Count + "/" + room.MaxPlayers +
+                    " · " + room.Difficulty, 12, true, Color.white));
+                var join = MakeButton("ENTRAR", () =>
+                {
+                    try { _transport.JoinRoom(room.RoomId); SetStatus("Ingresando a " + room.RoomCode + "…"); }
+                    catch (Exception ex) { ReportError(ex.Message); }
+                }, false);
+                row.Add(join);
+                _roomList.Add(row);
+            }
+        }
+
+        private void ToggleReady()
+        {
+            try
+            {
+                if (_transport == null || _currentRoom == null) return;
+                _ready = !_ready;
+                _transport.UpdateMemberSelection(_selectedCharacterId, _ready);
+                SetStatus(_ready ? "Disponibilidad enviada." : "Disponibilidad retirada.");
+            }
+            catch (Exception ex) { ReportError(ex.Message); }
+        }
+
+        private void LeaveRoom()
+        {
+            try
+            {
+                _transport?.LeaveRoom();
+                _currentRoom = null;
+                _memberList.Clear();
+                _roomCodeLabel.text = "Todavía no estás en una sala.";
+                SetStatus("Saliste de la sala.");
+                RefreshButtonStates();
+            }
+            catch (Exception ex) { ReportError(ex.Message); }
+        }
+
+        private void OnRoomDescriptorReceived(NetworkRoomDescriptor room)
+        {
+            _currentRoom = room;
+            RenderRoom(room);
+            SetStatus(room.Status == NetworkRoomStatus.Waiting
+                ? "Sala conectada · esperando participantes."
+                : "Sala conectada · partida en curso.");
+            RoomDescriptorChanged?.Invoke(room);
+            RefreshButtonStates();
+        }
+
+        private void RenderRoom(NetworkRoomDescriptor room)
+        {
+            if (room == null) return;
+            _roomCodeLabel.text = "CÓDIGO: " + room.RoomCode;
+            _memberList.Clear();
+            if (room.Members != null)
+            {
+                foreach (NetworkMemberInfo member in room.Members)
+                {
+                    if (member == null) continue;
+                    string flags = member.IsHost ? " · ANFITRIÓN" : string.Empty;
+                    flags += member.Ready ? " · LISTO" : " · ELIGIENDO";
+                    flags += member.Connected ? string.Empty : " · DESCONECTADO";
+                    _memberList.Add(MakeLabel(member.DisplayAlias + " · " + member.CharacterId + flags,
+                        13, member.IsHost, Color.white));
+                }
+            }
+            RefreshButtonStates();
+        }
+
+        private void OnConnectionStateChanged(NetworkConnectionState state)
+        {
+            switch (state)
+            {
+                case NetworkConnectionState.Connecting: SetStatus("Conectando…"); break;
+                case NetworkConnectionState.Connected: SetStatus("Conectado · cuenta autenticada."); break;
+                case NetworkConnectionState.Reconnecting: SetStatus("Reconectando…"); break;
+                case NetworkConnectionState.Failed: SetStatus("Falló la conexión o autenticación."); break;
+                default: SetStatus("Desconectado."); break;
+            }
+            RefreshButtonStates();
+        }
+
+        private void RefreshButtonStates()
+        {
+            bool authenticated = _authenticatedTransport != null && _authenticatedTransport.IsAuthenticated;
+            if (_createButton != null) _createButton.SetEnabled(authenticated && _currentRoom == null);
+            if (_joinButton != null) _joinButton.SetEnabled(authenticated && _currentRoom == null);
+            if (_refreshButton != null) _refreshButton.SetEnabled(authenticated);
+            if (_readyButton != null) _readyButton.SetEnabled(authenticated && _currentRoom != null &&
+                _currentRoom.Status == NetworkRoomStatus.Waiting);
+            if (_leaveButton != null) _leaveButton.SetEnabled(_currentRoom != null);
+        }
+
+        private void ReportError(string message)
+        {
+            SetStatus("Error: " + message);
+            LobbyError?.Invoke(message);
+        }
+
+        private void SetStatus(string message)
+        {
+            if (_status != null) _status.text = message ?? string.Empty;
+        }
+
+        private static string DifficultyValue(string label)
+        {
+            if (label == "Comúnlandia") return "COMUNLANDIA";
+            if (label == "Mad Max") return "MAD_MAX";
+            return "EN_TRANSICION";
+        }
+
+        private static VisualElement MakePanel()
+        {
+            var panel = new VisualElement();
+            panel.style.paddingLeft = 14;
+            panel.style.paddingRight = 14;
+            panel.style.paddingTop = 12;
+            panel.style.paddingBottom = 12;
+            panel.style.marginBottom = 10;
+            panel.style.backgroundColor = new Color(0.12f, 0.16f, 0.18f);
+            panel.style.borderTopLeftRadius = 8;
+            panel.style.borderTopRightRadius = 8;
+            panel.style.borderBottomLeftRadius = 8;
+            panel.style.borderBottomRightRadius = 8;
+            return panel;
+        }
+
+        private static Label MakeLabel(string value, int size, bool bold, Color color)
+        {
+            var label = new Label(value);
+            label.style.fontSize = size;
+            label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            label.style.color = color;
+            label.style.marginBottom = 5;
+            return label;
+        }
+
+        private static Button MakeButton(string title, Action callback, bool primary)
+        {
+            var button = new Button(callback) { text = title };
+            button.style.minHeight = 38;
+            button.style.marginTop = 6;
+            button.style.marginRight = 8;
+            button.style.paddingLeft = 14;
+            button.style.paddingRight = 14;
+            button.style.backgroundColor = primary
+                ? new Color(0.72f, 0.48f, 0.12f)
+                : new Color(0.2f, 0.29f, 0.31f);
+            button.style.color = Color.white;
+            return button;
+        }
+    }
+}
