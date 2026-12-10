@@ -393,6 +393,65 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostPublishesSnapshotAfterRejectingGuestIntentSoGuestCanResume()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                var initialSnapshot = CreateSnapshot("chelsea");
+                string rejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+
+                var root = new GameObject("CommonspolyRejectedGuestIntentTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    System.Collections.Generic.IList<string> warnings;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(
+                        network.Room, initialSnapshot, out rejection, out warnings), rejection);
+
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    string actionFailure = null;
+                    bridge.ActionRejected += (actionId, reason) => actionFailure = reason;
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(6, transport.PublishedSnapshot.StateVersion);
+
+                    Assert.IsNotNull(transport.PendingActionsCallback);
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = "act_rejected_empty_chat",
+                            Uid = "guest",
+                            HostUid = "host",
+                            DisplayAlias = "Guest",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = string.Empty,
+                            TargetRound = network.Room.Round,
+                            Processed = false,
+                            CreatedAtUnixMilliseconds = 20
+                        }
+                    });
+
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual("EMPTY_CHAT_MESSAGE", actionFailure);
+                    CollectionAssert.Contains(transport.ProcessedActionIds, "act_rejected_empty_chat");
+
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion,
+                        "Even a rejected guest intent produces a fresh authoritative snapshot for clients.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void GuestCanSubmitTurnActionOnlyWhenTheirCharacterIsActive()
         {
             var transport = new FakeTransport();
