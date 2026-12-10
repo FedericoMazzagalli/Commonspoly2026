@@ -142,6 +142,65 @@ namespace Commonspoly.Core.Networking
             }
         }
 
+        /// <summary>
+        /// Requests the authoritative host transition from WAITING to PLAYING.
+        /// The descriptor remains WAITING until the backend commits and the room
+        /// listener returns the new descriptor; no local authority is granted early.
+        /// </summary>
+        public bool TryLaunchRoom(
+            NetworkGameSnapshot initialSnapshot,
+            Action<bool, string> completed,
+            out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            var launchTransport = _transport as ICommonspolyRoomLaunchTransport;
+            if (launchTransport == null)
+                return Reject("ROOM_LAUNCH_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (Room == null)
+                return Reject("NO_ACTIVE_ROOM", out rejection);
+            if (!IsHost)
+                return Reject("HOST_ONLY_ROOM_LAUNCH", out rejection);
+            if (Room.Status != NetworkRoomStatus.Waiting)
+                return Reject("ROOM_NOT_WAITING", out rejection);
+            if (initialSnapshot == null ||
+                initialSnapshot.RoomId != Room.RoomId ||
+                initialSnapshot.HostUid != LocalUid ||
+                initialSnapshot.StateVersion != Room.StateVersion + 1 ||
+                initialSnapshot.Status != NetworkRoomStatus.Playing ||
+                initialSnapshot.Round != 1 ||
+                initialSnapshot.ActivePlayerIndex != 0 ||
+                initialSnapshot.Phase != "PLAYER_TURN_READY" ||
+                initialSnapshot.GameResult != "NONE" ||
+                initialSnapshot.TileStates == null ||
+                initialSnapshot.TileStates.Count != CommonspolySnapshotMapper.TileStateCount ||
+                initialSnapshot.Players == null || initialSnapshot.Players.Count != 4 ||
+                initialSnapshot.Speculators == null ||
+                initialSnapshot.Speculators.Count < 1 ||
+                initialSnapshot.Speculators.Count > CommonspolySnapshotMapper.MaximumSpeculators)
+                return Reject("INVALID_INITIAL_LAUNCH_SNAPSHOT", out rejection);
+
+            try
+            {
+                launchTransport.LaunchRoom(initialSnapshot, (success, error) =>
+                {
+                    LastError = success ? null :
+                        ("ROOM_LAUNCH_FAILED: " + (error ?? "FIRESTORE_TRANSACTION_REJECTED"));
+                    completed?.Invoke(success, success ? null : LastError);
+                });
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                LastError = "ROOM_LAUNCH_FAILED: " + exception.Message;
+                rejection = LastError;
+                return false;
+            }
+        }
+
         public void ConnectByRoomCode(string localUid, string roomCode)
         {
             ThrowIfDisposed();
