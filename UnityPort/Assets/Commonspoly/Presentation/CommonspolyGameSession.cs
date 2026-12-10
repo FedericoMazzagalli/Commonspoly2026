@@ -67,6 +67,8 @@ namespace Commonspoly.Presentation
         private int _donationAmount = 1;
         private float _nextBotActionTime;
         private bool _onlineReplica;
+        private CommonspolyNetworkGameBridge _networkBridge;
+        private bool _networkActionPending;
 
         private void Start()
         {
@@ -572,10 +574,48 @@ namespace Commonspoly.Presentation
         /// Returns false for unsupported or out-of-phase intents; callers must not acknowledge
         /// an intent as successfully applied when this method returns false.
         /// </summary>
+        public void UiSetNetworkBridge(CommonspolyNetworkGameBridge bridge)
+        {
+            _networkBridge = bridge;
+            if (bridge == null) _networkActionPending = false;
+        }
+
+        private bool TryQueueReplicaAction(NetworkActionKind kind, string payloadText)
+        {
+            if (!_onlineReplica) return false;
+
+            if (_networkActionPending)
+            {
+                _status = "La acción anterior sigue pendiente de confirmación del anfitrión.";
+                RefreshView();
+                return true;
+            }
+
+            if (_networkBridge == null)
+            {
+                _status = "No está conectado el puente de red de esta partida.";
+                RefreshView();
+                return true;
+            }
+
+            string rejection;
+            if (!_networkBridge.TrySendGuestAction(kind, payloadText, out rejection))
+                _status = "No se pudo enviar la acción: " + (rejection ?? "ERROR_DE_RED");
+            else
+            {
+                _networkActionPending = true;
+                _status = "Acción enviada al anfitrión. Esperando la actualización de la partida…";
+            }
+
+            RefreshView();
+            return true;
+        }
+
         public void UiSetNetworkReplica(bool isReplica)
         {
             if (_onlineReplica == isReplica) return;
             _onlineReplica = isReplica;
+            if (!_onlineReplica) _networkActionPending = false;
             if (_onlineReplica)
                 _status = "Partida online sincronizada con el anfitrión.";
             RefreshView();
@@ -604,6 +644,7 @@ namespace Commonspoly.Presentation
                 return false;
 
             State = next;
+            _networkActionPending = false;
             _tragedySelection.Clear();
             _pendingChoice = PendingChoice.None;
 
@@ -998,7 +1039,8 @@ namespace Commonspoly.Presentation
         public bool IsHumanTurnReady => State != null &&
             State.ActivePlayer != null &&
             State.ActivePlayer.Controller == ControllerType.Human &&
-            State.Phase == GamePhase.PlayerTurnReady;
+            State.Phase == GamePhase.PlayerTurnReady &&
+            (!_onlineReplica || !_networkActionPending);
         public int DonationAmount => _donationAmount;
         public int TragedySelectionCount => _tragedySelection.Count;
         public int TragedySelectionRequiredCount
@@ -1019,37 +1061,57 @@ namespace Commonspoly.Presentation
 
         public void UiRollActivePlayer()
         {
-            if (IsHumanTurnReady) RollActivePlayer();
+            if (!IsHumanTurnReady) return;
+            if (TryQueueReplicaAction(NetworkActionKind.RollDice, string.Empty)) return;
+            RollActivePlayer();
         }
 
         public void UiAcknowledgeGlobalCard()
         {
             if (State != null && State.Phase == GamePhase.GlobalCard)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.AckGlobalCard, string.Empty)) return;
                 AcknowledgeGlobalCard();
+            }
         }
 
         public void UiResolveNeighborhoodVote()
         {
             if (_pendingChoice == PendingChoice.NeighborhoodVote)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.NeighborhoodVote, string.Empty)) return;
                 ResolveNeighborhoodVote();
+            }
         }
 
         public void UiResolveResourceDecision(bool unlock)
         {
             if (_pendingChoice == PendingChoice.Resource)
+            {
+                if (TryQueueReplicaAction(
+                    unlock ? NetworkActionKind.UnlockTile : NetworkActionKind.PassTile,
+                    string.Empty)) return;
                 ResolveResourceDecision(unlock);
+            }
         }
 
         public void UiResolveSituationCard()
         {
             if (_pendingChoice == PendingChoice.Situation)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.ResolveCard, string.Empty)) return;
                 ResolveSituationCard();
+            }
         }
 
         public void UiResolveBureaucracy(int tileId)
         {
             if (_pendingChoice == PendingChoice.Bureaucracy)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.BureaucracyTransform,
+                    tileId.ToString(CultureInfo.InvariantCulture))) return;
                 ResolveBureaucracy(tileId);
+            }
         }
 
         public void UiSetDonationAmount(int amount)
@@ -1061,7 +1123,15 @@ namespace Commonspoly.Presentation
         public void UiResolveCrowdfunding(string recipientId)
         {
             if (_pendingChoice == PendingChoice.Crowdfunding)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.CrowdfundDonate,
+                    JsonUtility.ToJson(new NetworkCrowdfundingPayload
+                    {
+                        targetPlayerId = recipientId,
+                        amount = _donationAmount
+                    }))) return;
                 ResolveCrowdfunding(recipientId, _donationAmount);
+            }
         }
 
         public void UiToggleTragedyTarget(int tileId, bool selected)
@@ -1083,19 +1153,36 @@ namespace Commonspoly.Presentation
         {
             if (_pendingChoice == PendingChoice.Tragedy &&
                 _tragedySelection.Count == TragedySelectionRequiredCount)
-                ResolveTragedy(_tragedySelection.ToList());
+            {
+                var tileIds = _tragedySelection.OrderBy(id => id).ToList();
+                if (TryQueueReplicaAction(NetworkActionKind.TragedySelect,
+                    string.Join(",", tileIds))) return;
+                ResolveTragedy(tileIds);
+            }
         }
 
         public void UiResolveAgoraVote(GoodType category)
         {
             if (_pendingChoice == PendingChoice.AgoraVote)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.AgoraInsurrection,
+                    category.ToString())) return;
                 ResolveAgoraVote(category);
+            }
         }
 
         public void UiResolveRescue(string rescuerId, string victimId)
         {
             if (_pendingChoice == PendingChoice.Rescue)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.DetentionRescue,
+                    JsonUtility.ToJson(new NetworkRescuePayload
+                    {
+                        rescuerId = rescuerId,
+                        victimId = victimId
+                    }))) return;
                 ResolveRescue(rescuerId, victimId);
+            }
         }
 
         public void UiSkipRescue()
@@ -1108,6 +1195,7 @@ namespace Commonspoly.Presentation
         {
             if (_pendingChoice != PendingChoice.Bureaucracy &&
                 _pendingChoice != PendingChoice.Crowdfunding) return;
+            if (TryQueueReplicaAction(NetworkActionKind.CloseModal, string.Empty)) return;
             _pendingChoice = PendingChoice.None;
             AdvanceTurn();
         }
@@ -1115,14 +1203,20 @@ namespace Commonspoly.Presentation
         public void UiStayInAgora()
         {
             if (IsHumanTurnReady && State.ActivePlayer.InAgora)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.StayAgora, string.Empty)) return;
                 ApplyTurnFlow(_rules.StayInAgora(State));
+            }
         }
 
         public void UiTriggerNeighborhoodDecision()
         {
             if (IsHumanTurnReady && State.NeighborhoodDecision == null &&
                 State.Ruleset == RulesetMode.Expanded)
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.OpenNeighborhoodDecision, string.Empty)) return;
                 TriggerNeighborhoodDecision();
+            }
         }
 
         public void UiVoteAtPollingStation()
@@ -1130,7 +1224,10 @@ namespace Commonspoly.Presentation
             if (IsHumanTurnReady && State.NeighborhoodDecision != null &&
                 NeighborhoodDecisionRules.IsAtPollingStation(State, State.ActivePlayer) &&
                 !State.NeighborhoodDecision.VotesCast.Contains(State.ActivePlayer.Id))
+            {
+                if (TryQueueReplicaAction(NetworkActionKind.NeighborhoodVote, string.Empty)) return;
                 ResolveNeighborhoodVote();
+            }
         }
 
         private void RefreshView()
@@ -1494,11 +1591,11 @@ namespace Commonspoly.Presentation
                     ResolveNeighborhoodVote();
 
                 if (GUILayout.Button("LANZAR DADO", PrimaryButtonStyle()))
-                    RollActivePlayer();
+                    UiRollActivePlayer();
                 if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Space)
                 {
                     Event.current.Use();
-                    RollActivePlayer();
+                    UiRollActivePlayer();
                 }
             }
             else
