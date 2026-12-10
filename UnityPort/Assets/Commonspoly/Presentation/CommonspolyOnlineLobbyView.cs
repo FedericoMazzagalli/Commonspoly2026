@@ -353,6 +353,20 @@ namespace Commonspoly.Presentation
             _memberList.Clear();
             if (room.Members != null)
             {
+                string localUid = _authenticatedTransport == null ||
+                    _authenticatedTransport.Identity == null
+                    ? string.Empty : _authenticatedTransport.Identity.Uid;
+                NetworkMemberInfo localMember = room.Members.Find(member =>
+                    member != null && member.Uid == localUid);
+                if (localMember != null)
+                {
+                    _ready = localMember.Ready;
+                    _selectedCharacterId = localMember.CharacterId;
+                    int selectedIndex = Array.IndexOf(CharacterIds, _selectedCharacterId);
+                    if (selectedIndex >= 0 && _characterField != null)
+                        _characterField.index = selectedIndex;
+                }
+
                 foreach (NetworkMemberInfo member in room.Members)
                 {
                     if (member == null) continue;
