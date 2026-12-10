@@ -14,7 +14,7 @@ namespace Commonspoly.Presentation
     [RequireComponent(typeof(UIDocument))]
     public sealed class CommonspolyOnlineLobbyView : MonoBehaviour
     {
-        [SerializeField] private string defaultCharacterId = "marcos";
+        [SerializeField] private string defaultCharacterId = "carolina";
         [SerializeField] private string defaultDifficulty = "EN_TRANSICION";
         [SerializeField] private bool createPublicRooms = true;
 
@@ -41,12 +41,12 @@ namespace Commonspoly.Presentation
 
         private static readonly string[] CharacterIds =
         {
-            "marcos", "sofia", "soraya", "lucia", "malik", "noelia", "tatu", "zillow"
+            "carolina", "chelsea", "matsuko", "moha", "prafulla", "temple", "whina", "yayo"
         };
 
         private static readonly string[] CharacterNames =
         {
-            "Marcos", "Sofía", "Soraya", "Lucía", "Malik", "Noelia", "Tatu", "Zillow"
+            "Carolina", "Chelsea", "Matsuko", "Moha", "Prafulla", "Temple", "Whina", "Yayo"
         };
 
         public event Action<NetworkRoomDescriptor> RoomDescriptorChanged;
