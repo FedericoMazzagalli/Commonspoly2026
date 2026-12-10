@@ -47,6 +47,10 @@ namespace Commonspoly.Tests
             {
                 ConnectionStateChanged?.Invoke(state);
             }
+            public void PushSnapshot(NetworkGameSnapshot snapshot)
+            {
+                SnapshotReceived?.Invoke(snapshot);
+            }
         }
 
         private static NetworkRoomDescriptor CreateRoom(bool guestDisconnected = false)
@@ -412,6 +416,122 @@ namespace Commonspoly.Tests
                 finally
                 {
                     UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void GuestRollRequestIsAppliedByHostAndReturnedAsAuthoritativeSnapshot()
+        {
+            var initialSnapshot = CreateSnapshot("chelsea");
+            var hostRoomTransport = new FakeTransport();
+            var guestRoomTransport = new FakeTransport();
+
+            using (var hostNetwork = new CommonspolyNetworkSession(hostRoomTransport))
+            using (var guestNetwork = new CommonspolyNetworkSession(guestRoomTransport))
+            {
+                hostNetwork.Connect("host", "room_ABCD23");
+                guestNetwork.Connect("guest", "room_ABCD23");
+                hostNetwork.SetRoomDescriptor(CreateRoom());
+                guestNetwork.SetRoomDescriptor(CreateRoom());
+
+                string rejection;
+                Assert.IsTrue(hostNetwork.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+                Assert.IsTrue(guestNetwork.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+
+                var hostRoot = new GameObject("CommonspolyOnlineTurnHostTests");
+                var guestRoot = new GameObject("CommonspolyOnlineTurnGuestTests");
+                try
+                {
+                    var hostGame = hostRoot.AddComponent<CommonspolyGameSession>();
+                    System.Collections.Generic.IList<string> hostWarnings;
+                    Assert.IsTrue(hostGame.UiApplyNetworkSnapshot(
+                        hostNetwork.Room, initialSnapshot, out rejection, out hostWarnings), rejection);
+                    var hostBridge = hostRoot.AddComponent<CommonspolyNetworkGameBridge>();
+                    hostBridge.Initialize(hostNetwork, hostGame);
+                    hostBridge.SendMessage("Update");
+
+                    Assert.IsNotNull(hostRoomTransport.PendingActionsCallback,
+                        "The host must subscribe to guest actions once the playing room is active.");
+                    Assert.IsNotNull(hostRoomTransport.PublishedSnapshot);
+                    Assert.AreEqual(6, hostRoomTransport.PublishedSnapshot.StateVersion);
+
+                    var guestGame = guestRoot.AddComponent<CommonspolyGameSession>();
+                    System.Collections.Generic.IList<string> guestWarnings;
+                    Assert.IsTrue(guestGame.UiApplyNetworkSnapshot(
+                        guestNetwork.Room, initialSnapshot, out rejection, out guestWarnings), rejection);
+                    var guestBridge = guestRoot.AddComponent<CommonspolyNetworkGameBridge>();
+                    guestBridge.Initialize(guestNetwork, guestGame);
+                    guestBridge.SendMessage("Update");
+
+                    // The guest catches up with the host's current version before acting.
+                    guestRoomTransport.PushSnapshot(hostRoomTransport.PublishedSnapshot);
+                    guestBridge.SendMessage("Update");
+                    Assert.AreEqual(6, guestBridge.LastAppliedSnapshotVersionForTests);
+                    Assert.AreEqual(hostGame.State.ActivePlayer.Position, guestGame.State.ActivePlayer.Position);
+
+                    int guestPositionBeforeRoll = guestGame.State.ActivePlayer.Position;
+                    int hostPositionBeforeRoll = hostGame.State.ActivePlayer.Position;
+                    Assert.AreEqual(guestPositionBeforeRoll, hostPositionBeforeRoll);
+                    Assert.IsTrue(guestGame.IsHumanTurnReady,
+                        "The active guest should see the roll action enabled.");
+
+                    // Exercise the same public method wired to the actual HUD button and Space key.
+                    guestGame.UiRollActivePlayer();
+
+                    Assert.IsNotNull(guestRoomTransport.LastAction);
+                    Assert.AreEqual(NetworkActionKind.RollDice, guestRoomTransport.LastAction.Kind);
+                    Assert.AreEqual(guestPositionBeforeRoll, guestGame.State.ActivePlayer.Position,
+                        "The guest replica must not mutate locally while the host decides the turn.");
+                    Assert.IsTrue(guestGame.StatusMessage.Contains("Acción enviada"));
+
+                    var submitted = guestRoomTransport.LastAction;
+                    hostRoomTransport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = submitted.ActionId,
+                            Uid = submitted.Uid,
+                            HostUid = submitted.HostUid,
+                            DisplayAlias = submitted.DisplayAlias,
+                            Kind = submitted.Kind,
+                            PayloadText = submitted.PayloadJson,
+                            TargetRound = submitted.TargetRound,
+                            Processed = false,
+                            CreatedAtUnixMilliseconds = 10
+                        }
+                    });
+
+                    hostBridge.SendMessage("Update");
+                    Assert.AreEqual(hostPositionBeforeRoll, hostGame.State.ActivePlayer.Position,
+                        "The action is queued before the host processes the next frame.");
+
+                    hostBridge.SendMessage("Update");
+                    Assert.IsNotNull(hostRoomTransport.PublishedSnapshot);
+                    Assert.AreEqual(7, hostRoomTransport.PublishedSnapshot.StateVersion);
+                    Assert.Contains(submitted.ActionId, hostRoomTransport.ProcessedActionIds);
+                    Assert.IsTrue(
+                        hostGame.State.ActivePlayer.Position != hostPositionBeforeRoll ||
+                        hostRoomTransport.PublishedSnapshot.CurrentDiceRoll > 0,
+                        "The host must apply the roll through the real game rules.");
+
+                    guestRoomTransport.PushSnapshot(hostRoomTransport.PublishedSnapshot);
+                    guestBridge.SendMessage("Update");
+
+                    Assert.AreEqual(hostGame.State.ActivePlayer.Position, guestGame.State.ActivePlayer.Position,
+                        "The guest board must be reconstructed from the host's published snapshot.");
+                    Assert.AreEqual(hostGame.State.Phase, guestGame.State.Phase);
+                    Assert.AreEqual(hostGame.State.Round, guestGame.State.Round);
+                    Assert.AreEqual(hostRoomTransport.PublishedSnapshot.CurrentDiceRoll,
+                        CommonspolySnapshotMapper.Create(
+                            guestGame.State, guestNetwork.Room, guestNetwork.Room.StateVersion).CurrentDiceRoll);
+                    Assert.IsFalse(guestGame.IsHumanTurnReady || guestGame.StatusMessage.Contains("Acción enviada"),
+                        "The guest input lock is released only after applying the new authoritative snapshot.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(hostRoot);
+                    UnityEngine.Object.DestroyImmediate(guestRoot);
                 }
             }
         }
