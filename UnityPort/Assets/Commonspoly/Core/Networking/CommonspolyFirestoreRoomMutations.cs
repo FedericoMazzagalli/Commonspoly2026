@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Commonspoly.Core.Data;
+using Commonspoly.Core.Data;
 
 namespace Commonspoly.Core.Networking
 {
@@ -92,7 +93,10 @@ namespace Commonspoly.Core.Networking
             if (initialSnapshot.StateVersion != room.StateVersion + 1 ||
                 initialSnapshot.Status != NetworkRoomStatus.Playing ||
                 initialSnapshot.Round != 1 ||
-                initialSnapshot.ActivePlayerIndex != 0)
+                initialSnapshot.ActivePlayerIndex != 0 ||
+                initialSnapshot.Phase != "PLAYER_TURN_READY" ||
+                initialSnapshot.ActiveModal != "NONE" ||
+                initialSnapshot.GameResult != "NONE")
                 return Reject("INVALID_INITIAL_LAUNCH_SNAPSHOT", out rejection);
             if (initialSnapshot.Players == null ||
                 initialSnapshot.Players.Count != 4 ||
@@ -108,7 +112,8 @@ namespace Commonspoly.Core.Networking
             {
                 NetworkPlayerSummary player = initialSnapshot.Players[i];
                 if (player == null || string.IsNullOrWhiteSpace(player.Id) ||
-                    playersById.ContainsKey(player.Id))
+                    playersById.ContainsKey(player.Id) ||
+                    !OfficialCharacterCatalog.CreateCharacters().Exists(character => character.Id == player.Id))
                     return Reject("INVALID_LAUNCH_PLAYER_ROSTER", out rejection);
                 playersById.Add(player.Id, player);
             }
