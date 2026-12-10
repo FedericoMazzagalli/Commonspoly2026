@@ -550,7 +550,16 @@ namespace Commonspoly.Presentation
             try
             {
                 if (!_network.TryCompletePendingAction(action.ActionId))
+                {
                     ActionRejected?.Invoke(action.ActionId, "ACTION_ACKNOWLEDGEMENT_REJECTED");
+                    return;
+                }
+
+                // Publish the latest host state after every acknowledged guest intent,
+                // including rejected/no-op actions. This advances the snapshot version
+                // and lets the guest release its pending-input lock without guessing.
+                _hostStateDirty = true;
+                _nextHostPublishAttemptAt = 0f;
             }
             catch (Exception exception)
             {
