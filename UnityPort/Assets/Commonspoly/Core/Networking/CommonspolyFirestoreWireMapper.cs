@@ -317,6 +317,7 @@ namespace Commonspoly.Core.Networking
                 case NetworkActionKind.OpenNeighborhoodDecision: return "OPEN_NEIGHBORHOOD_DECISION";
                 case NetworkActionKind.NeighborhoodVote: return "NEIGHBORHOOD_VOTE";
                 case NetworkActionKind.CloseModal: return "CLOSE_MODAL";
+                case NetworkActionKind.SkipDetentionRescue: return "SKIP_DETENTION_RESCUE";
                 case NetworkActionKind.RescuePlayer: return "RESCUE_PLAYER";
                 case NetworkActionKind.ReclaimSeat: return "RECLAIM_SEAT";
                 default: return "CHAT";
