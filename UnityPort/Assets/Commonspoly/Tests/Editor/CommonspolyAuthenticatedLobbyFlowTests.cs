@@ -209,6 +209,14 @@ namespace Commonspoly.Tests
                     12, rooms => fetched = rooms, out rejection), rejection);
                 Assert.AreEqual(12, gateway.PublicRoomFetchLimit);
                 Assert.IsNotNull(fetched);
+
+                session.LeaveRoom();
+                Assert.IsNull(session.Room);
+                Assert.AreEqual(NetworkConnectionState.Connected, session.ConnectionState,
+                    "Leaving a room must preserve the verified sign-in for another lobby operation.");
+                Assert.IsTrue(session.TryCreateRoom(WaitingRoom("host"), out rejection), rejection);
+                Assert.IsNotNull(session.Room,
+                    "The same authenticated client can create or join another room after leaving.");
             }
         }
     }
