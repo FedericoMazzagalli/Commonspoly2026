@@ -203,6 +203,97 @@ namespace Commonspoly.Core.Networking
             }
         }
 
+        /// <summary>
+        /// Creates the authoritative initial GameState for a room launch. Registered
+        /// members become HUMAN seats in room order; remaining seats up to four are
+        /// filled with the first unused official characters as BOTs, matching the
+        /// original web lobby's launch behavior.
+        /// </summary>
+        public static bool TryCreateLaunchGameState(
+            NetworkRoomDescriptor room,
+            uint seed,
+            out GameState state,
+            out string rejection)
+        {
+            state = null;
+            rejection = null;
+            if (room == null)
+                return Reject("ROOM_DESCRIPTOR_MISSING", out rejection);
+            if (room.Status != NetworkRoomStatus.Waiting)
+                return Reject("ROOM_NOT_WAITING", out rejection);
+            if (room.MemberUids == null || room.Members == null ||
+                room.MemberUids.Count < 1 || room.MemberUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers ||
+                room.MemberUids.Count != room.Members.Count || room.MaxPlayers < 2 ||
+                room.MemberUids.Count > room.MaxPlayers ||
+                !room.MemberUids.Contains(room.HostUid))
+                return Reject("INVALID_ROOM_MEMBERSHIP", out rejection);
+
+            var official = OfficialCharacterCatalog.CreateCharacters();
+            var selectedIds = new List<string>();
+            var uniqueUids = new HashSet<string>();
+            var uniqueCharacters = new HashSet<string>();
+
+            for (int i = 0; i < room.Members.Count; i++)
+            {
+                NetworkMemberInfo member = room.Members[i];
+                if (member == null ||
+                    member.Uid != room.MemberUids[i] ||
+                    !CommonspolyRoomLifecycleRules.IsValidMemberUid(member.Uid) ||
+                    !uniqueUids.Add(member.Uid) ||
+                    string.IsNullOrWhiteSpace(member.CharacterId) ||
+                    !official.Exists(character => character.Id == member.CharacterId) ||
+                    !uniqueCharacters.Add(member.CharacterId))
+                    return Reject("INVALID_ROOM_MEMBER_ROSTER", out rejection);
+                selectedIds.Add(member.CharacterId);
+            }
+
+            Commonspoly.Core.Domain.DifficultyLevel difficulty;
+            Commonspoly.Core.Domain.RulesetMode ruleset;
+            InitialDifficultyRolls rolls;
+            int speculatorCount;
+            ResolveSetup(room, out difficulty, out ruleset, out rolls, out speculatorCount);
+
+            for (int i = 0; i < official.Count && selectedIds.Count < 4; i++)
+            {
+                string candidate = official[i].Id;
+                if (uniqueCharacters.Add(candidate))
+                    selectedIds.Add(candidate);
+            }
+            if (selectedIds.Count != 4)
+                return Reject("ONLINE_LAUNCH_REQUIRES_FOUR_OFFICIAL_CHARACTERS", out rejection);
+
+            try
+            {
+                var rules = new Commonspoly.Core.Rules.BasicGameRules();
+                state = rules.CreateNewGame(new Commonspoly.Core.Rules.NewGameConfig
+                {
+                    Seed = seed == 0 ? 1u : seed,
+                    Mode = Commonspoly.Core.Domain.GameMode.OnlineMultiplayer,
+                    Difficulty = difficulty,
+                    Ruleset = ruleset,
+                    PlayerCount = 4,
+                    HumanPlayerCount = room.MemberUids.Count,
+                    SpeculatorCount = speculatorCount,
+                    SetupRolls = rolls,
+                    SelectedCharacterIds = selectedIds
+                });
+
+                Commonspoly.Core.Rules.RuleResult validation = rules.ValidateState(state);
+                if (validation == null || !validation.Success || validation.State == null)
+                {
+                    state = null;
+                    return Reject(validation == null ? "ONLINE_LAUNCH_STATE_VALIDATION_MISSING" :
+                        (validation.ErrorCode ?? "ONLINE_LAUNCH_STATE_INVALID"), out rejection);
+                }
+                return true;
+            }
+            catch (Exception exception)
+            {
+                state = null;
+                return Reject("ONLINE_LAUNCH_STATE_CREATION_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
         private static void ResolveSetup(
             NetworkRoomDescriptor room,
             out Commonspoly.Core.Domain.DifficultyLevel difficulty,
