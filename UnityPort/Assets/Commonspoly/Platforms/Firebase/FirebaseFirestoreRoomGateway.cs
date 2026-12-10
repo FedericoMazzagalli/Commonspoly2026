@@ -114,17 +114,33 @@ namespace Commonspoly.Platforms.Firebase
 
             try
             {
-                Task write = roomRef.SetAsync(
-                    FirebaseFirestoreValueConverter.ToFirestoreFields(fields), null);
+                Dictionary<string, object> firestoreFields =
+                    FirebaseFirestoreValueConverter.ToFirestoreFields(fields);
+                Task<bool> write = _firestore.RunTransactionAsync(async transaction =>
+                {
+                    DocumentSnapshot existing = await transaction.GetSnapshotAsync(roomRef);
+                    if (existing.Exists)
+                        throw new InvalidOperationException("ROOM_ALREADY_EXISTS");
+
+                    transaction.Set(roomRef, firestoreFields, null);
+                    return true;
+                });
                 write.ContinueWithOnMainThread(task =>
                 {
                     if (_disposed || operation != _roomOperationVersion) return;
-                    if (!CompleteOperation(task, "FIRESTORE_CREATE_ROOM_FAILED")) return;
+                    if (!CompleteOperation(task, "FIRESTORE_CREATE_ROOM_FAILED"))
+                    {
+                        _activeRoomId = null;
+                        _currentRoom = null;
+                        return;
+                    }
                     StartRoomSubscription(room.RoomId);
                 });
             }
             catch (Exception exception)
             {
+                _activeRoomId = null;
+                _currentRoom = null;
                 Fail("FIRESTORE_CREATE_ROOM_FAILED: " + exception.Message);
             }
         }
@@ -173,12 +189,19 @@ namespace Commonspoly.Platforms.Firebase
                 task.ContinueWithOnMainThread(completed =>
                 {
                     if (_disposed || operation != _roomOperationVersion) return;
-                    if (!CompleteOperation(completed, "FIRESTORE_JOIN_ROOM_FAILED")) return;
+                    if (!CompleteOperation(completed, "FIRESTORE_JOIN_ROOM_FAILED"))
+                    {
+                        _activeRoomId = null;
+                        _currentRoom = null;
+                        return;
+                    }
                     StartRoomSubscription(roomId);
                 });
             }
             catch (Exception exception)
             {
+                _activeRoomId = null;
+                _currentRoom = null;
                 Fail("FIRESTORE_JOIN_ROOM_FAILED: " + exception.Message);
             }
         }
