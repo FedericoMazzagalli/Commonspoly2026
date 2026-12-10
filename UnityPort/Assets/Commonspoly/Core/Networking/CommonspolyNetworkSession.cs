@@ -847,7 +847,13 @@ namespace Commonspoly.Core.Networking
             _requestedRoomId = null;
             _requestedRoomCode = null;
             RoomChanged?.Invoke(null);
-            SetConnectionState(NetworkConnectionState.Disconnected);
+
+            // Leaving a room must not sign the player out. The Firebase transport
+            // keeps its verified identity and can immediately create or join another room.
+            var authenticatedTransport = _transport as CommonspolyAuthenticatedRoomTransport;
+            SetConnectionState(authenticatedTransport != null && authenticatedTransport.IsAuthenticated
+                ? NetworkConnectionState.Connected
+                : NetworkConnectionState.Disconnected);
         }
 
         private void OnSnapshotReceived(NetworkGameSnapshot snapshot)
