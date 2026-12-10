@@ -472,6 +472,8 @@ namespace Commonspoly.Tests
 
                     int guestPositionBeforeRoll = guestGame.State.ActivePlayer.Position;
                     int hostPositionBeforeRoll = hostGame.State.ActivePlayer.Position;
+                    int hostGuestCharacterPositionBeforeRoll =
+                        hostGame.State.Players.Find(player => player.Id == "chelsea").Position;
                     Assert.AreEqual(guestPositionBeforeRoll, hostPositionBeforeRoll);
                     Assert.IsTrue(guestGame.IsHumanTurnReady,
                         "The active guest should see the roll action enabled.");
@@ -484,8 +486,12 @@ namespace Commonspoly.Tests
                     Assert.AreEqual(guestPositionBeforeRoll, guestGame.State.ActivePlayer.Position,
                         "The guest replica must not mutate locally while the host decides the turn.");
                     Assert.IsTrue(guestGame.StatusMessage.Contains("Acción enviada"));
+                    Assert.IsTrue(guestGame.IsNetworkActionPending);
 
                     var submitted = guestRoomTransport.LastAction;
+                    guestGame.UiRollActivePlayer();
+                    Assert.AreSame(submitted, guestRoomTransport.LastAction,
+                        "A guest cannot enqueue duplicate rolls while the first request is pending.");
                     hostRoomTransport.PendingActionsCallback(new List<NetworkRoomAction>
                     {
                         new NetworkRoomAction
@@ -503,17 +509,17 @@ namespace Commonspoly.Tests
                     });
 
                     hostBridge.SendMessage("Update");
-                    Assert.AreEqual(hostPositionBeforeRoll, hostGame.State.ActivePlayer.Position,
-                        "The action is queued before the host processes the next frame.");
+                    Assert.AreNotEqual(hostGuestCharacterPositionBeforeRoll,
+                        hostGame.State.Players.Find(player => player.Id == "chelsea").Position,
+                        "The host processes the guest's roll through the shared game rules.");
 
                     hostBridge.SendMessage("Update");
                     Assert.IsNotNull(hostRoomTransport.PublishedSnapshot);
                     Assert.AreEqual(7, hostRoomTransport.PublishedSnapshot.StateVersion);
                     Assert.Contains(submitted.ActionId, hostRoomTransport.ProcessedActionIds);
-                    Assert.IsTrue(
-                        hostGame.State.ActivePlayer.Position != hostPositionBeforeRoll ||
-                        hostRoomTransport.PublishedSnapshot.CurrentDiceRoll > 0,
-                        "The host must apply the roll through the real game rules.");
+                    Assert.AreNotEqual(hostGuestCharacterPositionBeforeRoll,
+                        hostGame.State.Players.Find(player => player.Id == "chelsea").Position,
+                        "The published host state must contain the moved guest character.");
 
                     guestRoomTransport.PushSnapshot(hostRoomTransport.PublishedSnapshot);
                     guestBridge.SendMessage("Update");
