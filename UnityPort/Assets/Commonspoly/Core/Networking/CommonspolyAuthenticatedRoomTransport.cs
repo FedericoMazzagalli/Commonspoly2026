@@ -19,6 +19,13 @@ namespace Commonspoly.Core.Networking
         void SignOut();
     }
 
+    /// <summary>Optional credential-based sign-in capability for interactive login screens.</summary>
+    public interface ICommonspolyCredentialAuthProvider : ICommonspolyAuthProvider
+    {
+        void SignInWithCredentials(string email, string password,
+            Action<NetworkAuthIdentity, string> completed);
+    }
+
     /// <summary>
     /// Low-level room gateway implemented by Firebase SDK adapters (mobile),
     /// a JavaScript bridge (WebGL), or an authenticated backend client (desktop).
@@ -138,6 +145,61 @@ namespace Commonspoly.Core.Networking
                     _pendingRoomCode = null;
                     JoinRoomByCode(roomCode);
                 }
+            });
+        }
+
+        public void ConnectWithCredentials(string email, string password)
+        {
+            ThrowIfDisposed();
+            var credentialProvider = _auth as ICommonspolyCredentialAuthProvider;
+            if (credentialProvider == null)
+            {
+                Fail("CREDENTIAL_SIGN_IN_NOT_SUPPORTED_BY_AUTH_PROVIDER");
+                return;
+            }
+            LastError = null;
+            _authenticationPending = true;
+            ConnectionStateChanged?.Invoke(NetworkConnectionState.Connecting);
+            credentialProvider.SignInWithCredentials(email, password, (identity, error) =>
+            {
+                if (_disposed) return;
+                if (!string.IsNullOrEmpty(error))
+                {
+                    _authenticationPending = false;
+                    Fail(error);
+                    return;
+                }
+                if (identity == null || string.IsNullOrWhiteSpace(identity.Uid) ||
+                    !identity.EmailVerified || string.IsNullOrWhiteSpace(identity.IdToken))
+                {
+                    _authenticationPending = false;
+                    Fail(identity != null && !identity.EmailVerified
+                        ? "EMAIL_NOT_VERIFIED" : "AUTH_IDENTITY_INVALID");
+                    return;
+                }
+                if (!string.IsNullOrEmpty(ExpectedUid) && identity.Uid != ExpectedUid)
+                {
+                    _authenticationPending = false;
+                    _auth.SignOut();
+                    Fail("AUTH_UID_MISMATCH");
+                    return;
+                }
+                _identity = identity;
+                _authenticationPending = false;
+                _gateway.Connect(identity);
+                if (!string.IsNullOrEmpty(_pendingRoomId))
+                {
+                    string roomId = _pendingRoomId;
+                    _pendingRoomId = null;
+                    JoinRoom(roomId);
+                }
+                else if (!string.IsNullOrEmpty(_pendingRoomCode))
+                {
+                    string roomCode = _pendingRoomCode;
+                    _pendingRoomCode = null;
+                    JoinRoomByCode(roomCode);
+                }
+                else ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected);
             });
         }
 
