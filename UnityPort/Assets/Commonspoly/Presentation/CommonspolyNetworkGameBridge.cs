@@ -31,6 +31,8 @@ namespace Commonspoly.Presentation
         private string _hostRecoveryRoomKey;
         private bool _initialized;
 
+        public int LastAppliedSnapshotVersion => _lastAppliedSnapshotVersion;
+
         public event Action<string, string> ChatReceived;
         public event Action<string, string> ActionRejected;
         public event Action<IList<string>> SnapshotWarnings;
