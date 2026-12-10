@@ -87,6 +87,16 @@ namespace Commonspoly.Tests
             return CommonspolySnapshotMapper.Create(state, room, room.StateVersion);
         }
 
+        private static NetworkGameSnapshot CreateLaunchSnapshot(NetworkRoomDescriptor room)
+        {
+            GameState state;
+            string rejection;
+            if (!CommonspolyFirestoreRoomProvisioning.TryCreateLaunchGameState(
+                room, 77u, out state, out rejection))
+                throw new InvalidOperationException(rejection);
+            return CommonspolySnapshotMapper.Create(state, room, room.StateVersion + 1);
+        }
+
         private static IDictionary<string, object> CreateRoomDocument(
             NetworkRoomDescriptor room,
             NetworkGameSnapshot snapshot)
@@ -97,6 +107,69 @@ namespace Commonspoly.Tests
             fields["createdAt"] = DateTimeOffset.FromUnixTimeMilliseconds(1);
             fields["updatedAt"] = DateTimeOffset.FromUnixTimeMilliseconds(1);
             return fields;
+        }
+
+        [Test]
+        public void LaunchRoom_BuildsInitialPlayingSnapshotFromFreshWaitingDocument()
+        {
+            var room = CreateRoom();
+            room.Status = NetworkRoomStatus.Waiting;
+            room.Round = 1;
+            room.StateVersion = 1;
+            var snapshot = CreateLaunchSnapshot(room);
+            var runner = new FakeTransactionRunner
+            {
+                RoomFields = CreateRoomDocument(room, snapshot)
+            };
+            var service = new CommonspolyFirestoreRoomTransactionService(runner);
+            bool success = false;
+            string error = null;
+
+            service.LaunchRoom(room.RoomId, "host", snapshot,
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual("PLAYING", runner.LastUpdate["status"]);
+            Assert.AreEqual(2, runner.LastUpdate["stateVersion"]);
+            Assert.AreEqual(4, ((List<Dictionary<string, object>>)runner.LastUpdate["playersSummary"]).Count);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, runner.LastUpdate["hostHeartbeatAt"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, runner.LastUpdate["updatedAt"]);
+        }
+
+        [Test]
+        public void LaunchRoom_AbortsWhenFreshRoomIsAlreadyPlayingOrSnapshotIsStale()
+        {
+            var room = CreateRoom();
+            room.Status = NetworkRoomStatus.Waiting;
+            room.Round = 1;
+            room.StateVersion = 1;
+            var snapshot = CreateLaunchSnapshot(room);
+            var runner = new FakeTransactionRunner
+            {
+                RoomFields = CreateRoomDocument(room, snapshot)
+            };
+            var service = new CommonspolyFirestoreRoomTransactionService(runner);
+            bool success = true;
+            string error = null;
+
+            // A racing host start or server-side launch wins; this transaction cannot
+            // perform a second transition against a fresh PLAYING room.
+            runner.RoomFields["status"] = "PLAYING";
+            service.LaunchRoom(room.RoomId, "host", snapshot,
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsFalse(success);
+            Assert.AreEqual("ROOM_NOT_WAITING", error);
+            Assert.IsNull(runner.LastUpdate);
+
+            runner.RoomFields["status"] = "WAITING";
+            snapshot.StateVersion++;
+            success = true;
+            service.LaunchRoom(room.RoomId, "host", snapshot,
+                (ok, reason) => { success = ok; error = reason; });
+            Assert.IsFalse(success);
+            Assert.AreEqual("INVALID_INITIAL_LAUNCH_SNAPSHOT", error);
+            Assert.IsNull(runner.LastUpdate);
         }
 
         [Test]
