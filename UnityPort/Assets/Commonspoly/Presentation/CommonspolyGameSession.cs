@@ -1042,6 +1042,7 @@ namespace Commonspoly.Presentation
             State.Phase == GamePhase.PlayerTurnReady &&
             (!_onlineReplica || !_networkActionPending);
         public int DonationAmount => _donationAmount;
+        public bool IsNetworkActionPending => _networkActionPending;
         public int TragedySelectionCount => _tragedySelection.Count;
         public int TragedySelectionRequiredCount
         {
