@@ -1,4 +1,5 @@
 #if COMMONSPOLY_FIREBASE_UNITY
+using System.Collections;
 using UnityEngine;
 using Commonspoly.Core.Networking;
 using Commonspoly.Presentation;
@@ -6,30 +7,55 @@ using Commonspoly.Presentation;
 namespace Commonspoly.Platforms.Firebase
 {
     /// <summary>
-    /// Scene bootstrap that waits for Firebase dependency resolution before
-    /// constructing Auth/Firestore singletons and injecting the online lobby.
-    /// Attach this to the same scene as the UIDocument lobby view.
+    /// Wires the Firebase room transport, network session, gameplay session and
+    /// lobby view. Firebase SDK singletons are created only after dependencies
+    /// are available and the gameplay component has completed Start().
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class FirebaseOnlineLobbyBootstrap : MonoBehaviour
     {
         [SerializeField] private CommonspolyOnlineLobbyView lobbyView;
+        [SerializeField] private CommonspolyGameSession gameSession;
+        [SerializeField] private CommonspolyNetworkGameBridge networkBridge;
 
         private CommonspolyAuthenticatedRoomTransport _transport;
+        private CommonspolyNetworkSession _networkSession;
         private bool _destroyed;
 
         private void Awake()
         {
             if (lobbyView == null)
                 lobbyView = FindObjectOfType<CommonspolyOnlineLobbyView>();
+            if (gameSession == null)
+                gameSession = FindObjectOfType<CommonspolyGameSession>();
+            if (networkBridge == null && gameSession != null)
+                networkBridge = gameSession.GetComponent<CommonspolyNetworkGameBridge>();
         }
 
         private void Start()
         {
+            StartCoroutine(InitializeAfterGameplaySession());
+        }
+
+        private IEnumerator InitializeAfterGameplaySession()
+        {
+            int frames = 0;
+            while (!_destroyed && gameSession != null && gameSession.State == null && frames < 120)
+            {
+                frames++;
+                yield return null;
+            }
+
+            if (_destroyed) yield break;
             if (lobbyView == null)
             {
                 Debug.LogError("COMMONSPOLY_ONLINE_LOBBY_VIEW_MISSING");
-                return;
+                yield break;
+            }
+            if (gameSession == null || gameSession.State == null)
+            {
+                Debug.LogError("COMMONSPOLY_GAME_SESSION_NOT_READY");
+                yield break;
             }
 
             FirebaseUnityBootstrap.CheckDependencies((available, error) =>
@@ -46,7 +72,15 @@ namespace Commonspoly.Platforms.Firebase
                     var auth = new FirebaseUnityAuthProvider();
                     var gateway = new FirebaseFirestoreRoomGateway();
                     _transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway);
-                    lobbyView.Configure(_transport);
+                    _networkSession = new CommonspolyNetworkSession(_transport);
+
+                    if (networkBridge == null)
+                        networkBridge = gameSession.GetComponent<CommonspolyNetworkGameBridge>();
+                    if (networkBridge == null)
+                        networkBridge = gameSession.gameObject.AddComponent<CommonspolyNetworkGameBridge>();
+
+                    networkBridge.Initialize(_networkSession, gameSession);
+                    lobbyView.Configure(_transport, _networkSession, networkBridge);
                 }
                 catch (System.Exception exception)
                 {
@@ -58,6 +92,13 @@ namespace Commonspoly.Platforms.Firebase
         private void OnDestroy()
         {
             _destroyed = true;
+            if (networkBridge != null)
+                networkBridge.Shutdown();
+            if (_networkSession != null)
+            {
+                _networkSession.Dispose();
+                _networkSession = null;
+            }
             if (_transport != null)
             {
                 _transport.Dispose();
