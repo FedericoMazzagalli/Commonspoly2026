@@ -12,7 +12,7 @@ namespace Commonspoly.Platforms.Firebase
     /// email/password method is available to a login UI; passwords are never
     /// stored in this adapter or in NetworkAuthIdentity.
     /// </summary>
-    public sealed class FirebaseUnityAuthProvider : ICommonspolyAuthProvider
+    public sealed class FirebaseUnityAuthProvider : ICommonspolyCredentialAuthProvider
     {
         private readonly FirebaseAuth _auth;
 
@@ -33,6 +33,14 @@ namespace Commonspoly.Platforms.Firebase
             }
 
             CompleteIdentity(user, completed);
+        }
+
+        public void SignInWithCredentials(
+            string email,
+            string password,
+            Action<NetworkAuthIdentity, string> completed)
+        {
+            SignInWithEmailPassword(email, password, completed);
         }
 
         public void SignInWithEmailPassword(
