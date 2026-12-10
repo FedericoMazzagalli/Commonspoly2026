@@ -359,7 +359,7 @@ namespace Commonspoly.Presentation
             {
                 if (_transport == null || _currentRoom == null) return;
                 _ready = !_ready;
-                string rejection;
+                string rejection = null;
                 if (_networkSession == null ||
                     !_networkSession.TryUpdateMemberSelection(_selectedCharacterId, _ready, out rejection))
                 {
