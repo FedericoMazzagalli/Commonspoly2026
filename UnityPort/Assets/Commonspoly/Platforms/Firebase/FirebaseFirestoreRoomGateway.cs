@@ -20,7 +20,7 @@ namespace Commonspoly.Platforms.Firebase
     /// Create this only after FirebaseUnityBootstrap.CheckDependencies succeeds.
     /// </summary>
     public sealed class FirebaseFirestoreRoomGateway :
-        ICommonspolyRoomGateway, IDisposable
+        ICommonspolyRoomGateway, ICommonspolyRoomLaunchGateway, IDisposable
     {
         private delegate bool TryBuildRoomPatch(
             NetworkRoomDescriptor room,
@@ -226,6 +226,29 @@ namespace Commonspoly.Platforms.Firebase
                     CommonspolyFirestoreRoomMutations.TryBuildMemberSelectionUpdate(
                         room, uid, characterId, ready, out patch, out rejection),
                 "FIRESTORE_MEMBER_SELECTION_FAILED");
+        }
+
+        public void LaunchRoom(
+            NetworkGameSnapshot initialSnapshot,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            if (initialSnapshot == null)
+                throw new ArgumentNullException(nameof(initialSnapshot));
+            if (initialSnapshot.RoomId != _activeRoomId ||
+                initialSnapshot.HostUid != _identity.Uid ||
+                initialSnapshot.Status != NetworkRoomStatus.Playing)
+                throw new InvalidOperationException("INVALID_ROOM_LAUNCH_SNAPSHOT");
+
+            _roomTransactions.LaunchRoom(
+                _activeRoomId,
+                _identity.Uid,
+                initialSnapshot,
+                (success, error) =>
+                {
+                    RecordOperation(success, error, "FIRESTORE_ROOM_LAUNCH_FAILED");
+                    completed?.Invoke(success, success ? null : LastError);
+                });
         }
 
         public void PublishSnapshot(NetworkGameSnapshot snapshot)
