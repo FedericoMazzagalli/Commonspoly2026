@@ -891,6 +891,11 @@ namespace Commonspoly.Presentation
                     UiPassOptionalDecision();
                     return true;
 
+                case NetworkActionKind.SkipDetentionRescue:
+                    if (_pendingChoice != PendingChoice.Rescue)
+                        return RejectNetworkAction("DETENTION_RESCUE_NOT_PENDING", out rejection);
+                    return ApplyNetworkTurnFlow(_rules.SkipDetentionRescue(State), out rejection);
+
                 case NetworkActionKind.Chat:
                 case NetworkActionKind.ReclaimSeat:
                     return RejectNetworkAction("ACTION_HANDLED_BY_NETWORK_BRIDGE", out rejection);
