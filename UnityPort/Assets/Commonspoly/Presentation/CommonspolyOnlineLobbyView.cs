@@ -16,7 +16,7 @@ namespace Commonspoly.Presentation
     {
         [SerializeField] private string defaultCharacterId = "carolina";
         [SerializeField] private string defaultDifficulty = "EN_TRANSICION";
-        [SerializeField] private bool createPublicRooms = true;
+        [SerializeField] private bool createPublicRooms = true;\n        [SerializeField] private CommonspolyNetworkGameBridge networkGameBridge;
 
         private UIDocument _document;
         private ICommonspolyRoomTransport _transport;
@@ -34,7 +34,7 @@ namespace Commonspoly.Presentation
         private Button _joinButton;
         private Button _refreshButton;
         private Button _readyButton;
-        private Button _leaveButton;
+        private Button _leaveButton;\n        private Button _launchButton;
         private string _selectedCharacterId;
         private NetworkRoomDescriptor _currentRoom;
         private bool _ready;
@@ -199,8 +199,10 @@ namespace Commonspoly.Presentation
             _memberList = new VisualElement();
             current.Add(_memberList);
             _readyButton = MakeButton("CAMBIAR DISPONIBILIDAD", ToggleReady, false);
+            _launchButton = MakeButton("INICIAR PARTIDA (ANFITRIÓN)", LaunchRoom, true);
             _leaveButton = MakeButton("SALIR DE LA SALA", LeaveRoom, false);
             current.Add(_readyButton);
+            current.Add(_launchButton);
             current.Add(_leaveButton);
             scroll.Add(current);
 
@@ -302,6 +304,23 @@ namespace Commonspoly.Presentation
             catch (Exception ex) { ReportError(ex.Message); }
         }
 
+        private void LaunchRoom()
+        {
+            if (networkGameBridge == null)
+            {
+                SetStatus("Falta asignar CommonspolyNetworkGameBridge en la escena.");
+                return;
+            }
+            string rejection;
+            uint seed = unchecked((uint)DateTime.UtcNow.Ticks);
+            if (!networkGameBridge.TryLaunchOnlineRoom(seed, out rejection))
+            {
+                ReportError(rejection ?? "ROOM_LAUNCH_REJECTED");
+                return;
+            }
+            SetStatus("Solicitud de inicio enviada. Esperando confirmación autoritativa…");
+        }
+
         private void LeaveRoom()
         {
             try
@@ -369,6 +388,11 @@ namespace Commonspoly.Presentation
             if (_readyButton != null) _readyButton.SetEnabled(authenticated && _currentRoom != null &&
                 _currentRoom.Status == NetworkRoomStatus.Waiting);
             if (_leaveButton != null) _leaveButton.SetEnabled(_currentRoom != null);
+            if (_launchButton != null) _launchButton.SetEnabled(authenticated &&
+                _currentRoom != null && _currentRoom.Status == NetworkRoomStatus.Waiting &&
+                _currentRoom.HostUid == (_authenticatedTransport == null ||
+                    _authenticatedTransport.Identity == null ? string.Empty : _authenticatedTransport.Identity.Uid) &&
+                networkGameBridge != null);
         }
 
         private void ReportError(string message)
