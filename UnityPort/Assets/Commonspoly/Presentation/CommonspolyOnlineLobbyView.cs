@@ -22,6 +22,7 @@ namespace Commonspoly.Presentation
         private UIDocument _document;
         private ICommonspolyRoomTransport _transport;
         private CommonspolyAuthenticatedRoomTransport _authenticatedTransport;
+        private CommonspolyNetworkSession _networkSession;
         private TextField _emailField;
         private TextField _passwordField;
         private TextField _aliasField;
@@ -58,6 +59,14 @@ namespace Commonspoly.Presentation
 
         public void Configure(ICommonspolyRoomTransport transport)
         {
+            Configure(transport, null, networkGameBridge);
+        }
+
+        public void Configure(
+            ICommonspolyRoomTransport transport,
+            CommonspolyNetworkSession networkSession,
+            CommonspolyNetworkGameBridge gameBridge)
+        {
             if (_transport != null)
             {
                 _transport.ConnectionStateChanged -= OnConnectionStateChanged;
@@ -66,6 +75,8 @@ namespace Commonspoly.Presentation
 
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _authenticatedTransport = transport as CommonspolyAuthenticatedRoomTransport;
+            _networkSession = networkSession;
+            if (gameBridge != null) networkGameBridge = gameBridge;
             _transport.ConnectionStateChanged += OnConnectionStateChanged;
             _transport.RoomDescriptorReceived += OnRoomDescriptorReceived;
             SetStatus("Conectá tu cuenta para entrar al vestíbulo.");
@@ -236,11 +247,18 @@ namespace Commonspoly.Presentation
                     4,
                     _publicToggle.value);
 
-                _transport.CreateRoom(room);
-                _currentRoom = room;
-                RenderRoom(room);
-                SetStatus("Sala creada. Compartí el código para invitar a otras personas.");
-                RoomDescriptorChanged?.Invoke(room);
+                if (_networkSession == null)
+                {
+                    SetStatus("La sesión de red no fue inicializada.");
+                    return;
+                }
+                string rejection;
+                if (!_networkSession.TryCreateRoom(room, out rejection))
+                {
+                    ReportError(rejection ?? "ROOM_CREATE_REJECTED");
+                    return;
+                }
+                SetStatus("Solicitud de creación enviada. Esperando confirmación de Firestore…");
             }
             catch (Exception ex) { ReportError(ex.Message); }
         }
@@ -250,7 +268,21 @@ namespace Commonspoly.Presentation
             try
             {
                 if (_transport == null) { SetStatus("Configurá primero el transporte."); return; }
-                _transport.JoinRoomByCode((_roomCodeField.value ?? string.Empty).Trim().ToUpperInvariant());
+                if (_networkSession == null || _authenticatedTransport == null ||
+                    _authenticatedTransport.Identity == null)
+                {
+                    SetStatus("La sesión autenticada no está preparada.");
+                    return;
+                }
+                string rejection;
+                if (!_networkSession.JoinRoomByCodeAuthenticated(
+                    _authenticatedTransport.Identity.Uid,
+                    (_roomCodeField.value ?? string.Empty).Trim().ToUpperInvariant(),
+                    out rejection))
+                {
+                    ReportError(rejection ?? "ROOM_JOIN_REJECTED");
+                    return;
+                }
                 SetStatus("Buscando sala y verificando tu invitación…");
             }
             catch (Exception ex) { ReportError(ex.Message); }
@@ -261,7 +293,17 @@ namespace Commonspoly.Presentation
             try
             {
                 if (_transport == null) { SetStatus("Configurá primero el transporte."); return; }
-                _transport.FetchPublicWaitingRooms(20, RenderPublicRooms);
+                if (_networkSession == null)
+                {
+                    SetStatus("La sesión de red no fue inicializada.");
+                    return;
+                }
+                string rejection;
+                if (!_networkSession.TryFetchPublicWaitingRooms(20, RenderPublicRooms, out rejection))
+                {
+                    ReportError(rejection ?? "PUBLIC_ROOMS_FETCH_REJECTED");
+                    return;
+                }
                 SetStatus("Actualizando salas públicas…");
             }
             catch (Exception ex) { ReportError(ex.Message); }
@@ -288,7 +330,19 @@ namespace Commonspoly.Presentation
                     " · " + room.Difficulty, 12, true, Color.white));
                 var join = MakeButton("ENTRAR", () =>
                 {
-                    try { _transport.JoinRoom(room.RoomId); SetStatus("Ingresando a " + room.RoomCode + "…"); }
+                    try
+                    {
+                        string rejection;
+                        if (_networkSession == null || _authenticatedTransport == null ||
+                            _authenticatedTransport.Identity == null ||
+                            !_networkSession.JoinRoomAuthenticated(
+                                _authenticatedTransport.Identity.Uid, room.RoomId, out rejection))
+                        {
+                            ReportError(rejection ?? "PUBLIC_ROOM_JOIN_REJECTED");
+                            return;
+                        }
+                        SetStatus("Ingresando a " + room.RoomCode + "…");
+                    }
                     catch (Exception ex) { ReportError(ex.Message); }
                 }, false);
                 row.Add(join);
@@ -302,7 +356,14 @@ namespace Commonspoly.Presentation
             {
                 if (_transport == null || _currentRoom == null) return;
                 _ready = !_ready;
-                _transport.UpdateMemberSelection(_selectedCharacterId, _ready);
+                string rejection;
+                if (_networkSession == null ||
+                    !_networkSession.TryUpdateMemberSelection(_selectedCharacterId, _ready, out rejection))
+                {
+                    _ready = !_ready;
+                    ReportError(rejection ?? "MEMBER_SELECTION_REJECTED");
+                    return;
+                }
                 SetStatus(_ready ? "Disponibilidad enviada." : "Disponibilidad retirada.");
             }
             catch (Exception ex) { ReportError(ex.Message); }
@@ -329,7 +390,8 @@ namespace Commonspoly.Presentation
         {
             try
             {
-                _transport?.LeaveRoom();
+                if (_networkSession != null) _networkSession.LeaveRoom();
+                else _transport?.LeaveRoom();
                 _currentRoom = null;
                 _memberList.Clear();
                 _roomCodeLabel.text = "Todavía no estás en una sala.";
@@ -386,6 +448,20 @@ namespace Commonspoly.Presentation
 
         private void OnConnectionStateChanged(NetworkConnectionState state)
         {
+            if (state == NetworkConnectionState.Connected &&
+                _networkSession != null && _authenticatedTransport != null &&
+                _authenticatedTransport.Identity != null &&
+                _networkSession.LocalUid != _authenticatedTransport.Identity.Uid)
+            {
+                string adoptionError;
+                if (!_networkSession.AdoptAuthenticatedConnection(
+                    _authenticatedTransport.Identity.Uid, out adoptionError))
+                {
+                    ReportError(adoptionError ?? "NETWORK_SESSION_ADOPTION_FAILED");
+                    return;
+                }
+            }
+
             switch (state)
             {
                 case NetworkConnectionState.Connecting: SetStatus("Conectando…"); break;
