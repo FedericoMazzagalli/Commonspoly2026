@@ -605,6 +605,15 @@ namespace Commonspoly.Presentation
                 _status = "El anfitrión rechazó la acción: " +
                     (result.Code ?? "ACTION_REJECTED");
             }
+            else if (result.Status == NetworkActionResultStatus.Failed)
+            {
+                // The action may still be processed by the host. Keep the input
+                // locked until its authoritative snapshot arrives to avoid a
+                // blind retry that could duplicate the turn action.
+                _status = "No se pudo verificar el recibo (" +
+                    (result.Code ?? "RECEIPT_CHANNEL_FAILED") +
+                    "). Esperando sincronización del tablero…";
+            }
             else
             {
                 return;
