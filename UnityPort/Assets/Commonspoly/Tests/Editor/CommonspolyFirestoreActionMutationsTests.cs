@@ -62,12 +62,15 @@ namespace Commonspoly.Tests
             CollectionAssert.AreEquivalent(new[]
             {
                 "uid", "hostUid", "displayAlias", "actionType",
-                "payloadText", "targetRound", "processed", "createdAt"
+                "payloadText", "targetRound", "processed", "createdAt",
+                "resultStatus", "resultCode"
             }, fields.Keys);
             Assert.AreEqual("guest", fields["uid"]);
             Assert.AreEqual("host", fields["hostUid"]);
             Assert.AreEqual("ROLL_DICE", fields["actionType"]);
             Assert.AreEqual(false, fields["processed"]);
+            Assert.AreEqual("PENDING", fields["resultStatus"]);
+            Assert.AreEqual(string.Empty, fields["resultCode"]);
             Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["createdAt"]);
         }
 
@@ -142,9 +145,12 @@ namespace Commonspoly.Tests
             string rejection;
 
             Assert.IsTrue(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                room, "act_0123456789abcdef", source, "host", out fields, out rejection), rejection);
-            CollectionAssert.AreEquivalent(new[] { "processed" }, fields.Keys);
+                room, "act_0123456789abcdef", source, "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection), rejection);
+            CollectionAssert.AreEquivalent(new[] { "processed", "resultStatus", "resultCode" }, fields.Keys);
             Assert.AreEqual(true, fields["processed"]);
+            Assert.AreEqual("ACCEPTED", fields["resultStatus"]);
+            Assert.AreEqual("OK", fields["resultCode"]);
         }
 
         [Test]
@@ -156,20 +162,24 @@ namespace Commonspoly.Tests
             string rejection;
 
             Assert.IsFalse(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                room, "act_0123456789abcdef", source, "guest", out fields, out rejection));
+                room, "act_0123456789abcdef", source, "guest",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection));
             Assert.AreEqual("HOST_ONLY", rejection);
 
             Assert.IsFalse(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                room, "act_0123456789abcdef", null, "host", out fields, out rejection));
+                room, "act_0123456789abcdef", null, "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection));
             Assert.AreEqual("ACTION_DOCUMENT_MISSING", rejection);
 
             Assert.IsFalse(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                room, "act_0123456789abcdef", ActionFields(true), "host", out fields, out rejection));
+                room, "act_0123456789abcdef", ActionFields(true), "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection));
             Assert.AreEqual("ACTION_ALREADY_PROCESSED", rejection);
 
             source.Remove("createdAt");
             Assert.IsFalse(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                room, "act_0123456789abcdef", source, "host", out fields, out rejection));
+                room, "act_0123456789abcdef", source, "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection));
             Assert.AreEqual("INVALID_ACTION_DOCUMENT_SCHEMA", rejection);
         }
 
@@ -184,8 +194,9 @@ namespace Commonspoly.Tests
             string rejection;
 
             Assert.IsTrue(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                room, "act_0123456789abcdef", source, "host", out fields, out rejection), rejection);
-            CollectionAssert.AreEquivalent(new[] { "processed" }, fields.Keys);
+                room, "act_0123456789abcdef", source, "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection), rejection);
+            CollectionAssert.AreEquivalent(new[] { "processed", "resultStatus", "resultCode" }, fields.Keys);
         }
     }
 }
