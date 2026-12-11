@@ -133,7 +133,7 @@ namespace Commonspoly.Core.Networking
                 payloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
                 !(rawRound is int) || (int)rawRound < 1 || (int)rawRound > 20 ||
                 !(rawProcessed is bool) || currentResultStatus != "PENDING" ||
-                string.IsNullOrEmpty(currentResultCode))
+                currentResultCode != string.Empty)
                 return Reject("INVALID_ACTION_DOCUMENT", out rejection);
             if ((bool)rawProcessed)
                 return Reject("ACTION_ALREADY_PROCESSED", out rejection);
