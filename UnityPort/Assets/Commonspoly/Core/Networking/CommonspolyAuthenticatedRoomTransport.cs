@@ -372,7 +372,8 @@ namespace Commonspoly.Core.Networking
 
         private void ForwardActionResult(NetworkActionResult result)
         {
-            if (result == null || !IsAuthenticated || result.Uid != _identity.Uid)
+            if (result == null || !IsAuthenticated || result.Uid != _identity.Uid ||
+                result.RoomId != _activeRoomId)
                 return;
             ActionResultReceived?.Invoke(result);
         }
