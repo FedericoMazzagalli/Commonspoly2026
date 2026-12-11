@@ -20,7 +20,8 @@ namespace Commonspoly.Core.Networking
     /// <summary>
     /// Builds the exact allowlisted mutations used by Firestore's action
     /// subcollection. The concrete runner must enforce document existence and
-    /// apply the patch transactionally against the latest room/action documents.
+    /// apply completion patches transactionally against fresh room/action data;
+    /// the original action payload remains immutable.
     /// </summary>
     public static class CommonspolyFirestoreActionMutations
     {
