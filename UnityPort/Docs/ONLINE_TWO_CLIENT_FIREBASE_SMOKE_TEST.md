@@ -1,0 +1,72 @@
+# Commonspoly Unity — prueba manual online con dos clientes Firebase
+
+Este procedimiento comprueba el flujo online real entre dos clientes Unity y Firestore. No utiliza los transportes falsos de NUnit. Debe ejecutarse con un proyecto Firebase de prueba y dos cuentas distintas con correo verificado.
+
+## 1. Requisitos previos
+
+- Abrir `UnityPort` con la versión de Unity fijada en `ProjectSettings/ProjectVersion.txt`.
+- Importar los paquetes oficiales de Firebase Unity Auth y Firestore, además de Firebase App/Core.
+- Configurar los archivos oficiales de plataforma (`google-services.json` o `GoogleService-Info.plist`) en el proyecto local. No subir claves privadas o archivos de configuración sensibles al repositorio.
+- Habilitar Email/Password en Firebase Authentication y verificar las dos cuentas que se usarán.
+- Publicar el archivo raíz `firestore.rules` de esta rama en un proyecto Firebase de pruebas.
+- Publicar los índices compuestos que Firestore solicite para las consultas de salas/acciones. No desactivar las reglas para que el test pase.
+- Definir `COMMONSPOLY_FIREBASE_UNITY` en los Player Settings y comprobar que la assembly `Commonspoly.Platforms.Firebase` queda habilitada.
+
+## 2. Crear una escena de prueba
+
+1. Abrir el proyecto en Unity Editor.
+2. Ejecutar **Commonspoly → Online → Create Online Lobby Scene**.
+3. Abrir `Assets/Scenes/CommonspolyOnline.unity`.
+4. Comprobar que hay un objeto `CommonspolyGameplay` con tablero/HUD y otro `CommonspolyOnlineLobby` con el documento del vestíbulo.
+5. Ejecutar Play Mode y comprobar que el bootstrap informa correctamente si Firebase está listo. Si falta el SDK, configuración o dependencias, corregir eso antes de probar la partida.
+
+## 3. Preparar dos clientes
+
+- Cliente A: iniciar una build Standalone o una primera instancia de la aplicación con la cuenta Firebase A.
+- Cliente B: iniciar una segunda build/instancia con la cuenta Firebase B.
+- No utilizar la misma cuenta en ambas instancias: el test necesita dos UID autenticados diferentes.
+- En ambos clientes, comprobar que el vestíbulo reconoce el usuario autenticado y que el email está verificado.
+
+Para evitar conflictos con el Editor, es preferible usar dos builds Standalone de prueba; también puede utilizarse el Editor más una build si el entorno Firebase y el backend aceptan ambas conexiones.
+
+## 4. Crear y lanzar la sala
+
+1. En el cliente A, introducir un alias, elegir personaje y crear una sala pública o privada.
+2. Copiar el código de seis caracteres que muestra el anfitrión.
+3. En el cliente B, entrar mediante ese código, elegir otro personaje y marcar disponibilidad.
+4. En A, comprobar que B aparece como miembro, con el personaje y estado de disponibilidad correctos.
+5. El anfitrión pulsa **INICIAR PARTIDA**.
+6. Verificar que ambos clientes muestran la misma ronda inicial, los mismos participantes, posiciones y estado de los bienes. El panel del lobby se oculta al entrar en `PLAYING`.
+
+## 5. Verificar una acción aceptada
+
+1. Comprobar en el snapshot inicial qué personaje ocupa el turno activo.
+2. En el cliente que controla ese personaje, pulsar **LANZAR DADO**.
+3. En Firestore, abrir `rooms/{roomId}/actions/{actionId}`. Verificar que la acción comienza con `processed=false`, `resultStatus=PENDING` y `resultCode=""`.
+4. El anfitrión debe procesar la acción usando las reglas de juego; luego el documento debe quedar `processed=true`, `resultStatus=ACCEPTED`, `resultCode=OK` (o el código de aceptación definido por el host).
+5. Comprobar que el anfitrión publica una nueva versión del snapshot y que el cliente invitado sincroniza el mismo dado, fase, ronda y posiciones.
+6. Verificar que el cliente invitado deja de mostrar la espera cuando aplica la nueva instantánea.
+
+## 6. Verificar un rechazo y el aislamiento del recibo
+
+- Repetir la prueba con una acción que el anfitrión pueda rechazar en el estado actual, por ejemplo un intent de turno obsoleto generado por un harness de prueba. No editar manualmente el documento para simular una decisión del host: las reglas solo deben permitir que el anfitrión escriba el resultado.
+- Comprobar que el documento queda `processed=true`, `resultStatus=REJECTED` y que `resultCode` contiene un código estable y acotado, sin detalles internos ni datos personales.
+- Verificar que el cliente propietario muestra el rechazo y libera el bloqueo de su interfaz.
+- Comprobar que otra cuenta miembro no puede leer el documento de acción ajeno, mientras que el anfitrión sí puede leerlo para completar su transacción.
+- Comprobar que un cliente invitado no puede actualizar `processed`, `resultStatus` o `resultCode` directamente.
+
+## 7. Criterios de aceptación
+
+- Dos UID distintos están en la misma sala y cada uno controla el personaje seleccionado.
+- Solo el anfitrión aplica las reglas y publica snapshots.
+- El cliente invitado no calcula ni modifica localmente el resultado del dado.
+- Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
+- Los recibos de otros usuarios no llegan al cliente local.
+- El snapshot final de ambos clientes coincide.
+- Las reglas de Firestore permanecen habilitadas y no se conceden escrituras adicionales al invitado.
+
+## 8. Datos a registrar si falla
+
+Anotar el código de sala (no publicar credenciales), plataformas/builds utilizadas, versión de snapshot antes y después, UID parcialmente enmascarado, estado de conexión y código de error. No compartir contraseñas, ID tokens, API keys privadas ni documentos completos de autenticación.
+
+**Estado del procedimiento:** guía creada; todavía no ejecutada contra un proyecto Firebase real. Los tests EditMode existentes utilizan dobles de transporte y no sustituyen esta prueba de integración.
