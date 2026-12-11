@@ -182,5 +182,117 @@ namespace Commonspoly.Platforms.Firebase
             _listener.Stop();
         }
     }
+
+    /// <summary>
+    /// Watches one action document owned by the authenticated guest. Firestore
+    /// rules allow document reads by the action owner while reserving list access
+    /// and result writes for the current host.
+    /// </summary>
+    public sealed class FirebaseFirestoreActionResultSubscription : IDisposable
+    {
+        private readonly ListenerRegistration _listener;
+        private readonly Action<NetworkActionResult> _resultReceived;
+        private readonly Action<string> _error;
+        private readonly string _actionId;
+        private readonly string _authenticatedUid;
+        private bool _disposed;
+        private bool _delivered;
+
+        public FirebaseFirestoreActionResultSubscription(
+            FirebaseFirestore firestore,
+            string roomId,
+            string actionId,
+            string authenticatedUid,
+            Action<NetworkActionResult> resultReceived,
+            Action<string> error)
+        {
+            if (firestore == null) throw new ArgumentNullException(nameof(firestore));
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
+                throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(actionId))
+                throw new ArgumentException("INVALID_ACTION_ID", nameof(actionId));
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(authenticatedUid))
+                throw new ArgumentException("INVALID_ACTION_OWNER_UID", nameof(authenticatedUid));
+
+            _actionId = actionId;
+            _authenticatedUid = authenticatedUid;
+            _resultReceived = resultReceived ?? throw new ArgumentNullException(nameof(resultReceived));
+            _error = error;
+
+            DocumentReference actionRef = firestore
+                .Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
+                .Document(roomId)
+                .Collection(CommonspolyFirestoreWireMapper.ActionsSubcollection)
+                .Document(actionId);
+
+            _listener = actionRef.Listen(snapshot =>
+            {
+                if (_disposed || _delivered || snapshot == null || !snapshot.Exists)
+                    return;
+
+                try
+                {
+                    IDictionary<string, object> fields =
+                        FirebaseFirestoreValueConverter.FromFirestoreFields(snapshot.ToDictionary());
+                    if (!fields.TryGetValue("uid", out object rawUid) ||
+                        !(rawUid is string) || (string)rawUid != _authenticatedUid)
+                    {
+                        _error?.Invoke("ACTION_RECEIPT_OWNER_MISMATCH");
+                        return;
+                    }
+
+                    bool processed = fields.TryGetValue("processed", out object rawProcessed) &&
+                        rawProcessed is bool && (bool)rawProcessed;
+                    if (!processed) return;
+
+                    NetworkActionResultStatus status =
+                        CommonspolyFirestoreWireMapper.ParseActionResultStatus(
+                            fields.TryGetValue("resultStatus", out object rawStatus)
+                                ? rawStatus as string : null);
+                    if (status != NetworkActionResultStatus.Accepted &&
+                        status != NetworkActionResultStatus.Rejected)
+                    {
+                        _error?.Invoke("ACTION_RECEIPT_STATUS_INVALID");
+                        return;
+                    }
+
+                    string code = fields.TryGetValue("resultCode", out object rawCode)
+                        ? rawCode as string : null;
+                    if (code == null || code.Length > 80)
+                    {
+                        _error?.Invoke("ACTION_RECEIPT_CODE_INVALID");
+                        return;
+                    }
+
+                    _delivered = true;
+                    _resultReceived(new NetworkActionResult
+                    {
+                        ActionId = _actionId,
+                        Uid = _authenticatedUid,
+                        Status = status,
+                        Code = code
+                    });
+                }
+                catch (Exception exception)
+                {
+                    _error?.Invoke("ACTION_RECEIPT_MAPPING_FAILED: " + exception.Message);
+                }
+            });
+
+            _listener.ListenerTask.ContinueWithOnMainThread(task =>
+            {
+                if (!_disposed && task.IsFaulted)
+                    _error?.Invoke("ACTION_RECEIPT_LISTENER_FAILED: " +
+                        task.Exception?.GetBaseException().Message);
+            });
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _listener.Stop();
+        }
+    }
 }
 #endif
