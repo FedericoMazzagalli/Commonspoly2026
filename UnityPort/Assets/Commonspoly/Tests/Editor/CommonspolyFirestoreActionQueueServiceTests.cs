@@ -184,6 +184,27 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void MarkProcessed_PersistsRejectedHostDecision()
+        {
+            var create = new Dictionary<string, object>(
+                CommonspolyFirestoreWireMapper.ToActionFields(CreateAction()));
+            create["createdAt"] = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            var runner = new FakeRunner { RoomFields = RoomFields(), ActionFields = create };
+            var service = new CommonspolyFirestoreActionQueueService(runner);
+            bool success = false;
+            string error = null;
+
+            service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Rejected, "NOT_LOCAL_PLAYER_TURN",
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual(true, runner.ActionFields["processed"]);
+            Assert.AreEqual("REJECTED", runner.ActionFields["resultStatus"]);
+            Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", runner.ActionFields["resultCode"]);
+        }
+
+        [Test]
         public void QueueService_ReportsSynchronousTransactionRunnerFailures()
         {
             var runner = new FakeRunner
