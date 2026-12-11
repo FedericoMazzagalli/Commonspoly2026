@@ -47,6 +47,19 @@ namespace Commonspoly.Core.Networking
         event Action<NetworkActionResult> ActionResultReceived;
     }
 
+    public interface ICommonspolyActionCompletionGateway
+    {
+        void MarkActionProcessed(
+            string roomId, string actionId,
+            NetworkActionResultStatus resultStatus, string resultCode);
+    }
+
+    public interface ICommonspolyActionCompletionTransport
+    {
+        void MarkActionProcessed(
+            string actionId, NetworkActionResultStatus resultStatus, string resultCode);
+    }
+
     public enum NetworkActionKind
     {
         RollDice,
