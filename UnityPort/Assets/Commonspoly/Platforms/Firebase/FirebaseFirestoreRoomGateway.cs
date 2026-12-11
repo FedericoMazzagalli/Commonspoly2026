@@ -280,6 +280,7 @@ namespace Commonspoly.Platforms.Firebase
                     {
                         PublishActionResult(new NetworkActionResult
                         {
+                            RoomId = action.RoomId,
                             ActionId = action.ActionId,
                             Uid = action.Uid,
                             Status = NetworkActionResultStatus.Rejected,
