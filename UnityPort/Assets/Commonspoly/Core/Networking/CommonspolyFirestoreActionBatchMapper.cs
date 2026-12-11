@@ -37,8 +37,8 @@ namespace Commonspoly.Core.Networking
                 if (!(fields["processed"] is bool) ||
                     !(fields["targetRound"] is int) ||
                     !IsKnownActionType(fields["actionType"] as string) ||
-                    !(fields["resultStatus"] is string) ||
-                    !(fields["resultCode"] is string))
+                    (fields.ContainsKey("resultStatus") && !(fields["resultStatus"] is string)) ||
+                    (fields.ContainsKey("resultCode") && !(fields["resultCode"] is string)))
                     return Reject("INVALID_PENDING_ACTION_FIELDS", out rejection);
 
                 NetworkRoomAction action;
@@ -84,17 +84,20 @@ namespace Commonspoly.Core.Networking
 
         private static bool HasExactSchema(IDictionary<string, object> fields)
         {
-            return fields.Count == 10 &&
-                fields.ContainsKey("uid") &&
+            bool legacySchema = fields.Count == 8;
+            bool receiptSchema = fields.Count == 10 &&
+                fields.ContainsKey("resultStatus") &&
+                fields.ContainsKey("resultCode");
+            if (!legacySchema && !receiptSchema) return false;
+
+            return fields.ContainsKey("uid") &&
                 fields.ContainsKey("hostUid") &&
                 fields.ContainsKey("displayAlias") &&
                 fields.ContainsKey("actionType") &&
                 fields.ContainsKey("payloadText") &&
                 fields.ContainsKey("targetRound") &&
                 fields.ContainsKey("processed") &&
-                fields.ContainsKey("createdAt") &&
-                fields.ContainsKey("resultStatus") &&
-                fields.ContainsKey("resultCode");
+                fields.ContainsKey("createdAt");
         }
 
         private static bool IsKnownActionType(string value)
