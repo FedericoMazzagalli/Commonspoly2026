@@ -165,7 +165,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - Cuando la sala pasa a PLAYING, el documento del lobby se oculta y el HUD del tablero queda visible. Escape permite alternar nuevamente el panel online; al volver a un estado no activo se reconstruye su contenido.
 - Los adaptadores Firebase ahora están aislados en `Platforms/Firebase/Commonspoly.Platforms.Firebase.asmdef`, dependiente de Core y Presentation y condicionado por `COMMONSPOLY_FIREBASE_UNITY`. Así el código Firebase que usa UnityEngine ya no se compila dentro de la assembly Core, que conserva `noEngineReferences=true`.
 - La escena generada todavía necesita el Firebase Unity SDK, `google-services.json` / `GoogleService-Info.plist` según plataforma, proveedor Email/Password habilitado y reglas/índices publicados. La conexión realtime de dos clientes y la compilación con SDK quedan pendientes de ejecución en Unity.
-- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 279 casos; no se han ejecutado en Unity Editor.
+- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 286 casos; no se han ejecutado en Unity Editor.
 
 
 ## Primer turno online: envío del invitado y resolución del anfitrión
