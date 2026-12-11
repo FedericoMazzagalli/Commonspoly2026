@@ -427,6 +427,13 @@ namespace Commonspoly.Platforms.Firebase
                 {
                     if (_disposed) return;
                     LastError = error;
+                    PublishActionResult(new NetworkActionResult
+                    {
+                        ActionId = actionId,
+                        Uid = authenticatedUid,
+                        Status = NetworkActionResultStatus.Rejected,
+                        Code = "ACTION_RECEIPT_LISTENER_FAILED"
+                    });
                 });
             _actionResultSubscriptions[actionId] = subscription;
         }
