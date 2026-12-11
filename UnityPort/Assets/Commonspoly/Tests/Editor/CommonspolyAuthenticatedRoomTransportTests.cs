@@ -16,15 +16,22 @@ namespace Commonspoly.Tests
             public void SignOut() { SignedOut = true; }
         }
 
-        private sealed class FakeGateway : ICommonspolyRoomGateway
+        private sealed class FakeGateway :
+            ICommonspolyRoomGateway, ICommonspolyActionResultGateway,
+            ICommonspolyActionCompletionGateway
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkRoomDescriptor> RoomJoined;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
+            public event Action<NetworkActionResult> ActionResultReceived;
             public string JoinedRoom;
             public NetworkActionEnvelope LastAction;
             public NetworkAuthIdentity ConnectedIdentity;
             public NetworkGameSnapshot PublishedSnapshot;
+            public string WatchedActionId;
+            public string WatchedUid;
+            public NetworkActionResultStatus LastCompletedStatus;
+            public string LastCompletedCode;
             public void Connect(NetworkAuthIdentity identity) { ConnectedIdentity = identity; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
             public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
@@ -37,11 +44,24 @@ namespace Commonspoly.Tests
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
             public void SubscribeToPendingActions(string roomId, Action<IList<NetworkRoomAction>> onActions) { }
             public void MarkActionProcessed(string roomId, string actionId) { }
+            public void MarkActionProcessed(
+                string roomId, string actionId,
+                NetworkActionResultStatus resultStatus, string resultCode)
+            {
+                LastCompletedStatus = resultStatus;
+                LastCompletedCode = resultCode;
+            }
+            public void WatchOwnActionResult(string roomId, string actionId, string authenticatedUid)
+            {
+                WatchedActionId = actionId;
+                WatchedUid = authenticatedUid;
+            }
             public void UpdateDisconnectedMembers(string roomId, IList<string> disconnectedUids) { }
             public void LeaveRoom() { JoinedRoom = null; }
             public void Disconnect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected); }
             public void PushJoinedRoom(NetworkRoomDescriptor room) { RoomJoined?.Invoke(room); }
             public void PushSnapshot(NetworkGameSnapshot snapshot) { SnapshotReceived?.Invoke(snapshot); }
+            public void PushActionResult(NetworkActionResult result) { ActionResultReceived?.Invoke(result); }
         }
 
         private static NetworkAuthIdentity VerifiedIdentity()
@@ -191,6 +211,89 @@ namespace Commonspoly.Tests
                 snapshot.HostUid = "user-1";
                 snapshot.RoomId = "room_OTHER";
                 Assert.Throws<InvalidOperationException>(() => transport.PublishSnapshot(snapshot));
+            }
+        }
+
+        [Test]
+        public void SendAction_WatchesOwnedReceiptAndForwardsOnlyAuthenticatedResult()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                NetworkActionResult received = null;
+                transport.ActionResultReceived += result => received = result;
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoomByCode("ABCD23");
+                gateway.PushJoinedRoom(new NetworkRoomDescriptor
+                {
+                    RoomId = "room_ABCD23", RoomCode = "ABCD23",
+                    HostUid = "host", MaxPlayers = 4, StateVersion = 1,
+                    Round = 1, ActivePlayerIndex = 0,
+                    MemberUids = new List<string> { "user-1", "host" },
+                    Members = new List<NetworkMemberInfo>
+                    {
+                        new NetworkMemberInfo { Uid = "user-1", DisplayAlias = "Invitada", CharacterId = "chelsea" },
+                        new NetworkMemberInfo { Uid = "host", DisplayAlias = "Host", CharacterId = "carolina", IsHost = true }
+                    }
+                });
+
+                var action = new NetworkActionEnvelope
+                {
+                    ActionId = "act_receipt_01",
+                    RoomId = "room_ABCD23",
+                    Uid = "user-1",
+                    HostUid = "host",
+                    DisplayAlias = "Invitada",
+                    TargetRound = 1,
+                    Kind = NetworkActionKind.RollDice,
+                    PayloadJson = string.Empty
+                };
+                transport.SendAction(action);
+
+                Assert.AreSame(action, gateway.LastAction);
+                Assert.AreEqual(action.ActionId, gateway.WatchedActionId);
+                Assert.AreEqual("user-1", gateway.WatchedUid);
+
+                gateway.PushActionResult(new NetworkActionResult
+                {
+                    ActionId = action.ActionId,
+                    Uid = "someone-else",
+                    Status = NetworkActionResultStatus.Rejected,
+                    Code = "SPOOFED"
+                });
+                Assert.IsNull(received, "Receipts for another UID must not reach this client.");
+
+                var accepted = new NetworkActionResult
+                {
+                    ActionId = action.ActionId,
+                    Uid = "user-1",
+                    Status = NetworkActionResultStatus.Accepted,
+                    Code = "OK"
+                };
+                gateway.PushActionResult(accepted);
+                Assert.AreSame(accepted, received);
+            }
+        }
+
+        [Test]
+        public void MarkActionProcessed_ForwardsTypedHostDecisionToReceiptGateway()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoom("room_ABCD23");
+
+                transport.MarkActionProcessed(
+                    "act_receipt_02", NetworkActionResultStatus.Rejected,
+                    "NOT_LOCAL_PLAYER_TURN");
+
+                Assert.AreEqual(NetworkActionResultStatus.Rejected, gateway.LastCompletedStatus);
+                Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", gateway.LastCompletedCode);
             }
         }
 
