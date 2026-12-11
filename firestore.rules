@@ -756,7 +756,8 @@ service cloud.firestore {
           isValidRoomId(roomId) &&
           isValidId(actionId) &&
           request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
-          existing().uid == request.auth.uid;
+          (existing().uid == request.auth.uid ||
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid);
 
         allow list: if isSignedIn() &&
           resource.data.hostUid == request.auth.uid &&
