@@ -267,6 +267,7 @@ namespace Commonspoly.Platforms.Firebase
                     _delivered = true;
                     _resultReceived(new NetworkActionResult
                     {
+                        RoomId = roomId,
                         ActionId = _actionId,
                         Uid = _authenticatedUid,
                         Status = status,
