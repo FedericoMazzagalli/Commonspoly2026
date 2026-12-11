@@ -502,6 +502,48 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CompletedActionResultReader_MapsLegacyAndExplicitReceipts()
+        {
+            NetworkActionResultStatus status;
+            string code;
+
+            var legacyWebAck = new Dictionary<string, object>
+            {
+                { "processed", true }
+            };
+            Assert.IsTrue(CommonspolyFirestoreWireMapper.TryReadCompletedActionResult(
+                legacyWebAck, out status, out code));
+            Assert.AreEqual(NetworkActionResultStatus.Accepted, status);
+            Assert.AreEqual("LEGACY_ACK", code);
+
+            var legacyHostAckOnNewDocument = new Dictionary<string, object>
+            {
+                { "processed", true },
+                { "resultStatus", "PENDING" },
+                { "resultCode", string.Empty }
+            };
+            Assert.IsTrue(CommonspolyFirestoreWireMapper.TryReadCompletedActionResult(
+                legacyHostAckOnNewDocument, out status, out code));
+            Assert.AreEqual(NetworkActionResultStatus.Accepted, status);
+            Assert.AreEqual("LEGACY_ACK", code);
+
+            var explicitRejection = new Dictionary<string, object>
+            {
+                { "processed", true },
+                { "resultStatus", "REJECTED" },
+                { "resultCode", "TURN_NOT_READY" }
+            };
+            Assert.IsTrue(CommonspolyFirestoreWireMapper.TryReadCompletedActionResult(
+                explicitRejection, out status, out code));
+            Assert.AreEqual(NetworkActionResultStatus.Rejected, status);
+            Assert.AreEqual("TURN_NOT_READY", code);
+
+            explicitRejection["resultCode"] = new string('x', 81);
+            Assert.IsFalse(CommonspolyFirestoreWireMapper.TryReadCompletedActionResult(
+                explicitRejection, out status, out code));
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
