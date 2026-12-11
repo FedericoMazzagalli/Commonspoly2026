@@ -443,9 +443,7 @@ service cloud.firestore {
           'payloadText',
           'targetRound',
           'processed',
-          'createdAt',
-          'resultStatus',
-          'resultCode'
+          'createdAt'
         ]) &&
         data.keys().hasOnly([
           'uid',
@@ -493,11 +491,22 @@ service cloud.firestore {
         data.targetRound <= 20 &&
         data.processed is bool &&
         data.createdAt is timestamp &&
-        data.resultStatus in ['PENDING', 'ACCEPTED', 'REJECTED'] &&
-        data.resultCode is string &&
-        data.resultCode.size() <= 80 &&
-        ((!data.processed && data.resultStatus == 'PENDING' && data.resultCode == '') ||
-          (data.processed && data.resultStatus in ['ACCEPTED', 'REJECTED']));
+        (
+          (
+            !('resultStatus' in data) &&
+            !('resultCode' in data) &&
+            data.processed == false
+          ) ||
+          (
+            ('resultStatus' in data) &&
+            ('resultCode' in data) &&
+            data.resultStatus in ['PENDING', 'ACCEPTED', 'REJECTED'] &&
+            data.resultCode is string &&
+            data.resultCode.size() <= 80 &&
+            ((!data.processed && data.resultStatus == 'PENDING' && data.resultCode == '') ||
+              (data.processed && data.resultStatus in ['ACCEPTED', 'REJECTED']))
+          )
+        );
     }
 
     // Global Leaderboard
