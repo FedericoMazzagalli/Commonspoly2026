@@ -118,6 +118,8 @@ namespace Commonspoly.Core.Networking
                 PayloadText = Limit(ReadString(fields, "payloadText", string.Empty), MaximumActionPayloadLength, string.Empty),
                 TargetRound = Clamp(ReadInt(fields, "targetRound", 1), 1, 20),
                 Processed = ReadBool(fields, "processed", false),
+                ResultStatus = ParseActionResultStatus(ReadString(fields, "resultStatus", "PENDING")),
+                ResultCode = Limit(ReadString(fields, "resultCode", string.Empty), 80, string.Empty),
                 CreatedAtUnixMilliseconds = ReadUnixMilliseconds(fields, "createdAt")
             };
         }
@@ -293,7 +295,9 @@ namespace Commonspoly.Core.Networking
                 { "actionType", ActionKindToWire(action.Kind) },
                 { "payloadText", payload.Trim() },
                 { "targetRound", Clamp(action.TargetRound, 1, 20) },
-                { "processed", false }
+                { "processed", false },
+                { "resultStatus", "PENDING" },
+                { "resultCode", string.Empty }
             };
         }
 
@@ -698,6 +702,28 @@ namespace Commonspoly.Core.Networking
                 case "PLAYING": return NetworkRoomStatus.Playing;
                 case "FINISHED": return NetworkRoomStatus.Finished;
                 default: return NetworkRoomStatus.Waiting;
+            }
+        }
+
+        public static string ActionResultStatusToWire(NetworkActionResultStatus status)
+        {
+            switch (status)
+            {
+                case NetworkActionResultStatus.Pending: return "PENDING";
+                case NetworkActionResultStatus.Accepted: return "ACCEPTED";
+                case NetworkActionResultStatus.Rejected: return "REJECTED";
+                default: throw new ArgumentOutOfRangeException(nameof(status));
+            }
+        }
+
+        public static NetworkActionResultStatus ParseActionResultStatus(string value)
+        {
+            switch (value)
+            {
+                case "PENDING": return NetworkActionResultStatus.Pending;
+                case "ACCEPTED": return NetworkActionResultStatus.Accepted;
+                case "REJECTED": return NetworkActionResultStatus.Rejected;
+                default: throw new FormatException("UNKNOWN_ACTION_RESULT_STATUS");
             }
         }
 
