@@ -19,7 +19,9 @@ namespace Commonspoly.Tests
                 { "payloadText", string.Empty },
                 { "targetRound", round },
                 { "processed", processed },
-                { "createdAt", DateTimeOffset.FromUnixTimeMilliseconds(timestamp) }
+                { "createdAt", DateTimeOffset.FromUnixTimeMilliseconds(timestamp) },
+                { "resultStatus", processed ? "ACCEPTED" : "PENDING" },
+                { "resultCode", processed ? "OK" : string.Empty }
             };
         }
 
@@ -86,6 +88,23 @@ namespace Commonspoly.Tests
             Assert.IsFalse(CommonspolyFirestoreActionBatchMapper.TryMapPending(
                 docs, out actions, out rejection));
             Assert.AreEqual("INVALID_PENDING_ACTION_SCHEMA", rejection);
+        }
+
+        [Test]
+        public void PendingActions_RejectsUnprocessedDocumentWithPrematureOutcome()
+        {
+            var docs = new List<KeyValuePair<string, IDictionary<string, object>>>
+            {
+                new KeyValuePair<string, IDictionary<string, object>>(
+                    "act_bad_receipt", Fields("guest", "ROLL_DICE", 2, false, 1000))
+            };
+            docs[0].Value["resultStatus"] = "ACCEPTED";
+
+            IList<NetworkRoomAction> actions;
+            string rejection;
+            Assert.IsFalse(CommonspolyFirestoreActionBatchMapper.TryMapPending(
+                docs, out actions, out rejection));
+            Assert.AreEqual("INVALID_PENDING_ACTION_VALUE", rejection);
         }
 
         [Test]
