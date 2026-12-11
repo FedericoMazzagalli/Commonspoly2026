@@ -42,6 +42,8 @@ namespace Commonspoly.Tests
             public void MarkActionProcessed(
                 string roomId,
                 string actionId,
+                NetworkActionResultStatus resultStatus,
+                string resultCode,
                 TryBuildFirestoreActionCompletion buildCompletion,
                 Action<bool, string> completed)
             {
@@ -49,7 +51,8 @@ namespace Commonspoly.Tests
                 if (ThrowOnComplete) throw new InvalidOperationException("ack offline");
                 IDictionary<string, object> fields;
                 string rejection;
-                if (!buildCompletion(RoomFields, ActionFields, out fields, out rejection))
+                if (!buildCompletion(RoomFields, ActionFields, resultStatus, resultCode,
+                    out fields, out rejection))
                 {
                     completed?.Invoke(false, rejection);
                     return;
@@ -169,11 +172,15 @@ namespace Commonspoly.Tests
             string error = null;
 
             service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK",
                 (ok, reason) => { success = ok; error = reason; });
 
             Assert.IsTrue(success, error);
-            CollectionAssert.AreEquivalent(new[] { "processed" }, runner.LastUpdate.Keys);
+            CollectionAssert.AreEquivalent(
+                new[] { "processed", "resultStatus", "resultCode" }, runner.LastUpdate.Keys);
             Assert.AreEqual(true, runner.ActionFields["processed"]);
+            Assert.AreEqual("ACCEPTED", runner.ActionFields["resultStatus"]);
+            Assert.AreEqual("OK", runner.ActionFields["resultCode"]);
         }
 
         [Test]
@@ -197,6 +204,7 @@ namespace Commonspoly.Tests
             success = true;
             error = null;
             service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK",
                 (ok, reason) => { success = ok; error = reason; });
             Assert.IsFalse(success);
             StringAssert.Contains("FIRESTORE_ACTION_ACKNOWLEDGEMENT_FAILED", error);
@@ -213,17 +221,20 @@ namespace Commonspoly.Tests
             string error = null;
 
             service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "guest",
+                NetworkActionResultStatus.Accepted, "OK",
                 (ok, reason) => { success = ok; error = reason; });
             Assert.IsFalse(success);
             Assert.AreEqual("HOST_ONLY", error);
 
             success = true;
             service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK",
                 (ok, reason) => { success = ok; error = reason; });
             Assert.IsTrue(success, error);
 
             success = true;
             service.MarkProcessed("room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK",
                 (ok, reason) => { success = ok; error = reason; });
             Assert.IsFalse(success);
             Assert.AreEqual("ACTION_ALREADY_PROCESSED", error);
