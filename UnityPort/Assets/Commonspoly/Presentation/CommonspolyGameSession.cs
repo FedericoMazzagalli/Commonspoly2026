@@ -631,6 +631,7 @@ namespace Commonspoly.Presentation
                 return true;
             }
 
+            _pendingNetworkActionId = null;
             string actionId;
             string rejection;
             if (!_networkBridge.TrySendGuestAction(kind, payloadText, out actionId, out rejection))
