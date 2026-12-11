@@ -15,8 +15,9 @@
    - Controlled Host Migration: An existing `memberUids` participant may claim `hostUid` only when the previous host has left `memberUids` or `request.time > existing().hostHeartbeatAt + duration.value(25, 's')`, setting `hostHeartbeatAt == request.time`. When the host leaves cleanly while members remain, `leaveMultiplayerRoom` transfers `hostUid` atomically to the next member.
    - Non-host guests may only join a `WAITING` room with capacity (`memberUids.size() < maxPlayers`), update their own `members` ready/character selection while `WAITING`, leave a non-finished room, or trigger a legitimate timed-out host migration.
 6. **Master Gate & Zero-Get List Queries on Room Actions**:
-   - Creating or reading an action under `/rooms/{roomId}/actions/{actionId}` verifies `request.auth.uid in room.memberUids` and `incoming().hostUid == room.hostUid` via `get()`.
-   - Updating an action is restricted solely to the room `hostUid` flipping `processed` from `false` to `true`.
+   - New Unity clients write ten fields (the original eight action fields plus `resultStatus` and `resultCode`); the existing web client may continue writing the legacy eight-field document. Both formats validate authenticated membership, UID ownership, current host epoch and the bounded action payload.
+   - A room member may check a not-yet-created action ID during the duplicate-safe create transaction. Once an action exists, document reads are limited to its owner and the current room host; a member cannot inspect another guest's action receipt.
+   - Only the current `hostUid` may complete an action. The legacy web host may flip only `processed`; receipt-aware Unity hosts may additionally set `resultStatus` to `ACCEPTED` or `REJECTED` and a bounded `resultCode`. No client may alter the original action identity or payload.
    - `list` queries on `/rooms/{roomId}/actions` enforce `resource.data.hostUid == request.auth.uid` with `limit <= 25` and zero `get()` calls.
 7. **Server Timestamp Integrity & Non-Deletable Logs**: All `createdAt`/`updatedAt`/`hostHeartbeatAt` timestamps must match `request.time` on mutation. Client deletes are denied across all collections.
 
