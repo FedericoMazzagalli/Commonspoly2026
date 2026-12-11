@@ -21,6 +21,8 @@ namespace Commonspoly.Core.Networking
         void MarkActionProcessed(
             string roomId,
             string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
             TryBuildFirestoreActionCompletion buildCompletion,
             Action<bool, string> completed);
     }
@@ -89,7 +91,7 @@ namespace Commonspoly.Core.Networking
 
             try
             {
-                _runner.MarkActionProcessed(roomId, actionId,
+                _runner.MarkActionProcessed(roomId, actionId, resultStatus, resultCode,
                     (IDictionary<string, object> currentRoom,
                         IDictionary<string, object> currentAction,
                         out IDictionary<string, object> updateFields, out string rejection) =>
