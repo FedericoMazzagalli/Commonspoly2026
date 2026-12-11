@@ -9,6 +9,7 @@ Este procedimiento comprueba el flujo online real entre dos clientes Unity y Fir
 - Configurar los archivos oficiales de plataforma (`google-services.json` o `GoogleService-Info.plist`) en el proyecto local. No subir claves privadas o archivos de configuración sensibles al repositorio.
 - Habilitar Email/Password en Firebase Authentication y verificar las dos cuentas que se usarán.
 - Publicar el archivo raíz `firestore.rules` de esta rama en un proyecto Firebase de pruebas.
+- Las reglas y el gateway admiten acciones web antiguas de ocho campos y acciones Unity nuevas de diez campos; no hace falta migrar manualmente los documentos históricos.
 - Publicar los índices compuestos que Firestore solicite para las consultas de salas/acciones. No desactivar las reglas para que el test pase.
 - Definir `COMMONSPOLY_FIREBASE_UNITY` en los Player Settings y comprobar que la assembly `Commonspoly.Platforms.Firebase` queda habilitada.
 
