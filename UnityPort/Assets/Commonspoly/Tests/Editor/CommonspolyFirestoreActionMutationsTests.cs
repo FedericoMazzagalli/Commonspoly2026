@@ -154,6 +154,26 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void MarkProcessed_CanPersistRejectedResultWithSafeCode()
+        {
+            var room = CreateRoom();
+            var source = ActionFields();
+            Dictionary<string, object> fields;
+            string rejection;
+
+            Assert.IsTrue(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
+                room, "act_0123456789abcdef", source, "host",
+                NetworkActionResultStatus.Rejected, "NOT_LOCAL_PLAYER_TURN: details are not exposed",
+                out fields, out rejection), rejection);
+
+            CollectionAssert.AreEquivalent(
+                new[] { "processed", "resultStatus", "resultCode" }, fields.Keys);
+            Assert.AreEqual(true, fields["processed"]);
+            Assert.AreEqual("REJECTED", fields["resultStatus"]);
+            Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", fields["resultCode"]);
+        }
+
+        [Test]
         public void MarkProcessed_RejectsGuestMissingMalformedAndAlreadyProcessedAction()
         {
             var room = CreateRoom();
