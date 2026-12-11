@@ -727,6 +727,66 @@ namespace Commonspoly.Core.Networking
             }
         }
 
+        /// <summary>
+        /// Reads a completed action receipt. The original web host only flips
+        /// processed=true, so both an eight-field legacy document and a
+        /// ten-field document left at PENDING/empty by that host map to a
+        /// generic accepted acknowledgement.
+        /// </summary>
+        public static bool TryReadCompletedActionResult(
+            IDictionary<string, object> fields,
+            out NetworkActionResultStatus status,
+            out string code)
+        {
+            status = NetworkActionResultStatus.Pending;
+            code = null;
+            if (fields == null ||
+                !fields.TryGetValue("processed", out object rawProcessed) ||
+                !(rawProcessed is bool) || !(bool)rawProcessed)
+                return false;
+
+            bool hasStatus = fields.ContainsKey("resultStatus");
+            bool hasCode = fields.ContainsKey("resultCode");
+            if (!hasStatus && !hasCode)
+            {
+                status = NetworkActionResultStatus.Accepted;
+                code = "LEGACY_ACK";
+                return true;
+            }
+            if (hasStatus != hasCode ||
+                !(fields["resultStatus"] is string) ||
+                !(fields["resultCode"] is string))
+                return false;
+
+            string rawStatus = (string)fields["resultStatus"];
+            string rawCode = (string)fields["resultCode"];
+            if (rawCode.Length > 80) return false;
+
+            try
+            {
+                status = ParseActionResultStatus(rawStatus);
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+
+            if (status == NetworkActionResultStatus.Pending &&
+                rawCode == string.Empty)
+            {
+                status = NetworkActionResultStatus.Accepted;
+                code = "LEGACY_ACK";
+                return true;
+            }
+
+            if (status != NetworkActionResultStatus.Accepted &&
+                status != NetworkActionResultStatus.Rejected)
+                return false;
+
+            code = rawCode;
+            return true;
+        }
+
         private static NetworkActionKind ParseActionKind(string value)
         {
             foreach (NetworkActionKind kind in Enum.GetValues(typeof(NetworkActionKind)))
