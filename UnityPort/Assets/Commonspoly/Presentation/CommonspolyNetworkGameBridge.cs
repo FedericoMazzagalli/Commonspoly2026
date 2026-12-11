@@ -16,6 +16,8 @@ namespace Commonspoly.Presentation
     {
         private readonly object _queueLock = new object();
         private readonly Queue<NetworkRoomAction> _pendingActions = new Queue<NetworkRoomAction>();
+        private readonly Queue<NetworkActionResult> _pendingActionResults =
+            new Queue<NetworkActionResult>();
         private NetworkGameSnapshot _pendingSnapshot;
         private bool _hasPendingSnapshot;
         private CommonspolyNetworkSession _network;
@@ -49,6 +51,7 @@ namespace Commonspoly.Presentation
             _network.RoomChanged += HandleRoomChanged;
             _network.ConnectionChanged += HandleConnectionChanged;
             _network.PendingActionsReceived += EnqueueActions;
+            _network.ActionResultReceived += EnqueueActionResult;
             _network.SnapshotApplied += EnqueueSnapshot;
             _game.StateChanged += HandleGameStateChanged;
             _initialized = true;
@@ -128,6 +131,7 @@ namespace Commonspoly.Presentation
             ProcessRoomChange();
 
             ProcessPendingSnapshot();
+            ProcessPendingActionResults();
             ProcessHostRecovery();
             ProcessHostStateChange();
             if (_hostRecoveryPending) return;
@@ -427,6 +431,28 @@ namespace Commonspoly.Presentation
                 SnapshotWarnings?.Invoke(warnings);
         }
 
+        private void EnqueueActionResult(NetworkActionResult result)
+        {
+            if (result == null) return;
+            lock (_queueLock) _pendingActionResults.Enqueue(result);
+        }
+
+        private void ProcessPendingActionResults()
+        {
+            while (true)
+            {
+                NetworkActionResult result;
+                lock (_queueLock)
+                {
+                    if (_pendingActionResults.Count == 0) return;
+                    result = _pendingActionResults.Dequeue();
+                }
+
+                if (_game != null)
+                    _game.UiReceiveNetworkActionResult(result);
+            }
+        }
+
         private void EnqueueActions(IList<NetworkRoomAction> actions)
         {
             if (actions == null) return;
@@ -449,7 +475,8 @@ namespace Commonspoly.Presentation
                 // A handler exception must not poison the pending-action queue forever.
                 // Acknowledge this failed intent so the host can continue processing later actions.
                 // The rejection is logged; gameplay handlers should validate before mutating state.
-                Acknowledge(action);
+                Acknowledge(action, NetworkActionResultStatus.Rejected,
+                    "ACTION_PROCESSING_EXCEPTION");
                 ActionRejected?.Invoke(action == null ? string.Empty : action.ActionId,
                     "ACTION_PROCESSING_EXCEPTION: " + exception.Message);
             }
@@ -470,7 +497,7 @@ namespace Commonspoly.Presentation
                 }
 
                 ChatReceived?.Invoke(action.DisplayAlias, action.PayloadText);
-                Acknowledge(action);
+                Acknowledge(action, NetworkActionResultStatus.Accepted, "OK");
                 return;
             }
 
@@ -516,7 +543,7 @@ namespace Commonspoly.Presentation
                     return;
                 }
 
-                Acknowledge(action);
+                Acknowledge(action, NetworkActionResultStatus.Accepted, "OK");
                 return;
             }
 
@@ -535,16 +562,19 @@ namespace Commonspoly.Presentation
                 return;
             }
 
-            Acknowledge(action);
+            Acknowledge(action, NetworkActionResultStatus.Accepted, "OK");
         }
 
         private void RejectAndAcknowledge(NetworkRoomAction action, string reason)
         {
             ActionRejected?.Invoke(action == null ? string.Empty : action.ActionId, reason);
-            Acknowledge(action);
+            Acknowledge(action, NetworkActionResultStatus.Rejected, reason);
         }
 
-        private void Acknowledge(NetworkRoomAction action)
+        private void Acknowledge(
+            NetworkRoomAction action,
+            NetworkActionResultStatus resultStatus,
+            string resultCode)
         {
             if (action == null || _network == null) return;
             try
@@ -653,6 +683,7 @@ namespace Commonspoly.Presentation
                 _network.RoomChanged -= HandleRoomChanged;
                 _network.ConnectionChanged -= HandleConnectionChanged;
                 _network.PendingActionsReceived -= EnqueueActions;
+                _network.ActionResultReceived -= EnqueueActionResult;
                 _network.SnapshotApplied -= EnqueueSnapshot;
             }
             if (_game != null)
@@ -661,6 +692,7 @@ namespace Commonspoly.Presentation
             lock (_queueLock)
             {
                 _pendingActions.Clear();
+                _pendingActionResults.Clear();
                 _pendingSnapshot = null;
                 _hasPendingSnapshot = false;
                 _roomChangedPending = false;
