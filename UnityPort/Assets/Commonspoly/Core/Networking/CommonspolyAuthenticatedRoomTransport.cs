@@ -274,9 +274,6 @@ namespace Commonspoly.Core.Networking
             if (action.RoomId != _activeRoomId) throw new InvalidOperationException("ACTION_ROOM_MISMATCH");
             if (action.PayloadJson != null && action.PayloadJson.Length > 180)
                 throw new ArgumentException("ACTION_PAYLOAD_TOO_LARGE", nameof(action));
-            var resultGateway = _gateway as ICommonspolyActionResultGateway;
-            if (resultGateway != null)
-                resultGateway.WatchOwnActionResult(_activeRoomId, action.ActionId, _identity.Uid);
             _gateway.SendAction(action);
         }
 
