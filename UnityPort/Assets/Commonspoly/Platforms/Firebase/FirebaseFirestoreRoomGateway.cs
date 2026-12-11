@@ -444,7 +444,7 @@ namespace Commonspoly.Platforms.Firebase
                         RoomId = roomId,
                         ActionId = actionId,
                         Uid = authenticatedUid,
-                        Status = NetworkActionResultStatus.Rejected,
+                        Status = NetworkActionResultStatus.Failed,
                         Code = "ACTION_RECEIPT_LISTENER_FAILED"
                     });
                 });
