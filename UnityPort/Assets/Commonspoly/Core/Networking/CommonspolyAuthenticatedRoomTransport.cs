@@ -47,7 +47,9 @@ namespace Commonspoly.Core.Networking
         void ClaimHost(string roomId, string candidateUid);
         void FetchPublicWaitingRooms(int maxRows, Action<System.Collections.Generic.IList<NetworkRoomDescriptor>> completed);
         void SubscribeToPendingActions(string roomId, Action<System.Collections.Generic.IList<NetworkRoomAction>> onActions);
-        void MarkActionProcessed(string roomId, string actionId);
+        void MarkActionProcessed(
+            string roomId, string actionId,
+            NetworkActionResultStatus resultStatus, string resultCode);
         void UpdateDisconnectedMembers(string roomId, System.Collections.Generic.IList<string> disconnectedUids);
         void LeaveRoom();
         void Disconnect();
@@ -58,7 +60,9 @@ namespace Commonspoly.Core.Networking
     /// binds every guest action to the authenticated UID before reaching a gateway.
     /// The gateway is injected so no Firebase SDK leaks into the game domain.
     /// </summary>
-    public sealed class CommonspolyAuthenticatedRoomTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport, IDisposable
+    public sealed class CommonspolyAuthenticatedRoomTransport :
+        ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport,
+        ICommonspolyActionResultTransport, IDisposable
     {
         private readonly ICommonspolyAuthProvider _auth;
         private readonly ICommonspolyRoomGateway _gateway;
@@ -73,6 +77,7 @@ namespace Commonspoly.Core.Networking
         public event Action<NetworkGameSnapshot> SnapshotReceived;
         public event Action<NetworkConnectionState> ConnectionStateChanged;
         public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
+        public event Action<NetworkActionResult> ActionResultReceived;
 
         public NetworkAuthIdentity Identity { get { return _identity; } }
         public string ExpectedUid { get; set; }
@@ -86,6 +91,9 @@ namespace Commonspoly.Core.Networking
             _gateway.SnapshotReceived += ForwardSnapshot;
             _gateway.RoomJoined += ForwardRoomJoined;
             _gateway.ConnectionStateChanged += ForwardConnectionState;
+            var resultGateway = _gateway as ICommonspolyActionResultGateway;
+            if (resultGateway != null)
+                resultGateway.ActionResultReceived += ForwardActionResult;
         }
 
         public void Connect()
@@ -268,6 +276,9 @@ namespace Commonspoly.Core.Networking
             if (action.RoomId != _activeRoomId) throw new InvalidOperationException("ACTION_ROOM_MISMATCH");
             if (action.PayloadJson != null && action.PayloadJson.Length > 180)
                 throw new ArgumentException("ACTION_PAYLOAD_TOO_LARGE", nameof(action));
+            var resultGateway = _gateway as ICommonspolyActionResultGateway;
+            if (resultGateway != null)
+                resultGateway.WatchOwnActionResult(_activeRoomId, action.ActionId, _identity.Uid);
             _gateway.SendAction(action);
         }
 
@@ -316,11 +327,13 @@ namespace Commonspoly.Core.Networking
             _gateway.SubscribeToPendingActions(_activeRoomId, onActions);
         }
 
-        public void MarkActionProcessed(string actionId)
+        public void MarkActionProcessed(
+            string actionId, NetworkActionResultStatus resultStatus, string resultCode)
         {
             RequireRoom();
-            if (string.IsNullOrWhiteSpace(actionId)) throw new ArgumentException("ACTION_ID_REQUIRED", nameof(actionId));
-            _gateway.MarkActionProcessed(_activeRoomId, actionId);
+            if (string.IsNullOrWhiteSpace(actionId))
+                throw new ArgumentException("ACTION_ID_REQUIRED", nameof(actionId));
+            _gateway.MarkActionProcessed(_activeRoomId, actionId, resultStatus, resultCode);
         }
 
         public void UpdateDisconnectedMembers(System.Collections.Generic.IList<string> disconnectedUids)
@@ -348,6 +361,13 @@ namespace Commonspoly.Core.Networking
             _expectedRoomCode = null;
             _activeRoomId = null;
             ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
+        }
+
+        private void ForwardActionResult(NetworkActionResult result)
+        {
+            if (result == null || !IsAuthenticated || result.Uid != _identity.Uid)
+                return;
+            ActionResultReceived?.Invoke(result);
         }
 
         private void ForwardRoomJoined(NetworkRoomDescriptor room)
@@ -442,6 +462,9 @@ namespace Commonspoly.Core.Networking
             _gateway.SnapshotReceived -= ForwardSnapshot;
             _gateway.RoomJoined -= ForwardRoomJoined;
             _gateway.ConnectionStateChanged -= ForwardConnectionState;
+            var resultGateway = _gateway as ICommonspolyActionResultGateway;
+            if (resultGateway != null)
+                resultGateway.ActionResultReceived -= ForwardActionResult;
             _disposed = true;
         }
     }
