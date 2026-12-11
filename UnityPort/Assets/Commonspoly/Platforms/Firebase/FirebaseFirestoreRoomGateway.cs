@@ -430,6 +430,7 @@ namespace Commonspoly.Platforms.Firebase
                     LastError = error;
                     PublishActionResult(new NetworkActionResult
                     {
+                        RoomId = roomId,
                         ActionId = actionId,
                         Uid = authenticatedUid,
                         Status = NetworkActionResultStatus.Rejected,
