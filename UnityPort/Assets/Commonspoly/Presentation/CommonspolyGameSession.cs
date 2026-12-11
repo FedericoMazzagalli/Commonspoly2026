@@ -594,7 +594,9 @@ namespace Commonspoly.Presentation
 
             if (result.Status == NetworkActionResultStatus.Accepted)
             {
-                _status = "El anfitrión aceptó la acción. Sincronizando el tablero…";
+                _status = _networkActionPending
+                    ? "El anfitrión aceptó la acción. Sincronizando el tablero…"
+                    : "El anfitrión confirmó la acción.";
             }
             else if (result.Status == NetworkActionResultStatus.Rejected)
             {
@@ -682,7 +684,8 @@ namespace Commonspoly.Presentation
 
             State = next;
             _networkActionPending = false;
-            _pendingNetworkActionId = null;
+            // Keep the action ID briefly so a delayed Firestore receipt can still
+            // display the host's decision when its snapshot arrived first.
             _tragedySelection.Clear();
             _pendingChoice = PendingChoice.None;
 
