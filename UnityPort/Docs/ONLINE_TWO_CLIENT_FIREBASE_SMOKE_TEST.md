@@ -44,7 +44,7 @@ Para evitar conflictos con el Editor, es preferible usar dos builds Standalone d
 1. Comprobar en el snapshot inicial qué personaje ocupa el turno activo.
 2. En el cliente que controla ese personaje, pulsar **LANZAR DADO**.
 3. En Firestore, abrir `rooms/{roomId}/actions/{actionId}`. Verificar que la acción comienza con `processed=false`, `resultStatus=PENDING` y `resultCode=""`.
-4. El anfitrión debe procesar la acción usando las reglas de juego; luego el documento debe quedar `processed=true`, `resultStatus=ACCEPTED`, `resultCode=OK` (o el código de aceptación definido por el host).
+4. Si el anfitrión es Unity, el documento debe quedar `processed=true`, `resultStatus=ACCEPTED`, `resultCode=OK` (o un código explícito del anfitrión). Si el anfitrión es el cliente web antiguo, puede cambiar solo `processed=true`; los campos de recibo siguen ausentes (acción web antigua) o en `PENDING`/vacío (acción Unity nueva), y el listener Unity interpreta ese ACK como `ACCEPTED / LEGACY_ACK`.
 5. Comprobar que el anfitrión publica una nueva versión del snapshot y que el cliente invitado sincroniza el mismo dado, fase, ronda y posiciones.
 6. Verificar que el cliente invitado deja de mostrar la espera cuando aplica la nueva instantánea.
 
