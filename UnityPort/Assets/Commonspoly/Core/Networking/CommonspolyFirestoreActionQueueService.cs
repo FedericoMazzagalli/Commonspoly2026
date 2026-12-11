@@ -7,8 +7,9 @@ namespace Commonspoly.Core.Networking
     /// Platform runner contract. CreateAction must transactionally read the room,
     /// verify that the action document does not exist, build the payload and create
     /// it. MarkActionProcessed must read room and action together and update only
-    /// the processed field. Translate the server timestamp marker to the SDK's
-    /// FieldValue.ServerTimestamp. Firestore rules are the final authorization gate.
+    /// the completion fields: processed, resultStatus, and resultCode. Translate
+    /// server timestamp markers to the SDK's FieldValue.ServerTimestamp. Firestore
+    /// rules are the final authorization gate.
     /// </summary>
     public interface ICommonspolyFirestoreActionTransactionRunner
     {
