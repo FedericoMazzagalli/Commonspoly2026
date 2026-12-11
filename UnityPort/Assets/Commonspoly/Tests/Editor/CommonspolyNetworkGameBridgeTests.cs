@@ -660,6 +660,48 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void GuestReceiptChannelFailureKeepsInputLockedUntilSnapshotSync()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                string snapshotRejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(
+                    CreateSnapshot("chelsea"), out snapshotRejection), snapshotRejection);
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    var game = root.GetComponent<CommonspolyGameSession>();
+                    game.UiRollActivePlayer();
+                    Assert.IsNotNull(transport.LastAction);
+                    Assert.IsTrue(game.IsNetworkActionPending);
+
+                    transport.PushActionResult(new NetworkActionResult
+                    {
+                        RoomId = "room_ABCD23",
+                        ActionId = transport.LastAction.ActionId,
+                        Uid = "guest",
+                        Status = NetworkActionResultStatus.Failed,
+                        Code = "ACTION_RECEIPT_LISTENER_FAILED"
+                    });
+                    bridge.SendMessage("Update");
+
+                    Assert.IsTrue(game.IsNetworkActionPending,
+                        "A listener failure is not proof that the host rejected or skipped the action.");
+                    StringAssert.Contains("ACTION_RECEIPT_LISTENER_FAILED", game.StatusMessage);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void GuestCannotSubmitTurnActionForAnotherCharacter()
         {
             var transport = new FakeTransport();
