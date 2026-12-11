@@ -271,8 +271,22 @@ namespace Commonspoly.Platforms.Firebase
             if (action.RoomId != _activeRoomId || action.Uid != _identity.Uid)
                 throw new InvalidOperationException("ACTION_AUTHORITY_MISMATCH");
 
-            _actionQueue.Submit(_activeRoomId, _identity.Uid, action,
-                (success, error) => RecordOperation(success, error, "FIRESTORE_ACTION_SUBMIT_FAILED"));
+            string roomId = _activeRoomId;
+            _actionQueue.Submit(roomId, _identity.Uid, action,
+                (success, error) =>
+                {
+                    RecordOperation(success, error, "FIRESTORE_ACTION_SUBMIT_FAILED");
+                    if (!success)
+                    {
+                        PublishActionResult(new NetworkActionResult
+                        {
+                            ActionId = action.ActionId,
+                            Uid = action.Uid,
+                            Status = NetworkActionResultStatus.Rejected,
+                            Code = NormalizeActionResultError(error)
+                        });
+                    }
+                });
         }
 
         public void SendHostHeartbeat(string roomId, string hostUid)
@@ -408,16 +422,7 @@ namespace Commonspoly.Platforms.Firebase
                 roomId,
                 actionId,
                 authenticatedUid,
-                result =>
-                {
-                    FirebaseFirestoreActionResultSubscription current;
-                    if (_actionResultSubscriptions.TryGetValue(actionId, out current))
-                    {
-                        current.Dispose();
-                        _actionResultSubscriptions.Remove(actionId);
-                    }
-                    ActionResultReceived?.Invoke(result);
-                },
+                PublishActionResult,
                 error =>
                 {
                     if (_disposed) return;
@@ -745,6 +750,36 @@ namespace Commonspoly.Platforms.Firebase
             }
             LastError = null;
             return true;
+        }
+
+        private void PublishActionResult(NetworkActionResult result)
+        {
+            if (result == null) return;
+            FirebaseFirestoreActionResultSubscription subscription;
+            if (_actionResultSubscriptions.TryGetValue(result.ActionId, out subscription))
+            {
+                subscription.Dispose();
+                _actionResultSubscriptions.Remove(result.ActionId);
+            }
+            ActionResultReceived?.Invoke(result);
+        }
+
+        private static string NormalizeActionResultError(string error)
+        {
+            string token = string.IsNullOrWhiteSpace(error)
+                ? "ACTION_SUBMISSION_FAILED"
+                : error.Split(':')[0].Trim().ToUpperInvariant();
+            if (token.Length == 0) token = "ACTION_SUBMISSION_FAILED";
+            char[] safe = token.ToCharArray();
+            int length = Math.Min(safe.Length, 80);
+            for (int i = 0; i < length; i++)
+            {
+                char ch = safe[i];
+                if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+                    ch == '_' || ch == '-'))
+                    safe[i] = '_';
+            }
+            return new string(safe, 0, length);
         }
 
         private void StopRoomListeners()
