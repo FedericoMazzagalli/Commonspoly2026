@@ -47,9 +47,7 @@ namespace Commonspoly.Core.Networking
         void ClaimHost(string roomId, string candidateUid);
         void FetchPublicWaitingRooms(int maxRows, Action<System.Collections.Generic.IList<NetworkRoomDescriptor>> completed);
         void SubscribeToPendingActions(string roomId, Action<System.Collections.Generic.IList<NetworkRoomAction>> onActions);
-        void MarkActionProcessed(
-            string roomId, string actionId,
-            NetworkActionResultStatus resultStatus, string resultCode);
+        void MarkActionProcessed(string roomId, string actionId);
         void UpdateDisconnectedMembers(string roomId, System.Collections.Generic.IList<string> disconnectedUids);
         void LeaveRoom();
         void Disconnect();
@@ -62,7 +60,7 @@ namespace Commonspoly.Core.Networking
     /// </summary>
     public sealed class CommonspolyAuthenticatedRoomTransport :
         ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport,
-        ICommonspolyActionResultTransport, IDisposable
+        ICommonspolyActionResultTransport, ICommonspolyActionCompletionTransport, IDisposable
     {
         private readonly ICommonspolyAuthProvider _auth;
         private readonly ICommonspolyRoomGateway _gateway;
@@ -327,13 +325,22 @@ namespace Commonspoly.Core.Networking
             _gateway.SubscribeToPendingActions(_activeRoomId, onActions);
         }
 
+        public void MarkActionProcessed(string actionId)
+        {
+            MarkActionProcessed(actionId, NetworkActionResultStatus.Accepted, "OK");
+        }
+
         public void MarkActionProcessed(
             string actionId, NetworkActionResultStatus resultStatus, string resultCode)
         {
             RequireRoom();
             if (string.IsNullOrWhiteSpace(actionId))
                 throw new ArgumentException("ACTION_ID_REQUIRED", nameof(actionId));
-            _gateway.MarkActionProcessed(_activeRoomId, actionId, resultStatus, resultCode);
+            var completionGateway = _gateway as ICommonspolyActionCompletionGateway;
+            if (completionGateway != null)
+                completionGateway.MarkActionProcessed(_activeRoomId, actionId, resultStatus, resultCode);
+            else
+                _gateway.MarkActionProcessed(_activeRoomId, actionId);
         }
 
         public void UpdateDisconnectedMembers(System.Collections.Generic.IList<string> disconnectedUids)
