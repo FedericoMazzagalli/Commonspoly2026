@@ -286,6 +286,17 @@ namespace Commonspoly.Platforms.Firebase
                             Status = NetworkActionResultStatus.Rejected,
                             Code = NormalizeActionResultError(error)
                         });
+                        return;
+                    }
+
+                    // The transactional create has committed and the action now
+                    // exists. Start the owner-only listener after that point, not
+                    // before, so Firestore never has to authorize a read of a
+                    // missing action document.
+                    if (!_disposed && _activeRoomId == roomId &&
+                        _identity != null && _identity.Uid == action.Uid)
+                    {
+                        WatchOwnActionResult(roomId, action.ActionId, _identity.Uid);
                     }
                 });
         }
