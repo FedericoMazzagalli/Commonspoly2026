@@ -36,7 +36,9 @@ namespace Commonspoly.Core.Networking
                     return Reject("INVALID_PENDING_ACTION_SCHEMA", out rejection);
                 if (!(fields["processed"] is bool) ||
                     !(fields["targetRound"] is int) ||
-                    !IsKnownActionType(fields["actionType"] as string))
+                    !IsKnownActionType(fields["actionType"] as string) ||
+                    !(fields["resultStatus"] is string) ||
+                    !(fields["resultCode"] is string))
                     return Reject("INVALID_PENDING_ACTION_FIELDS", out rejection);
 
                 NetworkRoomAction action;
@@ -57,6 +59,8 @@ namespace Commonspoly.Core.Networking
                     action.PayloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
                     !Enum.IsDefined(typeof(NetworkActionKind), action.Kind) ||
                     action.TargetRound < 1 || action.TargetRound > 20 ||
+                    action.ResultStatus != NetworkActionResultStatus.Pending ||
+                    !string.IsNullOrEmpty(action.ResultCode) ||
                     action.CreatedAtUnixMilliseconds <= 0)
                     return Reject("INVALID_PENDING_ACTION_VALUE", out rejection);
 
@@ -76,7 +80,7 @@ namespace Commonspoly.Core.Networking
 
         private static bool HasExactSchema(IDictionary<string, object> fields)
         {
-            return fields.Count == 8 &&
+            return fields.Count == 10 &&
                 fields.ContainsKey("uid") &&
                 fields.ContainsKey("hostUid") &&
                 fields.ContainsKey("displayAlias") &&
@@ -84,7 +88,9 @@ namespace Commonspoly.Core.Networking
                 fields.ContainsKey("payloadText") &&
                 fields.ContainsKey("targetRound") &&
                 fields.ContainsKey("processed") &&
-                fields.ContainsKey("createdAt");
+                fields.ContainsKey("createdAt") &&
+                fields.ContainsKey("resultStatus") &&
+                fields.ContainsKey("resultCode");
         }
 
         private static bool IsKnownActionType(string value)
