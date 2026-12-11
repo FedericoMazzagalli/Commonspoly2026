@@ -729,7 +729,7 @@ namespace Commonspoly.Core.Networking
         private void OnActionResultReceived(NetworkActionResult result)
         {
             if (_disposed || result == null || Room == null ||
-                result.Uid != LocalUid ||
+                result.RoomId != Room.RoomId || result.Uid != LocalUid ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(result.ActionId) ||
                 (result.Status != NetworkActionResultStatus.Accepted &&
                  result.Status != NetworkActionResultStatus.Rejected))
