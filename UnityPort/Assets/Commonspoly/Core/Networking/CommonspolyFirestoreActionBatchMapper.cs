@@ -59,9 +59,13 @@ namespace Commonspoly.Core.Networking
                     action.PayloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
                     !Enum.IsDefined(typeof(NetworkActionKind), action.Kind) ||
                     action.TargetRound < 1 || action.TargetRound > 20 ||
-                    action.ResultStatus != NetworkActionResultStatus.Pending ||
-                    !string.IsNullOrEmpty(action.ResultCode) ||
-                    action.CreatedAtUnixMilliseconds <= 0)
+                    action.CreatedAtUnixMilliseconds <= 0 ||
+                    (!action.Processed &&
+                        (action.ResultStatus != NetworkActionResultStatus.Pending ||
+                         !string.IsNullOrEmpty(action.ResultCode))) ||
+                    (action.Processed &&
+                        action.ResultStatus != NetworkActionResultStatus.Accepted &&
+                        action.ResultStatus != NetworkActionResultStatus.Rejected))
                     return Reject("INVALID_PENDING_ACTION_VALUE", out rejection);
 
                 if (!action.Processed)
