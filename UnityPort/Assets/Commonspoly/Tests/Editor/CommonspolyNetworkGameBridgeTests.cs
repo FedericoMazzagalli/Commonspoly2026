@@ -556,6 +556,7 @@ namespace Commonspoly.Tests
                     var submitted = guestRoomTransport.LastAction;
                     guestRoomTransport.PushActionResult(new NetworkActionResult
                     {
+                        RoomId = "room_ABCD23",
                         ActionId = submitted.ActionId,
                         Uid = "guest",
                         Status = NetworkActionResultStatus.Accepted,
@@ -640,6 +641,7 @@ namespace Commonspoly.Tests
 
                     transport.PushActionResult(new NetworkActionResult
                     {
+                        RoomId = "room_ABCD23",
                         ActionId = transport.LastAction.ActionId,
                         Uid = "guest",
                         Status = NetworkActionResultStatus.Rejected,
