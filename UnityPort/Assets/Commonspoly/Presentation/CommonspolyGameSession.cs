@@ -69,6 +69,7 @@ namespace Commonspoly.Presentation
         private bool _onlineReplica;
         private CommonspolyNetworkGameBridge _networkBridge;
         private bool _networkActionPending;
+        private string _pendingNetworkActionId;
 
         private void Start()
         {
@@ -577,7 +578,37 @@ namespace Commonspoly.Presentation
         public void UiSetNetworkBridge(CommonspolyNetworkGameBridge bridge)
         {
             _networkBridge = bridge;
-            if (bridge == null) _networkActionPending = false;
+            if (bridge == null)
+            {
+                _networkActionPending = false;
+                _pendingNetworkActionId = null;
+            }
+        }
+
+        public void UiReceiveNetworkActionResult(NetworkActionResult result)
+        {
+            if (!_onlineReplica || result == null ||
+                string.IsNullOrWhiteSpace(_pendingNetworkActionId) ||
+                result.ActionId != _pendingNetworkActionId)
+                return;
+
+            if (result.Status == NetworkActionResultStatus.Accepted)
+            {
+                _status = "El anfitrión aceptó la acción. Sincronizando el tablero…";
+            }
+            else if (result.Status == NetworkActionResultStatus.Rejected)
+            {
+                _networkActionPending = false;
+                _pendingNetworkActionId = null;
+                _status = "El anfitrión rechazó la acción: " +
+                    (result.Code ?? "ACTION_REJECTED");
+            }
+            else
+            {
+                return;
+            }
+
+            RefreshView();
         }
 
         private bool TryQueueReplicaAction(NetworkActionKind kind, string payloadText)
@@ -598,13 +629,15 @@ namespace Commonspoly.Presentation
                 return true;
             }
 
+            string actionId;
             string rejection;
-            if (!_networkBridge.TrySendGuestAction(kind, payloadText, out rejection))
+            if (!_networkBridge.TrySendGuestAction(kind, payloadText, out actionId, out rejection))
                 _status = "No se pudo enviar la acción: " + (rejection ?? "ERROR_DE_RED");
             else
             {
                 _networkActionPending = true;
-                _status = "Acción enviada al anfitrión. Esperando la actualización de la partida…";
+                _pendingNetworkActionId = actionId;
+                _status = "Acción enviada al anfitrión. Esperando confirmación…";
             }
 
             RefreshView();
@@ -615,7 +648,11 @@ namespace Commonspoly.Presentation
         {
             if (_onlineReplica == isReplica) return;
             _onlineReplica = isReplica;
-            if (!_onlineReplica) _networkActionPending = false;
+            if (!_onlineReplica)
+            {
+                _networkActionPending = false;
+                _pendingNetworkActionId = null;
+            }
             if (_onlineReplica)
                 _status = "Partida online sincronizada con el anfitrión.";
             RefreshView();
@@ -645,6 +682,7 @@ namespace Commonspoly.Presentation
 
             State = next;
             _networkActionPending = false;
+            _pendingNetworkActionId = null;
             _tragedySelection.Clear();
             _pendingChoice = PendingChoice.None;
 
