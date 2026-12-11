@@ -258,6 +258,7 @@ namespace Commonspoly.Tests
 
                 gateway.PushActionResult(new NetworkActionResult
                 {
+                    RoomId = "room_ABCD23",
                     ActionId = action.ActionId,
                     Uid = "someone-else",
                     Status = NetworkActionResultStatus.Rejected,
@@ -267,6 +268,7 @@ namespace Commonspoly.Tests
 
                 var accepted = new NetworkActionResult
                 {
+                    RoomId = "room_ABCD23",
                     ActionId = action.ActionId,
                     Uid = "user-1",
                     Status = NetworkActionResultStatus.Accepted,
