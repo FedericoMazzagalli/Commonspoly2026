@@ -64,6 +64,7 @@ Para evitar conflictos con el Editor, es preferible usar dos builds Standalone d
 - Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
 - Los recibos de otros usuarios no llegan al cliente local.
 - El snapshot final de ambos clientes coincide.
+- Un error local del listener se informa como fallo de verificación, no como rechazo del anfitrión; la interfaz mantiene el bloqueo hasta recibir el snapshot autoritativo para evitar duplicar la acción.
 - Las reglas de Firestore permanecen habilitadas y no se conceden escrituras adicionales al invitado.
 
 ## 8. Datos a registrar si falla
