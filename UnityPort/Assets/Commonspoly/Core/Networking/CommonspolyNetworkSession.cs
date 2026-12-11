@@ -777,6 +777,8 @@ namespace Commonspoly.Core.Networking
                 action.DisplayAlias == null || action.DisplayAlias.Length < 1 ||
                 action.DisplayAlias.Length > 32 ||
                 action.PayloadText == null || action.PayloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
+                action.ResultStatus != NetworkActionResultStatus.Pending ||
+                !string.IsNullOrEmpty(action.ResultCode) ||
                 !Enum.IsDefined(typeof(NetworkActionKind), action.Kind))
                 return false;
 
