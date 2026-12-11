@@ -49,7 +49,7 @@ Para evitar conflictos con el Editor, es preferible usar dos builds Standalone d
 
 ## 6. Verificar un rechazo y el aislamiento del recibo
 
-- Repetir la prueba con una acción que el anfitrión pueda rechazar en el estado actual, por ejemplo un intent de turno obsoleto generado por un harness de prueba. No editar manualmente el documento para simular una decisión del host: las reglas solo deben permitir que el anfitrión escriba el resultado.
+- El rechazo real contra Firebase requiere un harness de integración o un botón de diagnóstico temporal que envíe un intent válido de transporte pero incorrecto para la fase actual (por ejemplo, permanecer en el Ágora cuando el jugador no está allí). Ese harness de runtime todavía no está incluido en la escena de producción. El recorrido de rechazo y su recibo sí están cubiertos por pruebas EditMode con transportes falsos. No editar manualmente el documento para simular una decisión del host: las reglas solo deben permitir que el anfitrión escriba el resultado.
 - Comprobar que el documento queda `processed=true`, `resultStatus=REJECTED` y que `resultCode` contiene un código estable y acotado, sin detalles internos ni datos personales.
 - Verificar que el cliente propietario muestra el rechazo y libera el bloqueo de su interfaz.
 - Comprobar que otra cuenta miembro no puede leer el documento de acción ajeno, mientras que el anfitrión sí puede leerlo para completar su transacción.
