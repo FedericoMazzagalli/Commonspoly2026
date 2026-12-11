@@ -732,7 +732,8 @@ namespace Commonspoly.Core.Networking
                 result.RoomId != Room.RoomId || result.Uid != LocalUid ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(result.ActionId) ||
                 (result.Status != NetworkActionResultStatus.Accepted &&
-                 result.Status != NetworkActionResultStatus.Rejected))
+                 result.Status != NetworkActionResultStatus.Rejected &&
+                 result.Status != NetworkActionResultStatus.Failed))
                 return;
             ActionResultReceived?.Invoke(result);
         }
