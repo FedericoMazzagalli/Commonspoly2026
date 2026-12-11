@@ -124,8 +124,10 @@ namespace Commonspoly.Core.Networking
             string payloadText = actionFields["payloadText"] as string;
             object rawRound = actionFields["targetRound"];
             object rawProcessed = actionFields["processed"];
-            string currentResultStatus = actionFields["resultStatus"] as string;
-            string currentResultCode = actionFields["resultCode"] as string;
+            string currentResultStatus = actionFields.ContainsKey("resultStatus")
+                ? actionFields["resultStatus"] as string : "PENDING";
+            string currentResultCode = actionFields.ContainsKey("resultCode")
+                ? actionFields["resultCode"] as string : string.Empty;
 
             if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(hostUid) ||
@@ -158,7 +160,11 @@ namespace Commonspoly.Core.Networking
 
         private static bool HasExactActionSchema(IDictionary<string, object> fields)
         {
-            if (fields.Count != 10)
+            bool legacySchema = fields.Count == 8;
+            bool receiptSchema = fields.Count == 10 &&
+                fields.ContainsKey("resultStatus") &&
+                fields.ContainsKey("resultCode");
+            if (!legacySchema && !receiptSchema)
                 return false;
 
             return fields.ContainsKey("uid") &&
@@ -168,9 +174,7 @@ namespace Commonspoly.Core.Networking
                    fields.ContainsKey("payloadText") &&
                    fields.ContainsKey("targetRound") &&
                    fields.ContainsKey("processed") &&
-                   fields.ContainsKey("createdAt") &&
-                   fields.ContainsKey("resultStatus") &&
-                   fields.ContainsKey("resultCode");
+                   fields.ContainsKey("createdAt");
         }
 
         private static string NormalizeActionResultCode(
