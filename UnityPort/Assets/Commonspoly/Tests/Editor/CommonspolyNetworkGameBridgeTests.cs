@@ -548,6 +548,16 @@ namespace Commonspoly.Tests
                     Assert.IsTrue(guestGame.IsNetworkActionPending);
 
                     var submitted = guestRoomTransport.LastAction;
+                    guestGame.UiReceiveNetworkActionResult(new NetworkActionResult
+                    {
+                        ActionId = submitted.ActionId,
+                        Uid = "guest",
+                        Status = NetworkActionResultStatus.Accepted,
+                        Code = "OK"
+                    });
+                    Assert.IsTrue(guestGame.IsNetworkActionPending,
+                        "An accepted result keeps the input locked until the authoritative snapshot arrives.");
+                    Assert.IsTrue(guestGame.StatusMessage.Contains("aceptó"));
                     guestGame.UiRollActivePlayer();
                     Assert.AreSame(submitted, guestRoomTransport.LastAction,
                         "A guest cannot enqueue duplicate rolls while the first request is pending.");
@@ -597,6 +607,44 @@ namespace Commonspoly.Tests
                 {
                     UnityEngine.Object.DestroyImmediate(hostRoot);
                     UnityEngine.Object.DestroyImmediate(guestRoot);
+                }
+            }
+        }
+
+        [Test]
+        public void GuestRejectionReceiptUnlocksInputAndDisplaysHostReason()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                string snapshotRejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(CreateSnapshot("chelsea"), out snapshotRejection), snapshotRejection);
+
+                GameObject root;
+                CreateBridge(network, out root);
+                try
+                {
+                    var game = root.GetComponent<CommonspolyGameSession>();
+                    game.UiRollActivePlayer();
+                    Assert.IsNotNull(transport.LastAction);
+                    Assert.IsTrue(game.IsNetworkActionPending);
+
+                    game.UiReceiveNetworkActionResult(new NetworkActionResult
+                    {
+                        ActionId = transport.LastAction.ActionId,
+                        Uid = "guest",
+                        Status = NetworkActionResultStatus.Rejected,
+                        Code = "ACTION_NOT_FROM_ACTIVE_PLAYER"
+                    });
+
+                    Assert.IsFalse(game.IsNetworkActionPending);
+                    StringAssert.Contains("ACTION_NOT_FROM_ACTIVE_PLAYER", game.StatusMessage);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
                 }
             }
         }
