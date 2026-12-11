@@ -174,6 +174,27 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void MarkProcessed_UpgradesLegacyEightFieldWebActionWithReceipt()
+        {
+            var room = CreateRoom();
+            var legacyFields = ActionFields();
+            legacyFields.Remove("resultStatus");
+            legacyFields.Remove("resultCode");
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
+                room, "act_0123456789abcdef", legacyFields, "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection), rejection);
+
+            CollectionAssert.AreEquivalent(
+                new[] { "processed", "resultStatus", "resultCode" }, fields.Keys);
+            Assert.AreEqual(true, fields["processed"]);
+            Assert.AreEqual("ACCEPTED", fields["resultStatus"]);
+            Assert.AreEqual("OK", fields["resultCode"]);
+        }
+
+        [Test]
         public void MarkProcessed_RejectsGuestMissingMalformedAndAlreadyProcessedAction()
         {
             var room = CreateRoom();
