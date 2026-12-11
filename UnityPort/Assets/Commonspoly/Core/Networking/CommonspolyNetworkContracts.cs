@@ -23,7 +23,8 @@ namespace Commonspoly.Core.Networking
     {
         Pending,
         Accepted,
-        Rejected
+        Rejected,
+        Failed
     }
 
     [Serializable]
