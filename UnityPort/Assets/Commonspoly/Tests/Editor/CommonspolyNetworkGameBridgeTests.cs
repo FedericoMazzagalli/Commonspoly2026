@@ -11,11 +11,13 @@ namespace Commonspoly.Tests
 {
     public sealed class CommonspolyNetworkGameBridgeTests
     {
-        private sealed class FakeTransport : ICommonspolyRoomTransport
+        private sealed class FakeTransport :
+            ICommonspolyRoomTransport, ICommonspolyActionResultTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
+            public event Action<NetworkActionResult> ActionResultReceived;
             public NetworkActionEnvelope LastAction;
             public NetworkGameSnapshot PublishedSnapshot;
             public int PendingActionSubscriptionCount;
@@ -50,6 +52,10 @@ namespace Commonspoly.Tests
             public void PushSnapshot(NetworkGameSnapshot snapshot)
             {
                 SnapshotReceived?.Invoke(snapshot);
+            }
+            public void PushActionResult(NetworkActionResult result)
+            {
+                ActionResultReceived?.Invoke(result);
             }
         }
 
@@ -548,13 +554,14 @@ namespace Commonspoly.Tests
                     Assert.IsTrue(guestGame.IsNetworkActionPending);
 
                     var submitted = guestRoomTransport.LastAction;
-                    guestGame.UiReceiveNetworkActionResult(new NetworkActionResult
+                    guestRoomTransport.PushActionResult(new NetworkActionResult
                     {
                         ActionId = submitted.ActionId,
                         Uid = "guest",
                         Status = NetworkActionResultStatus.Accepted,
                         Code = "OK"
                     });
+                    guestBridge.SendMessage("Update");
                     Assert.IsTrue(guestGame.IsNetworkActionPending,
                         "An accepted result keeps the input locked until the authoritative snapshot arrives.");
                     Assert.IsTrue(guestGame.StatusMessage.Contains("aceptó"));
@@ -631,13 +638,14 @@ namespace Commonspoly.Tests
                     Assert.IsNotNull(transport.LastAction);
                     Assert.IsTrue(game.IsNetworkActionPending);
 
-                    game.UiReceiveNetworkActionResult(new NetworkActionResult
+                    transport.PushActionResult(new NetworkActionResult
                     {
                         ActionId = transport.LastAction.ActionId,
                         Uid = "guest",
                         Status = NetworkActionResultStatus.Rejected,
                         Code = "ACTION_NOT_FROM_ACTIVE_PLAYER"
                     });
+                    bridge.SendMessage("Update");
 
                     Assert.IsFalse(game.IsNetworkActionPending);
                     StringAssert.Contains("ACTION_NOT_FROM_ACTIVE_PLAYER", game.StatusMessage);
