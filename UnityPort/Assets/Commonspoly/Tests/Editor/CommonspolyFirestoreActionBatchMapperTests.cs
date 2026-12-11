@@ -48,6 +48,28 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void PendingActions_AcceptsLegacyEightFieldWebActionDocuments()
+        {
+            var legacyFields = Fields("guest", "ROLL_DICE", 2, false, 1000);
+            legacyFields.Remove("resultStatus");
+            legacyFields.Remove("resultCode");
+
+            var docs = new List<KeyValuePair<string, IDictionary<string, object>>>
+            {
+                new KeyValuePair<string, IDictionary<string, object>>("act_legacy", legacyFields)
+            };
+
+            IList<NetworkRoomAction> actions;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreActionBatchMapper.TryMapPending(
+                docs, out actions, out rejection), rejection);
+            Assert.AreEqual(1, actions.Count);
+            Assert.AreEqual(NetworkActionKind.RollDice, actions[0].Kind);
+            Assert.AreEqual(NetworkActionResultStatus.Pending, actions[0].ResultStatus);
+            Assert.AreEqual(string.Empty, actions[0].ResultCode);
+        }
+
+        [Test]
         public void PendingActions_FiltersAlreadyProcessedDocuments()
         {
             var docs = new List<KeyValuePair<string, IDictionary<string, object>>>
