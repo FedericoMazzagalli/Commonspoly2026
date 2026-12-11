@@ -38,7 +38,13 @@ namespace Commonspoly.Tests
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void JoinRoomByCode(string roomCode) { }
             public void UpdateMemberSelection(string uid, string characterId, bool ready) { }
-            public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
+            public void SendAction(NetworkActionEnvelope action)
+            {
+                LastAction = action;
+                // The real Firebase gateway begins the document listener only after
+                // its transactional create callback succeeds.
+                WatchOwnActionResult(action.RoomId, action.ActionId, action.Uid);
+            }
             public void SendHostHeartbeat(string roomId, string hostUid) { }
             public void ClaimHost(string roomId, string candidateUid) { }
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
