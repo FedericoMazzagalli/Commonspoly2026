@@ -245,22 +245,12 @@ namespace Commonspoly.Platforms.Firebase
                         rawProcessed is bool && (bool)rawProcessed;
                     if (!processed) return;
 
-                    NetworkActionResultStatus status =
-                        CommonspolyFirestoreWireMapper.ParseActionResultStatus(
-                            fields.TryGetValue("resultStatus", out object rawStatus)
-                                ? rawStatus as string : null);
-                    if (status != NetworkActionResultStatus.Accepted &&
-                        status != NetworkActionResultStatus.Rejected)
+                    NetworkActionResultStatus status;
+                    string code;
+                    if (!CommonspolyFirestoreWireMapper.TryReadCompletedActionResult(
+                        fields, out status, out code))
                     {
                         _error?.Invoke("ACTION_RECEIPT_STATUS_INVALID");
-                        return;
-                    }
-
-                    string code = fields.TryGetValue("resultCode", out object rawCode)
-                        ? rawCode as string : null;
-                    if (code == null || code.Length > 80)
-                    {
-                        _error?.Invoke("ACTION_RECEIPT_CODE_INVALID");
                         return;
                     }
 
