@@ -94,6 +94,8 @@ namespace Commonspoly.Core.Networking
                 _runner.MarkActionProcessed(roomId, actionId, resultStatus, resultCode,
                     (IDictionary<string, object> currentRoom,
                         IDictionary<string, object> currentAction,
+                        NetworkActionResultStatus completionStatus,
+                        string completionCode,
                         out IDictionary<string, object> updateFields, out string rejection) =>
                     {
                         updateFields = null;
@@ -104,7 +106,7 @@ namespace Commonspoly.Core.Networking
                         Dictionary<string, object> built;
                         if (!CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
                             room, actionId, currentAction, authenticatedUid,
-                            resultStatus, resultCode, out built, out rejection))
+                            completionStatus, completionCode, out built, out rejection))
                             return false;
 
                         updateFields = built;
