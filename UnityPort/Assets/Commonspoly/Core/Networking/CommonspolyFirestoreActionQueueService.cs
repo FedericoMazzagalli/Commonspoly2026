@@ -80,6 +80,8 @@ namespace Commonspoly.Core.Networking
             string roomId,
             string actionId,
             string authenticatedUid,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
             Action<bool, string> completed)
         {
             if (!IsValidRequest(roomId, actionId, completed))
@@ -99,7 +101,8 @@ namespace Commonspoly.Core.Networking
 
                         Dictionary<string, object> built;
                         if (!CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
-                            room, actionId, currentAction, authenticatedUid, out built, out rejection))
+                            room, actionId, currentAction, authenticatedUid,
+                            resultStatus, resultCode, out built, out rejection))
                             return false;
 
                         updateFields = built;
