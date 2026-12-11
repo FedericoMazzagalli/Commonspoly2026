@@ -19,6 +19,34 @@ namespace Commonspoly.Core.Networking
         Finished
     }
 
+    public enum NetworkActionResultStatus
+    {
+        Pending,
+        Accepted,
+        Rejected
+    }
+
+    [Serializable]
+    public sealed class NetworkActionResult
+    {
+        public string ActionId;
+        public string Uid;
+        public NetworkActionResultStatus Status;
+        public string Code;
+    }
+
+    /// <summary>Optional receipt channel for clients that need a per-action host decision.</summary>
+    public interface ICommonspolyActionResultGateway
+    {
+        event Action<NetworkActionResult> ActionResultReceived;
+        void WatchOwnActionResult(string roomId, string actionId, string authenticatedUid);
+    }
+
+    public interface ICommonspolyActionResultTransport
+    {
+        event Action<NetworkActionResult> ActionResultReceived;
+    }
+
     public enum NetworkActionKind
     {
         RollDice,
@@ -192,6 +220,8 @@ namespace Commonspoly.Core.Networking
         public string PayloadText;
         public int TargetRound;
         public bool Processed;
+        public NetworkActionResultStatus ResultStatus;
+        public string ResultCode;
         public long CreatedAtUnixMilliseconds;
     }
 
