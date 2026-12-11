@@ -14,6 +14,7 @@ namespace Commonspoly.Core.Networking
         private readonly Queue<string> _receivedOrder = new Queue<string>();
         private readonly HashSet<string> _receivedIds = new HashSet<string>();
         private readonly ICommonspolyRoomTransport _roomTransport;
+        private readonly ICommonspolyActionResultTransport _actionResultTransport;
         private string _requestedRoomId;
         private string _requestedRoomCode;
         private bool _disposed;
@@ -29,6 +30,7 @@ namespace Commonspoly.Core.Networking
         public event Action<NetworkConnectionState> ConnectionChanged;
         public event Action<NetworkRoomDescriptor> RoomChanged;
         public event Action<IList<NetworkRoomAction>> PendingActionsReceived;
+        public event Action<NetworkActionResult> ActionResultReceived;
 
         public bool IsHost
         {
@@ -39,11 +41,14 @@ namespace Commonspoly.Core.Networking
         {
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _roomTransport = transport as ICommonspolyRoomTransport;
+            _actionResultTransport = transport as ICommonspolyActionResultTransport;
             ConnectionState = NetworkConnectionState.Disconnected;
             _transport.SnapshotReceived += OnSnapshotReceived;
             _transport.ConnectionStateChanged += OnConnectionStateChanged;
             if (_roomTransport != null)
                 _roomTransport.RoomDescriptorReceived += OnRoomDescriptorReceived;
+            if (_actionResultTransport != null)
+                _actionResultTransport.ActionResultReceived += OnActionResultReceived;
         }
 
         public void Connect(string localUid, string roomId)
@@ -694,18 +699,42 @@ namespace Commonspoly.Core.Networking
 
         public bool TryCompletePendingAction(string actionId)
         {
+            return TryCompletePendingAction(
+                actionId, NetworkActionResultStatus.Accepted, "OK");
+        }
+
+        public bool TryCompletePendingAction(
+            string actionId, NetworkActionResultStatus resultStatus, string resultCode)
+        {
             ThrowIfDisposed();
             if (_roomTransport == null || !IsHost || Room == null ||
                 Room.Status != NetworkRoomStatus.Playing ||
                 string.IsNullOrWhiteSpace(actionId) ||
-                !_receivedIds.Contains(actionId) || _processedIds.Contains(actionId))
+                !_receivedIds.Contains(actionId) || _processedIds.Contains(actionId) ||
+                (resultStatus != NetworkActionResultStatus.Accepted &&
+                 resultStatus != NetworkActionResultStatus.Rejected))
                 return false;
 
-            // The game calls this only after it has applied the action successfully.
-            _roomTransport.MarkActionProcessed(actionId);
+            var completionTransport = _transport as ICommonspolyActionCompletionTransport;
+            if (completionTransport != null)
+                completionTransport.MarkActionProcessed(actionId, resultStatus, resultCode);
+            else
+                _roomTransport.MarkActionProcessed(actionId);
+
             TryMarkActionProcessed(actionId);
             _receivedIds.Remove(actionId);
             return true;
+        }
+
+        private void OnActionResultReceived(NetworkActionResult result)
+        {
+            if (_disposed || result == null || Room == null ||
+                result.Uid != LocalUid ||
+                !CommonspolyRoomLifecycleRules.IsValidMemberUid(result.ActionId) ||
+                (result.Status != NetworkActionResultStatus.Accepted &&
+                 result.Status != NetworkActionResultStatus.Rejected))
+                return;
+            ActionResultReceived?.Invoke(result);
         }
 
         private void OnPendingActionsReceived(IList<NetworkRoomAction> actions)
@@ -981,6 +1010,8 @@ namespace Commonspoly.Core.Networking
             _transport.ConnectionStateChanged -= OnConnectionStateChanged;
             if (_roomTransport != null)
                 _roomTransport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
+            if (_actionResultTransport != null)
+                _actionResultTransport.ActionResultReceived -= OnActionResultReceived;
             _disposed = true;
         }
     }
