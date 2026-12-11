@@ -20,7 +20,8 @@ namespace Commonspoly.Platforms.Firebase
     /// Create this only after FirebaseUnityBootstrap.CheckDependencies succeeds.
     /// </summary>
     public sealed class FirebaseFirestoreRoomGateway :
-        ICommonspolyRoomGateway, ICommonspolyRoomLaunchGateway, IDisposable
+        ICommonspolyRoomGateway, ICommonspolyRoomLaunchGateway,
+        ICommonspolyActionResultGateway, ICommonspolyActionCompletionGateway, IDisposable
     {
         private delegate bool TryBuildRoomPatch(
             NetworkRoomDescriptor room,
@@ -39,6 +40,9 @@ namespace Commonspoly.Platforms.Firebase
         private FirebaseFirestorePendingActionsSubscription _pendingActionsSubscription;
         private Action<IList<NetworkRoomAction>> _pendingActionsCallback;
         private string _pendingActionsHostUid;
+        private readonly Dictionary<string, FirebaseFirestoreActionResultSubscription>
+            _actionResultSubscriptions =
+                new Dictionary<string, FirebaseFirestoreActionResultSubscription>();
         private int _roomOperationVersion;
         private int _lastDeliveredSnapshotVersion;
         private NetworkConnectionState _connectionState = NetworkConnectionState.Disconnected;
@@ -47,6 +51,7 @@ namespace Commonspoly.Platforms.Firebase
         public event Action<NetworkGameSnapshot> SnapshotReceived;
         public event Action<NetworkRoomDescriptor> RoomJoined;
         public event Action<NetworkConnectionState> ConnectionStateChanged;
+        public event Action<NetworkActionResult> ActionResultReceived;
 
         public string LastError { get; private set; }
 
@@ -364,11 +369,61 @@ namespace Commonspoly.Platforms.Firebase
             RefreshPendingActionsSubscription();
         }
 
-        public void MarkActionProcessed(string actionId)
+        public void MarkActionProcessed(string roomId, string actionId)
+        {
+            MarkActionProcessed(
+                roomId, actionId, NetworkActionResultStatus.Accepted, "OK");
+        }
+
+        public void MarkActionProcessed(
+            string roomId, string actionId,
+            NetworkActionResultStatus resultStatus, string resultCode)
         {
             RequireRoom();
+            if (roomId != _activeRoomId)
+                throw new InvalidOperationException("ACTION_RESULT_ROOM_MISMATCH");
             _actionQueue.MarkProcessed(_activeRoomId, actionId, _identity.Uid,
+                resultStatus, resultCode,
                 (success, error) => RecordOperation(success, error, "FIRESTORE_ACTION_ACK_FAILED"));
+        }
+
+        public void WatchOwnActionResult(
+            string roomId, string actionId, string authenticatedUid)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId || authenticatedUid != _identity.Uid)
+                throw new InvalidOperationException("ACTION_RESULT_SUBSCRIPTION_AUTHORITY_MISMATCH");
+            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(actionId))
+                throw new ArgumentException("INVALID_ACTION_ID", nameof(actionId));
+
+            FirebaseFirestoreActionResultSubscription existing;
+            if (_actionResultSubscriptions.TryGetValue(actionId, out existing))
+            {
+                existing.Dispose();
+                _actionResultSubscriptions.Remove(actionId);
+            }
+
+            var subscription = new FirebaseFirestoreActionResultSubscription(
+                _firestore,
+                roomId,
+                actionId,
+                authenticatedUid,
+                result =>
+                {
+                    FirebaseFirestoreActionResultSubscription current;
+                    if (_actionResultSubscriptions.TryGetValue(actionId, out current))
+                    {
+                        current.Dispose();
+                        _actionResultSubscriptions.Remove(actionId);
+                    }
+                    ActionResultReceived?.Invoke(result);
+                },
+                error =>
+                {
+                    if (_disposed) return;
+                    LastError = error;
+                });
+            _actionResultSubscriptions[actionId] = subscription;
         }
 
         public void UpdateDisconnectedMembers(IList<string> disconnectedUids)
@@ -696,7 +751,15 @@ namespace Commonspoly.Platforms.Firebase
         {
             StopRoomSubscription();
             StopPendingActionsSubscription();
+            StopActionResultSubscriptions();
             _pendingActionsCallback = null;
+        }
+
+        private void StopActionResultSubscriptions()
+        {
+            foreach (var subscription in _actionResultSubscriptions.Values)
+                subscription?.Dispose();
+            _actionResultSubscriptions.Clear();
         }
 
         private void StopRoomSubscription()
