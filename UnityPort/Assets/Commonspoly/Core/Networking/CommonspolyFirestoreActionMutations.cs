@@ -133,11 +133,12 @@ namespace Commonspoly.Core.Networking
                 !IsKnownActionType(actionType) || payloadText == null ||
                 payloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
                 !(rawRound is int) || (int)rawRound < 1 || (int)rawRound > 20 ||
-                !(rawProcessed is bool) || currentResultStatus != "PENDING" ||
-                currentResultCode != string.Empty)
+                !(rawProcessed is bool))
                 return Reject("INVALID_ACTION_DOCUMENT", out rejection);
             if ((bool)rawProcessed)
                 return Reject("ACTION_ALREADY_PROCESSED", out rejection);
+            if (currentResultStatus != "PENDING" || currentResultCode != string.Empty)
+                return Reject("INVALID_ACTION_DOCUMENT", out rejection);
             if (resultStatus != NetworkActionResultStatus.Accepted &&
                 resultStatus != NetworkActionResultStatus.Rejected)
                 return Reject("INVALID_ACTION_RESULT_STATUS", out rejection);
