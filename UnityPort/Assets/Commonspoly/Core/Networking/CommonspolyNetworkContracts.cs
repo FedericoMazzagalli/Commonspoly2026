@@ -29,6 +29,7 @@ namespace Commonspoly.Core.Networking
     [Serializable]
     public sealed class NetworkActionResult
     {
+        public string RoomId;
         public string ActionId;
         public string Uid;
         public NetworkActionResultStatus Status;
