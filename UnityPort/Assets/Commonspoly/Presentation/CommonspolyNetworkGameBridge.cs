@@ -579,7 +579,7 @@ namespace Commonspoly.Presentation
             if (action == null || _network == null) return;
             try
             {
-                if (!_network.TryCompletePendingAction(action.ActionId))
+                if (!_network.TryCompletePendingAction(action.ActionId, resultStatus, resultCode))
                 {
                     ActionRejected?.Invoke(action.ActionId, "ACTION_ACKNOWLEDGEMENT_REJECTED");
                     return;
@@ -598,8 +598,18 @@ namespace Commonspoly.Presentation
         }
 
         /// <summary>Queues a guest intent for the current host; host-owned turns stay local.</summary>
-        public bool TrySendGuestAction(NetworkActionKind kind, string payloadText, out string rejection)
+        public bool TrySendGuestAction(
+            NetworkActionKind kind, string payloadText, out string rejection)
         {
+            string ignoredActionId;
+            return TrySendGuestAction(kind, payloadText, out ignoredActionId, out rejection);
+        }
+
+        public bool TrySendGuestAction(
+            NetworkActionKind kind, string payloadText,
+            out string actionId, out string rejection)
+        {
+            actionId = null;
             rejection = null;
             if (!_initialized || _network == null || _network.Room == null)
             {
@@ -673,7 +683,11 @@ namespace Commonspoly.Presentation
                 PayloadJson = payloadText ?? string.Empty
             };
 
-            return _network.TrySubmitAction(action, out rejection);
+            if (!_network.TrySubmitAction(action, out rejection))
+                return false;
+
+            actionId = action.ActionId;
+            return true;
         }
 
         public void Shutdown()
