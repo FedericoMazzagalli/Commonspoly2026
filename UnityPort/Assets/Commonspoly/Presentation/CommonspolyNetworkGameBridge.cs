@@ -683,8 +683,16 @@ namespace Commonspoly.Presentation
                 PayloadJson = payloadText ?? string.Empty
             };
 
-            if (!_network.TrySubmitAction(action, out rejection))
+            try
+            {
+                if (!_network.TrySubmitAction(action, out rejection))
+                    return false;
+            }
+            catch (Exception exception)
+            {
+                rejection = "ACTION_SUBMISSION_FAILED: " + exception.Message;
                 return false;
+            }
 
             actionId = action.ActionId;
             return true;
