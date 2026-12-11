@@ -443,7 +443,9 @@ service cloud.firestore {
           'payloadText',
           'targetRound',
           'processed',
-          'createdAt'
+          'createdAt',
+          'resultStatus',
+          'resultCode'
         ]) &&
         data.keys().hasOnly([
           'uid',
@@ -453,7 +455,9 @@ service cloud.firestore {
           'payloadText',
           'targetRound',
           'processed',
-          'createdAt'
+          'createdAt',
+          'resultStatus',
+          'resultCode'
         ]) &&
         isValidId(data.uid) &&
         isValidId(data.hostUid) &&
@@ -488,7 +492,12 @@ service cloud.firestore {
         data.targetRound >= 1 &&
         data.targetRound <= 20 &&
         data.processed is bool &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        data.resultStatus in ['PENDING', 'ACCEPTED', 'REJECTED'] &&
+        data.resultCode is string &&
+        data.resultCode.size() <= 80 &&
+        ((!data.processed && data.resultStatus == 'PENDING' && data.resultCode == '') ||
+          (data.processed && data.resultStatus in ['ACCEPTED', 'REJECTED']));
     }
 
     // Global Leaderboard
@@ -746,7 +755,8 @@ service cloud.firestore {
         allow get: if isSignedIn() &&
           isValidRoomId(roomId) &&
           isValidId(actionId) &&
-          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids;
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+          existing().uid == request.auth.uid;
 
         allow list: if isSignedIn() &&
           resource.data.hostUid == request.auth.uid &&
@@ -773,7 +783,14 @@ service cloud.firestore {
           isValidActionIntent(incoming()) &&
           existing().processed == false &&
           incoming().processed == true &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['processed']) &&
+          incoming().resultStatus in ['ACCEPTED', 'REJECTED'] &&
+          incoming().resultCode is string &&
+          incoming().resultCode.size() <= 80 &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'processed',
+            'resultStatus',
+            'resultCode'
+          ]) &&
           exists(/databases/$(database)/documents/rooms/$(roomId)) &&
           get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid;
 
