@@ -12,6 +12,8 @@ namespace Commonspoly.Core.Networking
     public delegate bool TryBuildFirestoreActionCompletion(
         IDictionary<string, object> currentRoomFields,
         IDictionary<string, object> currentActionFields,
+        NetworkActionResultStatus resultStatus,
+        string resultCode,
         out IDictionary<string, object> updateFields,
         out string rejection);
 
@@ -92,6 +94,8 @@ namespace Commonspoly.Core.Networking
             string actionId,
             IDictionary<string, object> actionFields,
             string authenticatedUid,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
             out Dictionary<string, object> fields,
             out string rejection)
         {
@@ -119,6 +123,8 @@ namespace Commonspoly.Core.Networking
             string payloadText = actionFields["payloadText"] as string;
             object rawRound = actionFields["targetRound"];
             object rawProcessed = actionFields["processed"];
+            string currentResultStatus = actionFields["resultStatus"] as string;
+            string currentResultCode = actionFields["resultCode"] as string;
 
             if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
                 !CommonspolyRoomLifecycleRules.IsValidMemberUid(hostUid) ||
@@ -126,24 +132,31 @@ namespace Commonspoly.Core.Networking
                 !IsKnownActionType(actionType) || payloadText == null ||
                 payloadText.Length > CommonspolyFirestoreWireMapper.MaximumActionPayloadLength ||
                 !(rawRound is int) || (int)rawRound < 1 || (int)rawRound > 20 ||
-                !(rawProcessed is bool))
+                !(rawProcessed is bool) || currentResultStatus != "PENDING" ||
+                string.IsNullOrEmpty(currentResultCode))
                 return Reject("INVALID_ACTION_DOCUMENT", out rejection);
             if ((bool)rawProcessed)
                 return Reject("ACTION_ALREADY_PROCESSED", out rejection);
+            if (resultStatus != NetworkActionResultStatus.Accepted &&
+                resultStatus != NetworkActionResultStatus.Rejected)
+                return Reject("INVALID_ACTION_RESULT_STATUS", out rejection);
 
+            string safeResultCode = NormalizeActionResultCode(resultCode, resultStatus);
             // The current host may acknowledge an old-epoch or old-round intent
-            // to drain a queue after migration/turn advancement. It changes no
-            // gameplay fields and never alters the immutable action payload.
+            // to drain a queue after migration/turn advancement. The result is
+            // visible only to the authenticated action owner via a document listener.
             fields = new Dictionary<string, object>
             {
-                { "processed", true }
+                { "processed", true },
+                { "resultStatus", CommonspolyFirestoreWireMapper.ActionResultStatusToWire(resultStatus) },
+                { "resultCode", safeResultCode }
             };
             return true;
         }
 
         private static bool HasExactActionSchema(IDictionary<string, object> fields)
         {
-            if (fields.Count != 8)
+            if (fields.Count != 10)
                 return false;
 
             return fields.ContainsKey("uid") &&
@@ -153,7 +166,30 @@ namespace Commonspoly.Core.Networking
                    fields.ContainsKey("payloadText") &&
                    fields.ContainsKey("targetRound") &&
                    fields.ContainsKey("processed") &&
-                   fields.ContainsKey("createdAt");
+                   fields.ContainsKey("createdAt") &&
+                   fields.ContainsKey("resultStatus") &&
+                   fields.ContainsKey("resultCode");
+        }
+
+        private static string NormalizeActionResultCode(
+            string value, NetworkActionResultStatus status)
+        {
+            string token = string.IsNullOrWhiteSpace(value)
+                ? (status == NetworkActionResultStatus.Accepted ? "OK" : "ACTION_REJECTED")
+                : value.Split(':')[0].Trim().ToUpperInvariant();
+            if (token.Length == 0)
+                token = status == NetworkActionResultStatus.Accepted ? "OK" : "ACTION_REJECTED";
+
+            char[] safe = token.ToCharArray();
+            int length = Math.Min(safe.Length, 80);
+            for (int i = 0; i < length; i++)
+            {
+                char ch = safe[i];
+                if (!((ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+                    ch == '_' || ch == '-' ))
+                    safe[i] = '_';
+            }
+            return new string(safe, 0, length);
         }
 
         private static bool IsKnownActionType(string value)
