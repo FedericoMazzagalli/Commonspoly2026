@@ -473,6 +473,35 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ActionReceiptFields_RoundTripWithInitialPendingAndFinalRejectedStates()
+        {
+            var pending = CommonspolyFirestoreWireMapper.ToActionFields(new NetworkActionEnvelope
+            {
+                ActionId = "act_receipt_1",
+                Uid = "guest",
+                HostUid = "host",
+                DisplayAlias = "Invitada",
+                Kind = NetworkActionKind.RollDice,
+                PayloadJson = string.Empty,
+                TargetRound = 2
+            });
+
+            Assert.AreEqual("PENDING", pending["resultStatus"]);
+            Assert.AreEqual(string.Empty, pending["resultCode"]);
+            Assert.AreEqual(10, pending.Count);
+
+            pending["processed"] = true;
+            pending["resultStatus"] = "REJECTED";
+            pending["resultCode"] = "NOT_LOCAL_PLAYER_TURN";
+            var parsed = CommonspolyFirestoreWireMapper.FromActionFields(
+                "act_receipt_1", pending);
+
+            Assert.IsTrue(parsed.Processed);
+            Assert.AreEqual(NetworkActionResultStatus.Rejected, parsed.ResultStatus);
+            Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", parsed.ResultCode);
+        }
+
+        [Test]
         public void Action_RejectsPayloadOverOriginalLimitAndMissingIdentity()
         {
             var action = new NetworkActionEnvelope
