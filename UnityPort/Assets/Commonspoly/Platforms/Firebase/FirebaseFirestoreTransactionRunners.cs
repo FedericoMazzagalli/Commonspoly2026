@@ -200,6 +200,8 @@ namespace Commonspoly.Platforms.Firebase
         public void MarkActionProcessed(
             string roomId,
             string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
             TryBuildFirestoreActionCompletion buildCompletion,
             Action<bool, string> completed)
         {
@@ -222,7 +224,7 @@ namespace Commonspoly.Platforms.Firebase
 
                 IDictionary<string, object> updateFields;
                 string rejection;
-                if (!buildCompletion(roomFields, actionFields,
+                if (!buildCompletion(roomFields, actionFields, resultStatus, resultCode,
                     out updateFields, out rejection))
                     throw new InvalidOperationException(rejection ?? "ACTION_ACKNOWLEDGEMENT_REJECTED");
                 if (updateFields == null || updateFields.Count == 0)
