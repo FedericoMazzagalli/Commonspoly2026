@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **294 casos NUnit declarados**, incluidos los 9 casos parametrizados y la cobertura de networking, ciclo de vida de salas y esquema Firestore. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **296 casos NUnit declarados**, incluidos los 9 casos parametrizados y la cobertura de networking, ciclo de vida de salas y esquema Firestore. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
@@ -165,7 +165,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - Cuando la sala pasa a PLAYING, el documento del lobby se oculta y el HUD del tablero queda visible. Escape permite alternar nuevamente el panel online; al volver a un estado no activo se reconstruye su contenido.
 - Los adaptadores Firebase ahora están aislados en `Platforms/Firebase/Commonspoly.Platforms.Firebase.asmdef`, dependiente de Core y Presentation y condicionado por `COMMONSPOLY_FIREBASE_UNITY`. Así el código Firebase que usa UnityEngine ya no se compila dentro de la assembly Core, que conserva `noEngineReferences=true`.
 - La escena generada todavía necesita el Firebase Unity SDK, `google-services.json` / `GoogleService-Info.plist` según plataforma, proveedor Email/Password habilitado y reglas/índices publicados. La conexión realtime de dos clientes y la compilación con SDK quedan pendientes de ejecución en Unity.
-- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 294 casos; no se han ejecutado en Unity Editor.
+- Se incorporaron cuatro pruebas EditMode para adopción de identidad autenticada, rechazo de identidad no verificada/distinta, unión por código, creación de sala, selección y consulta pública. La suite declara ahora 296 casos; no se han ejecutado en Unity Editor.
 
 
 ## Primer turno online: envío del invitado y resolución del anfitrión
@@ -182,14 +182,14 @@ La migración Unity prepara una capa independiente del proveedor:
 - `CommonspolyAuthenticatedRoomTransport` inicia la escucha cuando `FirebaseFirestoreRoomGateway` confirma que la creación transaccional del documento ya finalizó. Así no se intenta leer un documento inexistente. El listener valida el UID propietario y el código de resultado, entrega el recibo a `CommonspolyNetworkSession` y el bridge lo aplica en el hilo principal de Unity.
 - El anfitrión finaliza la acción con una transacción que modifica exclusivamente `processed`, `resultStatus` y `resultCode`. `firestore.rules` permite leer el documento al dueño y al anfitrión actual, y reserva el cambio de resultado al anfitrión. Los fallos al crear la acción o al iniciar su listener devuelven un rechazo local explícito al invitado.
 - Un recibo `ACCEPTED` mantiene el bloqueo de entrada hasta que el snapshot autoritativo llega; un `REJECTED` libera el bloqueo y presenta el código devuelto. Un fallo local del listener se comunica como `FAILED` y no libera el bloqueo, porque la acción todavía puede procesarse en el anfitrión. El ID de acción se conserva para correlacionar un recibo tardío si el snapshot llegó primero.
-- Se añadieron pruebas EditMode para round-trip de campos, reglas de mutación, transacción de aceptación/rechazo, filtrado de recibos por UID, desbloqueo del cliente y recorrido del evento por la sesión/bridge. La suite declara 294 casos; no se han ejecutado en Unity Editor ni contra Firebase real.
+- Se añadieron pruebas EditMode para round-trip de campos, reglas de mutación, transacción de aceptación/rechazo, filtrado de recibos por UID, desbloqueo del cliente y recorrido del evento por la sesión/bridge. La suite declara 296 casos; no se han ejecutado en Unity Editor ni contra Firebase real.
 - Guía de integración manual de dos clientes: [Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md](Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md). Requiere dos cuentas verificadas, Firebase Unity SDK y reglas publicadas en un proyecto de prueba; no se ha ejecutado todavía.
 
 
 ## Compatibilidad del protocolo web/Unity
 - `src/utils/multiplayerRooms.ts` del cliente web original crea acciones con el esquema anterior de ocho campos. `firestore.rules` conserva ese formato para nuevas acciones web y acepta también las acciones Unity con diez campos.
 - `CommonspolyFirestoreActionBatchMapper` interpreta una acción web antigua sin recibo como `PENDING` y vacío; `CommonspolyFirestoreActionMutations` permite que el anfitrión la complete agregando `resultStatus` y `resultCode` sin alterar su payload original.
-- Se añadieron pruebas de compatibilidad para lectura de acciones web de ocho campos, upgrade transaccional a recibo de diez campos y decodificación del ACK heredado de solo `processed=true`. La suite declara 294 casos; están escritos, no ejecutados.
+- Se añadieron pruebas de compatibilidad para lectura de acciones web de ocho campos, upgrade transaccional a recibo de diez campos y decodificación del ACK heredado de solo `processed=true`. La suite declara 296 casos; están escritos, no ejecutados.
 
 
 ## Recuperación automática del anfitrión
