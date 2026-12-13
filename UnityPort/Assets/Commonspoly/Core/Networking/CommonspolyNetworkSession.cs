@@ -840,6 +840,8 @@ namespace Commonspoly.Core.Networking
             // the room to FINISHED. Its receipt must remain retryable after that
             // transition so an unknown transaction result can be confirmed.
             if (!IsHost || Room == null ||
+                (Room.Status != NetworkRoomStatus.Playing &&
+                 Room.Status != NetworkRoomStatus.Finished) ||
                 ConnectionState != NetworkConnectionState.Connected)
                 return 0;
 
