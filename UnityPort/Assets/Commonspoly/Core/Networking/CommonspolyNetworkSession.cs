@@ -957,7 +957,14 @@ namespace Commonspoly.Core.Networking
                     }
                 }
             }
-            if (sender == null || sender.DisplayAlias != action.DisplayAlias)
+            if (sender == null)
+            {
+                // A member may have left the room while their intent was still queued.
+                // Preserve the document so the bridge can close it with
+                // ACTION_MEMBER_NOT_FOUND instead of silently stranding its owner.
+                return true;
+            }
+            if (sender.DisplayAlias != action.DisplayAlias)
                 return false;
 
             var envelope = new NetworkActionEnvelope
