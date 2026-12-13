@@ -14,6 +14,10 @@ namespace Commonspoly.Presentation
     [DisallowMultipleComponent]
     public sealed class CommonspolyNetworkGameBridge : MonoBehaviour
     {
+        private const float HostHeartbeatIntervalSeconds =
+            CommonspolyRoomLifecycleRules.HeartbeatIntervalMilliseconds / 1000f;
+        private const float HostClaimRetryIntervalSeconds = 5f;
+
         private readonly object _queueLock = new object();
         private readonly Queue<NetworkRoomAction> _pendingActions = new Queue<NetworkRoomAction>();
         private readonly Queue<NetworkActionResult> _pendingActionResults =
@@ -26,6 +30,9 @@ namespace Commonspoly.Presentation
         private int _lastAppliedSnapshotVersion;
         private bool _hostStateDirty;
         private float _nextHostPublishAttemptAt;
+        private float _nextHostHeartbeatAt;
+        private float _nextHostClaimAttemptAt;
+        private string _hostLeaseRoomKey;
         private bool _roomChangedPending;
         private bool _connectionRestoredPending;
         private bool _hostRecoveryPending;
@@ -129,6 +136,7 @@ namespace Commonspoly.Presentation
         {
             if (!_initialized) return;
             ProcessRoomChange();
+            ProcessHostLease();
 
             ProcessPendingSnapshot();
             ProcessPendingActionResults();
@@ -398,6 +406,71 @@ namespace Commonspoly.Presentation
                         LastSeenAtUnixMilliseconds = member.LastSeenAtUnixMilliseconds
                     }).ToList()
             };
+        }
+
+        /// <summary>
+        /// Maintains the host lease while connected. Host heartbeat writes are scheduled
+        /// every ten seconds; connected guests attempt takeover only after the cached lease
+        /// is stale. Competing claims are safe: Firestore serializes the transaction and
+        /// security rules authorize only the first valid successor.
+        /// </summary>
+        private void ProcessHostLease()
+        {
+            if (_network == null || _network.Room == null ||
+                _network.Room.Status == NetworkRoomStatus.Finished ||
+                _network.ConnectionState != NetworkConnectionState.Connected)
+            {
+                _hostLeaseRoomKey = null;
+                return;
+            }
+
+            NetworkRoomDescriptor room = _network.Room;
+            string roomKey = room.RoomId + ":" + room.HostUid;
+            if (!string.Equals(_hostLeaseRoomKey, roomKey, StringComparison.Ordinal))
+            {
+                _hostLeaseRoomKey = roomKey;
+                _nextHostHeartbeatAt = 0f;
+                _nextHostClaimAttemptAt = 0f;
+            }
+
+            float now = Time.unscaledTime;
+            if (_network.IsHost)
+            {
+                _nextHostClaimAttemptAt = 0f;
+                if (now < _nextHostHeartbeatAt) return;
+
+                string heartbeatRejection;
+                if (!_network.TrySendHostHeartbeat(out heartbeatRejection))
+                {
+                    ActionRejected?.Invoke("host_heartbeat",
+                        heartbeatRejection ?? "HOST_HEARTBEAT_FAILED");
+                }
+
+                _nextHostHeartbeatAt = now + HostHeartbeatIntervalSeconds;
+                return;
+            }
+
+            _nextHostHeartbeatAt = 0f;
+            if (now < _nextHostClaimAttemptAt) return;
+
+            long nowUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!CommonspolyRoomLifecycleRules.IsHeartbeatStale(
+                room, room.HostHeartbeatAtUnixMilliseconds, nowUnixMilliseconds))
+            {
+                _nextHostClaimAttemptAt = now + HostClaimRetryIntervalSeconds;
+                return;
+            }
+
+            string claimRejection;
+            if (!_network.TryClaimHost(nowUnixMilliseconds, out claimRejection) &&
+                !string.Equals(claimRejection, "HOST_STILL_ACTIVE", StringComparison.Ordinal))
+            {
+                ActionRejected?.Invoke("host_claim", claimRejection ?? "HOST_CLAIM_FAILED");
+            }
+
+            // ClaimHost is a transaction. Do not grant local authority here; wait for
+            // the authenticated room descriptor that announces the winning host UID.
+            _nextHostClaimAttemptAt = now + HostClaimRetryIntervalSeconds;
         }
 
         private void ProcessPendingSnapshot()
@@ -732,6 +805,9 @@ namespace Commonspoly.Presentation
             _lastAppliedSnapshotVersion = 0;
             _hostStateDirty = false;
             _nextHostPublishAttemptAt = 0f;
+            _nextHostHeartbeatAt = 0f;
+            _nextHostClaimAttemptAt = 0f;
+            _hostLeaseRoomKey = null;
             _initialized = false;
         }
 
