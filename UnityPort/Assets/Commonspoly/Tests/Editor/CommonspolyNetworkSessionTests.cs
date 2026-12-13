@@ -784,6 +784,14 @@ namespace Commonspoly.Tests
                     },
                     new NetworkRoomAction
                     {
+                        ActionId = "act_departed_member", Uid = "departed", HostUid = "host",
+                        DisplayAlias = "Departed", Kind = NetworkActionKind.Chat,
+                        PayloadText = "Mensaje en cola al salir",
+                        TargetRound = 2, Processed = false,
+                        CreatedAtUnixMilliseconds = 175
+                    },
+                    new NetworkRoomAction
+                    {
                         ActionId = "act_alias_spoof", Uid = "guest", HostUid = "host",
                         DisplayAlias = "Impostora", Kind = NetworkActionKind.RollDice,
                         PayloadText = "", TargetRound = 2, Processed = false
@@ -797,13 +805,14 @@ namespace Commonspoly.Tests
                 });
 
                 Assert.IsNotNull(received);
-                Assert.AreEqual(4, received.Count);
+                Assert.AreEqual(5, received.Count);
                 Assert.AreEqual("act_earlier", received[0].ActionId);
                 Assert.AreEqual("act_old_round", received[1].ActionId);
                 Assert.AreEqual("act_old_epoch", received[2].ActionId);
-                Assert.AreEqual("act_valid", received[3].ActionId);
+                Assert.AreEqual("act_departed_member", received[3].ActionId);
+                Assert.AreEqual("act_valid", received[4].ActionId);
                 transport.PushActions(new List<NetworkRoomAction>(received));
-                Assert.AreEqual(4, received.Count);
+                Assert.AreEqual(5, received.Count);
             }
 
             using (var guestSession = new CommonspolyNetworkSession(new FakeTransport()))
