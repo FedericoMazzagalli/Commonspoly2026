@@ -683,6 +683,10 @@ namespace Commonspoly.Presentation
             if (action == null || _network == null) return;
             try
             {
+                // Preserve the previous synchronization behavior: when a recoverable
+                // room snapshot exists, every host decision advances the room version.
+                includeSnapshot = includeSnapshot ||
+                    (_network.LatestSnapshot != null && _game != null && _game.State != null);
                 NetworkGameSnapshot snapshot = null;
                 if (includeSnapshot)
                 {
