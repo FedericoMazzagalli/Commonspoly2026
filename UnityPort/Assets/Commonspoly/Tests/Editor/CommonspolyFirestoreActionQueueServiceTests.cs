@@ -219,6 +219,8 @@ namespace Commonspoly.Tests
             Assert.AreEqual(true, runner.ActionFields["processed"]);
             Assert.AreEqual("ACCEPTED", runner.ActionFields["resultStatus"]);
             Assert.AreEqual("OK", runner.ActionFields["resultCode"]);
+            CollectionAssert.AreEqual(
+                new[] { "guest" }, (IList<string>)runner.RoomFields["disconnectedUids"]);
         }
 
         [Test]
@@ -271,7 +273,7 @@ namespace Commonspoly.Tests
             string error = null;
             service.CommitProcessed(
                 "room_ABCD23", "act_0123456789abcdef", "host",
-                NetworkActionResultStatus.Accepted, "OK", nextSnapshot, null,
+                NetworkActionResultStatus.Accepted, "OK", nextSnapshot, new List<string> { "guest" },
                 (ok, reason) => { success = ok; error = reason; });
 
             Assert.IsTrue(success, error);
@@ -290,7 +292,7 @@ namespace Commonspoly.Tests
             error = null;
             service.CommitProcessed(
                 "room_ABCD23", "act_0123456789abcdef", "host",
-                NetworkActionResultStatus.Accepted, "OK", nextSnapshot, null,
+                NetworkActionResultStatus.Accepted, "OK", nextSnapshot, new List<string> { "guest" },
                 (ok, reason) => { success = ok; error = reason; });
 
             Assert.IsTrue(success, error);
