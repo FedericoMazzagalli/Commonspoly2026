@@ -683,9 +683,9 @@ namespace Commonspoly.Presentation
                     return;
                 }
 
-                // Publish the latest host state after every acknowledged guest intent,
-                // including rejected/no-op actions. This advances the snapshot version
-                // and lets the guest release its pending-input lock without guessing.
+                // Publish the resulting authoritative state after handling the guest
+                // intent. Receipt persistence is asynchronous and retried separately;
+                // the guest still waits for the receipt/snapshot synchronization path.
                 _hostStateDirty = true;
                 _nextHostPublishAttemptAt = 0f;
             }
