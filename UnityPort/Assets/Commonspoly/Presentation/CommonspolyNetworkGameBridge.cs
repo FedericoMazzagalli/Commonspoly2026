@@ -29,6 +29,7 @@ namespace Commonspoly.Presentation
         private string _subscribedRoomKey;
         private int _lastAppliedSnapshotVersion;
         private bool _hostStateDirty;
+        private bool _actionCommitInFlight;
         private float _nextHostPublishAttemptAt;
         private float _nextHostHeartbeatAt;
         private float _nextHostClaimAttemptAt;
@@ -144,7 +145,7 @@ namespace Commonspoly.Presentation
             ProcessHostLease();
             _network?.RetryPendingActionCompletions(
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            if (_hostRecoveryPending) return;
+            if (_hostRecoveryPending || _actionCommitInFlight) return;
 
             while (true)
             {
@@ -155,6 +156,9 @@ namespace Commonspoly.Presentation
                     action = _pendingActions.Dequeue();
                 }
                 ProcessAction(action);
+                // At most one state-changing action may be in flight. The next
+                // queued intent cannot observe an uncommitted local-only state.
+                if (_actionCommitInFlight) return;
             }
         }
 
@@ -207,6 +211,7 @@ namespace Commonspoly.Presentation
                 _hostRecoveryPending = false;
                 _hostRecoveryRoomKey = null;
                 _hostRecoveryFailureReported = false;
+                _actionCommitInFlight = false;
                 return;
             }
 
@@ -215,6 +220,7 @@ namespace Commonspoly.Presentation
                 _subscribedRoomKey = null;
                 if (!_network.IsHost)
                 {
+                    _actionCommitInFlight = false;
                     _hostRecoveryPending = false;
                     _hostRecoveryRoomKey = null;
                     _hostRecoveryFailureReported = false;
@@ -259,7 +265,8 @@ namespace Commonspoly.Presentation
 
         private void ProcessHostStateChange()
         {
-            if (!_hostStateDirty || _hostRecoveryPending || _network == null || _game == null ||
+            if (!_hostStateDirty || _hostRecoveryPending || _actionCommitInFlight ||
+                _network == null || _game == null ||
                 !_network.IsHost || _network.Room == null ||
                 _network.Room.Status != NetworkRoomStatus.Playing ||
                 _game.State == null || Time.unscaledTime < _nextHostPublishAttemptAt)
@@ -634,14 +641,11 @@ namespace Commonspoly.Presentation
                 var remainingDisconnected = (room.DisconnectedUids ?? new List<string>())
                     .Where(uid => uid != action.Uid)
                     .ToList();
-                string updateError;
-                if (!_network.TryUpdateDisconnectedMembers(remainingDisconnected, out updateError))
-                {
-                    ActionRejected?.Invoke(action.ActionId, updateError ?? "RECLAIM_DISCONNECT_STATE_FAILED");
-                    return;
-                }
 
-                Acknowledge(action, NetworkActionResultStatus.Accepted, "OK");
+                // Keep the room's disconnected-member metadata inside the same
+                // transaction as the new player-controller snapshot and receipt.
+                Acknowledge(action, NetworkActionResultStatus.Accepted, "OK",
+                    true, remainingDisconnected);
                 return;
             }
 
@@ -660,7 +664,7 @@ namespace Commonspoly.Presentation
                 return;
             }
 
-            Acknowledge(action, NetworkActionResultStatus.Accepted, "OK");
+            Acknowledge(action, NetworkActionResultStatus.Accepted, "OK", true);
         }
 
         private void RejectAndAcknowledge(NetworkRoomAction action, string reason)
@@ -672,26 +676,68 @@ namespace Commonspoly.Presentation
         private void Acknowledge(
             NetworkRoomAction action,
             NetworkActionResultStatus resultStatus,
-            string resultCode)
+            string resultCode,
+            bool includeSnapshot = false,
+            IList<string> disconnectedUids = null)
         {
             if (action == null || _network == null) return;
             try
             {
-                if (!_network.TryCompletePendingAction(action.ActionId, resultStatus, resultCode))
+                NetworkGameSnapshot snapshot = null;
+                if (includeSnapshot)
                 {
-                    ActionRejected?.Invoke(action.ActionId, "ACTION_ACKNOWLEDGEMENT_REJECTED");
-                    return;
+                    NetworkRoomDescriptor room = _network.Room;
+                    if (room == null || _game == null || _game.State == null)
+                    {
+                        ActionRejected?.Invoke(action.ActionId, "ACTION_COMMIT_STATE_MISSING");
+                        return;
+                    }
+                    if (room.StateVersion >= 999999)
+                    {
+                        ActionRejected?.Invoke(action.ActionId, "SNAPSHOT_VERSION_LIMIT_REACHED");
+                        return;
+                    }
+
+                    snapshot = CommonspolySnapshotMapper.Create(
+                        _game.State, room, room.StateVersion + 1, _game.NetworkActiveModal);
                 }
 
-                // Publish the resulting authoritative state after handling the guest
-                // intent. Receipt persistence is asynchronous and retried separately;
-                // the guest still waits for the receipt/snapshot synchronization path.
-                _hostStateDirty = true;
-                _nextHostPublishAttemptAt = 0f;
+                // Once local rules have run, pause queue consumption until the backend
+                // confirms the atomic snapshot+receipt transaction. Failed attempts keep
+                // the same snapshot payload and are retried without replaying the action.
+                _actionCommitInFlight = true;
+                bool started = _network.TryCommitPendingAction(
+                    action.ActionId, resultStatus, resultCode, snapshot, disconnectedUids,
+                    (success, error) =>
+                    {
+                        if (!success)
+                        {
+                            ActionRejected?.Invoke(action.ActionId,
+                                "ACTION_COMMIT_RETRY_PENDING: " + (error ?? "UNKNOWN_ERROR"));
+                            return;
+                        }
+
+                        _actionCommitInFlight = false;
+                        if (snapshot != null)
+                        {
+                            _hostStateDirty = false;
+                            _nextHostPublishAttemptAt = 0f;
+                            _nextHostHeartbeatAt =
+                                Time.unscaledTime + HostHeartbeatIntervalSeconds;
+                        }
+                    });
+                if (!started)
+                {
+                    ActionRejected?.Invoke(action.ActionId, "ACTION_COMMIT_COULD_NOT_START");
+                    // Do not consume later actions against a local state that has not
+                    // been durably committed. A room/host transition clears this gate.
+                    return;
+                }
             }
             catch (Exception exception)
             {
-                ActionRejected?.Invoke(action.ActionId, "ACTION_ACKNOWLEDGEMENT_FAILED: " + exception.Message);
+                ActionRejected?.Invoke(action.ActionId,
+                    "ACTION_COMMIT_FAILED: " + exception.Message);
             }
         }
 
