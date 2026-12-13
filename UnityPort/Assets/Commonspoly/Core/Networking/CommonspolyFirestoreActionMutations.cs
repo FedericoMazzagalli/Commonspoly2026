@@ -137,15 +137,30 @@ namespace Commonspoly.Core.Networking
                 !(rawRound is int) || (int)rawRound < 1 || (int)rawRound > 20 ||
                 !(rawProcessed is bool))
                 return Reject("INVALID_ACTION_DOCUMENT", out rejection);
-            if ((bool)rawProcessed)
-                return Reject("ACTION_ALREADY_PROCESSED", out rejection);
-            if (currentResultStatus != "PENDING" || currentResultCode != string.Empty)
-                return Reject("INVALID_ACTION_DOCUMENT", out rejection);
             if (resultStatus != NetworkActionResultStatus.Accepted &&
                 resultStatus != NetworkActionResultStatus.Rejected)
                 return Reject("INVALID_ACTION_RESULT_STATUS", out rejection);
 
             string safeResultCode = NormalizeActionResultCode(resultCode, resultStatus);
+            string expectedResultStatus =
+                CommonspolyFirestoreWireMapper.ActionResultStatusToWire(resultStatus);
+            if ((bool)rawProcessed)
+            {
+                // Firestore may commit the write even when the client loses the
+                // transaction response. Treat an identical persisted receipt as
+                // successful replay; a conflicting receipt remains terminally rejected.
+                if (currentResultStatus == expectedResultStatus &&
+                    currentResultCode == safeResultCode)
+                {
+                    fields = new Dictionary<string, object>();
+                    return true;
+                }
+                return Reject("ACTION_ALREADY_PROCESSED", out rejection);
+            }
+
+            if (currentResultStatus != "PENDING" || currentResultCode != string.Empty)
+                return Reject("INVALID_ACTION_DOCUMENT", out rejection);
+
             // The current host may acknowledge an old-epoch or old-round intent
             // to drain a queue after migration/turn advancement. The result is
             // visible only to the authenticated action owner via a document listener.
