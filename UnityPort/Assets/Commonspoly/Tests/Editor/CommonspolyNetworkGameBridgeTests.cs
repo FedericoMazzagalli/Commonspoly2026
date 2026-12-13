@@ -12,7 +12,8 @@ namespace Commonspoly.Tests
     public sealed class CommonspolyNetworkGameBridgeTests
     {
         private sealed class FakeTransport :
-            ICommonspolyRoomTransport, ICommonspolyActionResultTransport
+            ICommonspolyRoomTransport, ICommonspolyActionResultTransport,
+            ICommonspolyActionCompletionTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
@@ -25,6 +26,8 @@ namespace Commonspoly.Tests
             public string LastClaimedHostUid;
             public Action<IList<NetworkRoomAction>> PendingActionsCallback;
             public readonly List<string> ProcessedActionIds = new List<string>();
+            public NetworkActionResultStatus LastCompletionStatus;
+            public string LastCompletionCode;
 
             public void Connect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { }
@@ -43,6 +46,15 @@ namespace Commonspoly.Tests
                 PendingActionsCallback = onActions;
             }
             public void MarkActionProcessed(string actionId) { ProcessedActionIds.Add(actionId); }
+            public void MarkActionProcessed(
+                string actionId, NetworkActionResultStatus status, string code,
+                Action<bool, string> completed)
+            {
+                LastCompletionStatus = status;
+                LastCompletionCode = code;
+                ProcessedActionIds.Add(actionId);
+                completed?.Invoke(true, null);
+            }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
             public void LeaveRoom() { }
@@ -446,6 +458,8 @@ namespace Commonspoly.Tests
                     bridge.SendMessage("Update");
 
                     CollectionAssert.Contains(transport.ProcessedActionIds, "act_old_epoch");
+                    Assert.AreEqual(NetworkActionResultStatus.Rejected, transport.LastCompletionStatus);
+                    Assert.AreEqual("HOST_EPOCH_EXPIRED", transport.LastCompletionCode);
                 }
                 finally
                 {
