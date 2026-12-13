@@ -13,6 +13,17 @@ namespace Commonspoly.Core.Networking
         private readonly HashSet<string> _processedIds = new HashSet<string>();
         private readonly Queue<string> _receivedOrder = new Queue<string>();
         private readonly HashSet<string> _receivedIds = new HashSet<string>();
+        private sealed class PendingActionCompletion
+        {
+            public NetworkActionResultStatus Status;
+            public string Code;
+            public bool InFlight;
+            public long RetryAtUnixMilliseconds;
+        }
+
+        private const long ActionCompletionRetryMilliseconds = 2000;
+        private readonly Dictionary<string, PendingActionCompletion> _pendingCompletions =
+            new Dictionary<string, PendingActionCompletion>();
         private readonly ICommonspolyRoomTransport _roomTransport;
         private readonly ICommonspolyActionResultTransport _actionResultTransport;
         private string _requestedRoomId;
@@ -748,15 +759,113 @@ namespace Commonspoly.Core.Networking
                  resultStatus != NetworkActionResultStatus.Rejected))
                 return false;
 
-            var completionTransport = _transport as ICommonspolyActionCompletionTransport;
-            if (completionTransport != null)
-                completionTransport.MarkActionProcessed(actionId, resultStatus, resultCode);
+            PendingActionCompletion pending;
+            if (_pendingCompletions.TryGetValue(actionId, out pending))
+            {
+                if (pending.Status != resultStatus || pending.Code != (resultCode ?? string.Empty))
+                    return false;
+            }
             else
-                _roomTransport.MarkActionProcessed(actionId);
+            {
+                pending = new PendingActionCompletion
+                {
+                    Status = resultStatus,
+                    Code = resultCode ?? string.Empty
+                };
+                _pendingCompletions.Add(actionId, pending);
+            }
 
-            TryMarkActionProcessed(actionId);
-            _receivedIds.Remove(actionId);
-            return true;
+            return TryStartPendingCompletion(actionId, pending);
+        }
+
+        /// <summary>
+        /// Retries only the receipt write for an action whose game rules have already
+        /// run. It never replays the action, preventing duplicates during a temporary
+        /// Firestore acknowledgement outage in the current host session.
+        /// </summary>
+        public int RetryPendingActionCompletions(long nowUnixMilliseconds)
+        {
+            ThrowIfDisposed();
+            if (!IsHost || Room == null || Room.Status != NetworkRoomStatus.Playing ||
+                ConnectionState != NetworkConnectionState.Connected)
+                return 0;
+
+            var retryIds = new List<string>();
+            foreach (var pair in _pendingCompletions)
+                if (!pair.Value.InFlight &&
+                    nowUnixMilliseconds >= pair.Value.RetryAtUnixMilliseconds)
+                    retryIds.Add(pair.Key);
+
+            int started = 0;
+            for (int i = 0; i < retryIds.Count; i++)
+            {
+                PendingActionCompletion pending;
+                if (_pendingCompletions.TryGetValue(retryIds[i], out pending) &&
+                    TryStartPendingCompletion(retryIds[i], pending))
+                    started++;
+            }
+            return started;
+        }
+
+        private bool TryStartPendingCompletion(
+            string actionId, PendingActionCompletion pending)
+        {
+            if (pending == null || pending.InFlight || !_receivedIds.Contains(actionId))
+                return false;
+
+            pending.InFlight = true;
+            var completionTransport = _transport as ICommonspolyActionCompletionTransport;
+            if (completionTransport == null)
+            {
+                try
+                {
+                    _roomTransport.MarkActionProcessed(actionId);
+                    CompletePendingActionAcknowledgement(actionId, true, null);
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    CompletePendingActionAcknowledgement(actionId, false, exception.Message);
+                    return false;
+                }
+            }
+
+            try
+            {
+                completionTransport.MarkActionProcessed(
+                    actionId, pending.Status, pending.Code,
+                    (success, error) => CompletePendingActionAcknowledgement(actionId, success, error));
+                return true;
+            }
+            catch (Exception exception)
+            {
+                CompletePendingActionAcknowledgement(actionId, false, exception.Message);
+                return false;
+            }
+        }
+
+        private void CompletePendingActionAcknowledgement(
+            string actionId, bool success, string error)
+        {
+            if (_disposed) return;
+            PendingActionCompletion pending;
+            if (!_pendingCompletions.TryGetValue(actionId, out pending))
+                return;
+
+            pending.InFlight = false;
+            if (success)
+            {
+                TryMarkActionProcessed(actionId);
+                _receivedIds.Remove(actionId);
+                _pendingCompletions.Remove(actionId);
+                LastError = null;
+                return;
+            }
+
+            pending.RetryAtUnixMilliseconds =
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ActionCompletionRetryMilliseconds;
+            LastError = "ACTION_ACKNOWLEDGEMENT_RETRY_PENDING: " +
+                (string.IsNullOrWhiteSpace(error) ? "UNKNOWN_ERROR" : error);
         }
 
         private void OnActionResultReceived(NetworkActionResult result)
@@ -842,6 +951,14 @@ namespace Commonspoly.Core.Networking
                 Kind = action.Kind,
                 PayloadJson = action.PayloadText
             };
+            if (action.TargetRound < 1 || action.TargetRound > 20)
+                return false;
+
+            // Old-epoch and old-round intents stay visible to the successor so it can
+            // return a terminal receipt instead of leaving the sender pending forever.
+            if (action.HostUid != Room.HostUid || action.TargetRound != Room.Round)
+                return true;
+
             string rejection;
             return CommonspolyRoomLifecycleRules.CanHostProcessAction(Room, LocalUid, envelope, out rejection);
         }
@@ -891,6 +1008,7 @@ namespace Commonspoly.Core.Networking
             _processedOrder.Clear();
             _receivedIds.Clear();
             _receivedOrder.Clear();
+            _pendingCompletions.Clear();
         }
 
         public void BeginReconnect()
