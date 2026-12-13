@@ -228,11 +228,12 @@ namespace Commonspoly.Platforms.Firebase
                 if (!buildCompletion(roomFields, actionFields, resultStatus, resultCode,
                     out updateFields, out rejection))
                     throw new InvalidOperationException(rejection ?? "ACTION_ACKNOWLEDGEMENT_REJECTED");
-                if (updateFields == null || updateFields.Count == 0)
-                    throw new InvalidOperationException("EMPTY_ACTION_ACKNOWLEDGEMENT");
-
-                transaction.Update(actionRef,
-                    FirebaseFirestoreValueConverter.ToFirestoreFields(updateFields));
+                // An empty patch means the exact requested receipt was already
+                // committed by a previous transaction whose response was lost.
+                // The fresh transactional read makes this an idempotent success.
+                if (updateFields != null && updateFields.Count > 0)
+                    transaction.Update(actionRef,
+                        FirebaseFirestoreValueConverter.ToFirestoreFields(updateFields));
             });
 
             Complete(task, completed, "FIRESTORE_ACTION_ACKNOWLEDGEMENT_FAILED");
