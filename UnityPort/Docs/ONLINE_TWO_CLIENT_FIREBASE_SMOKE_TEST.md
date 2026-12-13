@@ -81,6 +81,7 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 - Tras la migración, solo el cliente cuyo UID confirma Firestore en `hostUid` toma autoridad y reconstruye la partida desde el último snapshot autoritativo.
 - El nuevo anfitrión consulta todos los documentos aún no procesados; los intents de una época anterior o de una ronda ya cerrada se rechazan con recibos terminales `HOST_EPOCH_EXPIRED` o `ACTION_ROUND_EXPIRED`, sin aplicarlos al estado nuevo.
 - Si la escritura del recibo falla temporalmente, el anfitrión reintenta únicamente esa escritura; no vuelve a ejecutar la acción durante la misma sesión de anfitrión.
+- La prueba cubre reintentos dentro del mismo proceso anfitrión. Una caída total entre la publicación del snapshot y la confirmación del recibo requiere una transacción atómica conjunta para garantizar resultado exactamente una vez; esa garantía aún no está implementada.
 - El cliente invitado no calcula ni modifica localmente el resultado del dado.
 - Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
 - Los recibos de otros usuarios no llegan al cliente local.
