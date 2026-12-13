@@ -71,6 +71,8 @@ No editar manualmente el documento para simular una decisión del host: las regl
 6. Confirmar que B aplica el snapshot migrado, se suscribe a las acciones pendientes y publica la siguiente versión autoritativa. La partida debe continuar desde las mismas posiciones, ronda, fase y bienes.
 7. Volver a conectar A. Verificar que A recibe el nuevo `hostUid`, pasa a ser invitado y no publica snapshots ni procesa acciones como anfitrión. La recuperación de su personaje debe seguir el flujo explícito de recuperar asiento cuando corresponda.
 8. Repetir la prueba con dos invitados conectados durante el vencimiento. Aunque ambos soliciten la toma de control, Firestore debe aceptar un solo ganador y ambos clientes deben converger al mismo `hostUid`.
+9. Repetir con una acción de invitado y detener abruptamente A mientras su transacción atómica está en vuelo. Si Firestore alcanzó a confirmar, el documento de sala y el recibo deben reflejar ambos el mismo commit, y B debe continuar desde esa versión sin reprocesar la acción. Si la transacción no se confirmó, la acción seguirá pendiente y B debe cerrarla como `HOST_EPOCH_EXPIRED` sin aplicar sus reglas al nuevo estado.
+10. Reconectar A y comprobar que no reintenta el callback ni el snapshot de su época anterior. Si vuelve a obtener el rol de anfitrión más adelante, debe volver a consultar únicamente las acciones todavía pendientes bajo el nuevo descriptor.
 
 No adelantar el reloj del equipo para forzar el test: las reglas de Firestore comparan el heartbeat con `request.time` del servidor. No borrar ni editar manualmente el documento de sala durante la prueba.
 
@@ -80,6 +82,7 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 - Solo el anfitrión aplica las reglas y publica snapshots.
 - El anfitrión conectado renueva su heartbeat aproximadamente cada 10 segundos; los invitados esperan más de 25 segundos sin heartbeat antes de solicitar la migración.
 - Tras la migración, solo el cliente cuyo UID confirma Firestore en `hostUid` toma autoridad y reconstruye la partida desde el último snapshot autoritativo.
+- Cuando cambia `hostUid`, cualquier commit en memoria perteneciente a la época anterior se descarta; solo el anfitrión vigente vuelve a descubrir acciones sin procesar.
 - El nuevo anfitrión consulta todos los documentos aún no procesados; los intents de una época anterior o de una ronda ya cerrada se rechazan con recibos terminales `HOST_EPOCH_EXPIRED` o `ACTION_ROUND_EXPIRED`, sin aplicarlos al estado nuevo.
 - Las acciones cuyo autor ya abandonó la sala también reciben `ACTION_MEMBER_NOT_FOUND`; no quedan invisibles por la ausencia del miembro en el roster actual.
 - Para una acción resuelta por Unity, verificar que el anfitrión confirma el snapshot y el recibo (`processed`, `resultStatus`, `resultCode`) mediante una única transacción Firestore. No debe existir un estado persistido donde solo uno de esos dos documentos refleje el commit.
