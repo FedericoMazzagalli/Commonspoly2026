@@ -64,6 +64,8 @@ No editar manualmente el documento para simular una decisión del host: las regl
 
 - Dos UID distintos están en la misma sala y cada uno controla el personaje seleccionado.
 - Solo el anfitrión aplica las reglas y publica snapshots.
+- El anfitrión conectado renueva su heartbeat aproximadamente cada 10 segundos; los invitados esperan más de 25 segundos sin heartbeat antes de solicitar la migración.
+- Tras la migración, solo el cliente cuyo UID confirma Firestore en `hostUid` toma autoridad y reconstruye la partida desde el último snapshot autoritativo.
 - El cliente invitado no calcula ni modifica localmente el resultado del dado.
 - Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
 - Los recibos de otros usuarios no llegan al cliente local.
