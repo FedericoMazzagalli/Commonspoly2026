@@ -63,7 +63,6 @@ namespace Commonspoly.Tests
                     ActionFields[pair.Key] = pair.Value;
                 completed?.Invoke(true, null);
             }
-        }
 
             public void CommitAction(
                 string roomId,
@@ -92,7 +91,10 @@ namespace Commonspoly.Tests
                 LastUpdate = actionPatch;
                 if (roomPatch != null)
                     foreach (var pair in roomPatch)
-                        RoomFields[pair.Key] = pair.Value;
+                        RoomFields[pair.Key] = ReferenceEquals(
+                            pair.Value, CommonspolyFirestoreServerTimestamp.Value)
+                            ? (object)DateTimeOffset.FromUnixTimeMilliseconds(2000)
+                            : pair.Value;
                 if (actionPatch != null)
                     foreach (var pair in actionPatch)
                         ActionFields[pair.Key] = pair.Value;
