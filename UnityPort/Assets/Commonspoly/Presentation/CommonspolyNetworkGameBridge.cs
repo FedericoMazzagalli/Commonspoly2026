@@ -142,6 +142,8 @@ namespace Commonspoly.Presentation
             ProcessHostRecovery();
             ProcessHostStateChange();
             ProcessHostLease();
+            _network?.RetryPendingActionCompletions(
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (_hostRecoveryPending) return;
 
             while (true)
@@ -570,6 +572,19 @@ namespace Commonspoly.Presentation
             if (action == null || _network == null || _game == null || !_network.IsHost) return;
             var room = _network.Room;
             if (room == null || room.Status != NetworkRoomStatus.Playing) return;
+
+            // A successor drains old queued actions but never applies them under
+            // a different host epoch or later round.
+            if (action.HostUid != room.HostUid)
+            {
+                RejectAndAcknowledge(action, "HOST_EPOCH_EXPIRED");
+                return;
+            }
+            if (action.TargetRound != room.Round)
+            {
+                RejectAndAcknowledge(action, "ACTION_ROUND_EXPIRED");
+                return;
+            }
 
             if (action.Kind == NetworkActionKind.Chat)
             {
