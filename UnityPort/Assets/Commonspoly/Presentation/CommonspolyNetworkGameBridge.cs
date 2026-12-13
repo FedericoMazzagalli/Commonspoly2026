@@ -30,6 +30,7 @@ namespace Commonspoly.Presentation
         private int _lastAppliedSnapshotVersion;
         private bool _hostStateDirty;
         private bool _actionCommitInFlight;
+        private string _actionCommitRoomKey;
         private float _nextHostPublishAttemptAt;
         private float _nextHostHeartbeatAt;
         private float _nextHostClaimAttemptAt;
@@ -212,15 +213,17 @@ namespace Commonspoly.Presentation
                 _hostRecoveryRoomKey = null;
                 _hostRecoveryFailureReported = false;
                 _actionCommitInFlight = false;
+                _actionCommitRoomKey = null;
                 return;
             }
 
             if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
-                if (!_network.IsHost)
+                if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
                 {
                     _actionCommitInFlight = false;
+                    _actionCommitRoomKey = null;
                     _hostRecoveryPending = false;
                     _hostRecoveryRoomKey = null;
                     _hostRecoveryFailureReported = false;
@@ -229,6 +232,15 @@ namespace Commonspoly.Presentation
             }
 
             var key = room.RoomId + ":" + room.HostUid;
+            if (_actionCommitInFlight &&
+                !string.Equals(_actionCommitRoomKey, key, StringComparison.Ordinal))
+            {
+                // A pending commit belongs to the previous room/host epoch. It must
+                // not lock a different room when this bridge is reused.
+                _actionCommitInFlight = false;
+                _actionCommitRoomKey = null;
+            }
+
             bool isHostTakeover = _network.IsHost &&
                 !string.IsNullOrWhiteSpace(_network.PreviousHostUid) &&
                 !string.Equals(_network.PreviousHostUid, room.HostUid, StringComparison.Ordinal);
@@ -710,10 +722,17 @@ namespace Commonspoly.Presentation
                 // confirms the atomic snapshot+receipt transaction. Failed attempts keep
                 // the same snapshot payload and are retried without replaying the action.
                 _actionCommitInFlight = true;
+                var commitRoom = _network.Room;
+                _actionCommitRoomKey = commitRoom == null
+                    ? null : commitRoom.RoomId + ":" + commitRoom.HostUid;
+                string commitRoomKey = _actionCommitRoomKey;
                 bool started = _network.TryCommitPendingAction(
                     action.ActionId, resultStatus, resultCode, snapshot, disconnectedUids,
                     (success, error) =>
                     {
+                        if (!string.Equals(_actionCommitRoomKey, commitRoomKey,
+                            StringComparison.Ordinal))
+                            return;
                         if (!success)
                         {
                             ActionRejected?.Invoke(action.ActionId,
@@ -722,6 +741,7 @@ namespace Commonspoly.Presentation
                         }
 
                         _actionCommitInFlight = false;
+                        _actionCommitRoomKey = null;
                         if (snapshot != null)
                         {
                             _hostStateDirty = false;
