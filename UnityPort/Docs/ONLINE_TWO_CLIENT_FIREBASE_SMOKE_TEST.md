@@ -82,6 +82,7 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 - El nuevo anfitrión consulta todos los documentos aún no procesados; los intents de una época anterior o de una ronda ya cerrada se rechazan con recibos terminales `HOST_EPOCH_EXPIRED` o `ACTION_ROUND_EXPIRED`, sin aplicarlos al estado nuevo.
 - Las acciones cuyo autor ya abandonó la sala también reciben `ACTION_MEMBER_NOT_FOUND`; no quedan invisibles por la ausencia del miembro en el roster actual.
 - Si la escritura del recibo falla temporalmente, el anfitrión reintenta únicamente esa escritura; no vuelve a ejecutar la acción durante la misma sesión de anfitrión.
+- Si Firestore ya guardó el recibo pero se perdió la respuesta al cliente, el reintento del mismo estado/código se acepta como operación idempotente y no vuelve a modificar ni ejecutar la acción.
 - La prueba cubre reintentos dentro del mismo proceso anfitrión. Una caída total entre la publicación del snapshot y la confirmación del recibo requiere una transacción atómica conjunta para garantizar resultado exactamente una vez; esa garantía aún no está implementada.
 - El cliente invitado no calcula ni modifica localmente el resultado del dado.
 - Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
