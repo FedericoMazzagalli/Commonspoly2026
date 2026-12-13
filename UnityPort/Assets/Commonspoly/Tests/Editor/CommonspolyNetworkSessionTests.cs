@@ -7,7 +7,7 @@ namespace Commonspoly.Tests
 {
     public sealed class CommonspolyNetworkSessionTests
     {
-        private sealed class FakeTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport
+        private sealed class FakeTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport, ICommonspolyActionCompletionTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
@@ -24,6 +24,10 @@ namespace Commonspoly.Tests
             public IList<string> LastDisconnectedUids;
             public string LastClaimedHostUid;
             public int HostHeartbeatCount;
+            public int CompletionAttempts;
+            public bool DeferCompletion;
+            public Action<bool, string> PendingCompletion;
+            public string PendingCompletionActionId;
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
@@ -40,6 +44,29 @@ namespace Commonspoly.Tests
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
             public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { PendingActionsCallback = onActions; }
             public void MarkActionProcessed(string actionId) { ProcessedActionIds.Add(actionId); }
+            public void MarkActionProcessed(
+                string actionId, NetworkActionResultStatus status, string code,
+                Action<bool, string> completed)
+            {
+                CompletionAttempts++;
+                if (DeferCompletion)
+                {
+                    PendingCompletion = completed;
+                    PendingCompletionActionId = actionId;
+                    return;
+                }
+                ProcessedActionIds.Add(actionId);
+                completed?.Invoke(true, null);
+            }
+            public void CompleteDeferred(bool success, string error = null)
+            {
+                var callback = PendingCompletion;
+                PendingCompletion = null;
+                if (success && callback != null)
+                    ProcessedActionIds.Add(PendingCompletionActionId);
+                PendingCompletionActionId = null;
+                callback?.Invoke(success, error);
+            }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { LastDisconnectedUids = new List<string>(disconnectedUids); }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
             public void LeaveRoom() { JoinedRoom = null; }
@@ -784,6 +811,41 @@ namespace Commonspoly.Tests
                 guestSession.Connect("guest", "room_ABCD23");
                 guestSession.SetRoomDescriptor(CreateRoom());
                 Assert.Throws<InvalidOperationException>(() => guestSession.SubscribeToPendingActions());
+            }
+        }
+
+        [Test]
+        public void CompletePendingAction_RetriesReceiptWithoutReapplyingAction()
+        {
+            var transport = new FakeTransport { DeferCompletion = true };
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                session.SubscribeToPendingActions();
+                var action = new NetworkRoomAction
+                {
+                    ActionId = "act_retry_ack", Uid = "guest", HostUid = "host",
+                    DisplayAlias = "Guest", Kind = NetworkActionKind.Chat,
+                    PayloadText = "Hola", TargetRound = 2, Processed = false
+                };
+                transport.PushActions(new List<NetworkRoomAction> { action });
+
+                Assert.IsTrue(session.TryCompletePendingAction(
+                    "act_retry_ack", NetworkActionResultStatus.Accepted, "OK"));
+                Assert.AreEqual(1, transport.CompletionAttempts);
+                Assert.IsEmpty(transport.ProcessedActionIds);
+
+                transport.CompleteDeferred(false, "temporarily unavailable");
+                Assert.IsEmpty(transport.ProcessedActionIds);
+                Assert.AreEqual(1, session.RetryPendingActionCompletions(
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 3000));
+                Assert.AreEqual(2, transport.CompletionAttempts);
+
+                transport.CompleteDeferred(true);
+                CollectionAssert.Contains(transport.ProcessedActionIds, "act_retry_ack");
+                Assert.IsFalse(session.TryCompletePendingAction(
+                    "act_retry_ack", NetworkActionResultStatus.Accepted, "OK"));
             }
         }
 
