@@ -936,6 +936,52 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void FinalActionCommit_CanRetryAfterRoomDescriptorBecomesFinished()
+        {
+            var transport = new FakeTransport { DeferCompletion = true };
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                session.SubscribeToPendingActions();
+                transport.PushActions(new List<NetworkRoomAction>
+                {
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_final_commit", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Guest", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 2, Processed = false
+                    }
+                });
+
+                var finalSnapshot = new NetworkGameSnapshot
+                {
+                    RoomId = "room_ABCD23", HostUid = "host",
+                    StateVersion = 5, Round = 20, ActivePlayerIndex = 0,
+                    Status = NetworkRoomStatus.Finished
+                };
+                Assert.IsTrue(session.TryCommitPendingAction(
+                    "act_final_commit", NetworkActionResultStatus.Accepted, "OK",
+                    finalSnapshot, null, null));
+
+                // Simulate an unknown transaction response followed by the room
+                // listener delivering the atomically committed final state.
+                transport.CompleteDeferred(false, "response lost after commit");
+                session.Room.StateVersion = finalSnapshot.StateVersion;
+                session.Room.Status = NetworkRoomStatus.Finished;
+
+                Assert.AreEqual(1, session.RetryPendingActionCompletions(
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 3000));
+                Assert.AreEqual(2, transport.CompletionAttempts);
+                transport.CompleteDeferred(true);
+
+                CollectionAssert.Contains(transport.ProcessedActionIds, "act_final_commit");
+                Assert.AreEqual(NetworkRoomStatus.Finished, session.Room.Status);
+                Assert.AreSame(finalSnapshot, session.LatestSnapshot);
+            }
+        }
+
+        [Test]
         public void CompletePendingAction_MarksOnlyDeliveredActionAndPreventsDuplicateAck()
         {
             var transport = new FakeTransport();
