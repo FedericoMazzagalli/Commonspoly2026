@@ -882,6 +882,54 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void RoomDescriptorHostEpochChangeClearsInFlightActionCommitCache()
+        {
+            var transport = new FakeTransport { DeferCompletion = true };
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                session.SubscribeToPendingActions();
+                transport.PushActions(new List<NetworkRoomAction>
+                {
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_old_epoch_commit", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Guest", Kind = NetworkActionKind.Chat,
+                        PayloadText = "Hola", TargetRound = 2, Processed = false
+                    }
+                });
+
+                Assert.IsTrue(session.TryCommitPendingAction(
+                    "act_old_epoch_commit", NetworkActionResultStatus.Accepted, "OK",
+                    null, null, null));
+                Assert.AreEqual(1, transport.CompletionAttempts);
+
+                var successorRoom = CreateRoom();
+                successorRoom.HostUid = "guest";
+                successorRoom.StateVersion = 5;
+                successorRoom.HostHeartbeatAtUnixMilliseconds = 26001;
+                transport.PushRoom(successorRoom);
+                Assert.IsFalse(session.IsHost);
+
+                // Simulate a later takeover back to this client. Its old callback
+                // must not be retried or reused under the new host epoch.
+                var regainedRoom = CreateRoom();
+                regainedRoom.StateVersion = 5;
+                regainedRoom.HostHeartbeatAtUnixMilliseconds = 26002;
+                transport.PushRoom(regainedRoom);
+                Assert.IsTrue(session.IsHost);
+                session.SubscribeToPendingActions();
+
+                Assert.IsFalse(session.TryCommitPendingAction(
+                    "act_old_epoch_commit", NetworkActionResultStatus.Accepted, "OK",
+                    null, null, null));
+                Assert.AreEqual(1, transport.CompletionAttempts,
+                    "A receipt from the previous host epoch must not be retried.");
+            }
+        }
+
+        [Test]
         public void CommitPendingAction_RetriesSameSnapshotAndUpdatesAuthoritativeVersion()
         {
             var transport = new FakeTransport { DeferCompletion = true };
