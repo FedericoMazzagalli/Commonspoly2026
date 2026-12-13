@@ -239,6 +239,53 @@ namespace Commonspoly.Platforms.Firebase
             Complete(task, completed, "FIRESTORE_ACTION_ACKNOWLEDGEMENT_FAILED");
         }
 
+        public void CommitAction(
+            string roomId,
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            TryBuildFirestoreActionCommit buildCommit,
+            Action<bool, string> completed)
+        {
+            if (buildCommit == null) throw new ArgumentNullException(nameof(buildCommit));
+            if (completed == null) throw new ArgumentNullException(nameof(completed));
+            DocumentReference roomRef;
+            DocumentReference actionRef;
+            if (!TryGetReferences(roomId, actionId, completed, out roomRef, out actionRef))
+                return;
+
+            Task task = _firestore.RunTransactionAsync(async transaction =>
+            {
+                // Firestore requires all transactional reads to finish before the first write.
+                DocumentSnapshot roomSnapshot = await transaction.GetSnapshotAsync(roomRef);
+                DocumentSnapshot actionSnapshot = await transaction.GetSnapshotAsync(actionRef);
+
+                IDictionary<string, object> roomFields =
+                    roomSnapshot.Exists ? FirebaseFirestoreValueConverter.FromFirestoreFields(roomSnapshot.ToDictionary()) : null;
+                IDictionary<string, object> actionFields =
+                    actionSnapshot.Exists ? FirebaseFirestoreValueConverter.FromFirestoreFields(actionSnapshot.ToDictionary()) : null;
+
+                IDictionary<string, object> roomUpdateFields;
+                IDictionary<string, object> actionUpdateFields;
+                string rejection;
+                if (!buildCommit(roomFields, actionFields, resultStatus, resultCode,
+                    snapshot, disconnectedUids,
+                    out roomUpdateFields, out actionUpdateFields, out rejection))
+                    throw new InvalidOperationException(rejection ?? "ACTION_COMMIT_REJECTED");
+
+                if (roomUpdateFields != null && roomUpdateFields.Count > 0)
+                    transaction.Update(roomRef,
+                        FirebaseFirestoreValueConverter.ToFirestoreFields(roomUpdateFields));
+                if (actionUpdateFields != null && actionUpdateFields.Count > 0)
+                    transaction.Update(actionRef,
+                        FirebaseFirestoreValueConverter.ToFirestoreFields(actionUpdateFields));
+            });
+
+            Complete(task, completed, "FIRESTORE_ACTION_COMMIT_FAILED");
+        }
+
         private bool TryGetReferences(
             string roomId,
             string actionId,
