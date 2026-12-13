@@ -396,6 +396,65 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void SuccessorRejectsOldEpochPendingActionAndPersistsTerminalReceipt()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.StateVersion = 5;
+                network.SetRoomDescriptor(room);
+
+                GameObject root = new GameObject("CommonspolyOldEpochDrainTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+
+                    var snapshot = CreateSnapshot("carolina");
+                    string snapshotRejection;
+                    Assert.IsTrue(network.TryAcceptSnapshot(snapshot, out snapshotRejection), snapshotRejection);
+
+                    var migrated = CreateRoom();
+                    migrated.HostUid = "guest";
+                    migrated.StateVersion = snapshot.StateVersion;
+                    migrated.Round = snapshot.Round;
+                    migrated.Members[0].IsHost = false;
+                    migrated.Members[1].IsHost = true;
+                    network.SetRoomDescriptor(migrated);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsNotNull(transport.PendingActionsCallback);
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = "act_old_epoch",
+                            Uid = "host",
+                            HostUid = "host",
+                            DisplayAlias = "Host",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = "No duplicar",
+                            TargetRound = 2,
+                            Processed = false,
+                            ResultStatus = NetworkActionResultStatus.Pending,
+                            CreatedAtUnixMilliseconds = 100
+                        }
+                    });
+                    bridge.SendMessage("Update");
+
+                    CollectionAssert.Contains(transport.ProcessedActionIds, "act_old_epoch");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void HostAcknowledgesActionWhenAHandlerThrowsSoQueueCanContinue()
         {
             var transport = new FakeTransport();
