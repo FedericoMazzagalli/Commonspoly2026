@@ -772,7 +772,9 @@ service cloud.firestore {
           );
 
         allow list: if isSignedIn() &&
-          resource.data.hostUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid &&
+          resource.data.processed == false &&
           request.query.limit != null &&
           request.query.limit <= 25;
 
