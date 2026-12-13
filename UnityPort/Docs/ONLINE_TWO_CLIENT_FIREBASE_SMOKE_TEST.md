@@ -50,11 +50,15 @@ Para evitar conflictos con el Editor, es preferible usar dos builds Standalone d
 
 ## 6. Verificar un rechazo y el aislamiento del recibo
 
-- El rechazo real contra Firebase requiere un harness de integración o un botón de diagnóstico temporal que envíe un intent válido de transporte pero incorrecto para la fase actual (por ejemplo, permanecer en el Ágora cuando el jugador no está allí). Ese harness de runtime todavía no está incluido en la escena de producción. El recorrido de rechazo y su recibo sí están cubiertos por pruebas EditMode con transportes falsos. No editar manualmente el documento para simular una decisión del host: las reglas solo deben permitir que el anfitrión escriba el resultado.
-- Comprobar que el documento queda `processed=true`, `resultStatus=REJECTED` y que `resultCode` contiene un código estable y acotado, sin detalles internos ni datos personales.
-- Verificar que el cliente propietario muestra el rechazo y libera el bloqueo de su interfaz.
-- Comprobar que otra cuenta miembro no puede leer el documento de acción ajeno, mientras que el anfitrión sí puede leerlo para completar su transacción.
-- Comprobar que un cliente invitado no puede actualizar `processed`, `resultStatus` o `resultCode` directamente.
+1. Preparar una build de invitado con **Development Build** activado, o ejecutar el cliente invitado en el Editor. El panel de diagnóstico está compilado solo bajo `UNITY_EDITOR` o `DEVELOPMENT_BUILD`; no aparece en builds de producción.
+2. Esperar hasta que el personaje seleccionado por el cliente invitado sea el jugador activo, esté en `PlayerTurnReady` y no se encuentre en el Ágora. El panel **DIAGNÓSTICO ONLINE** aparece abajo a la derecha solo en el cliente invitado online.
+3. Pulsar **ENVIAR RECHAZO CONTROLADO**. El cliente envía `StayAgora` por el mismo método y canal de recibos que una acción de juego normal. Como el personaje no está en el Ágora, el anfitrión debe rechazarla con `ACTIVE_PLAYER_NOT_IN_AGORA`.
+4. En Firestore, comprobar que el documento queda `processed=true`, `resultStatus=REJECTED` y `resultCode=ACTIVE_PLAYER_NOT_IN_AGORA`. El anfitrión no debe modificar el estado de juego por esta acción; sí publica el snapshot autoritativo posterior que permite cerrar la espera del invitado.
+5. Verificar que el panel del invitado muestra el rechazo y que el bloqueo de acción se libera. Se puede repetir la prueba en el siguiente turno propio, siempre que el personaje siga fuera del Ágora.
+6. Comprobar que otra cuenta miembro no puede leer el documento de acción ajeno, mientras que el anfitrión sí puede leerlo para completar su transacción.
+7. Comprobar que un cliente invitado no puede actualizar `processed`, `resultStatus` o `resultCode` directamente.
+
+No editar manualmente el documento para simular una decisión del host: las reglas solo deben permitir que el anfitrión escriba el resultado.
 
 ## 7. Criterios de aceptación
 
