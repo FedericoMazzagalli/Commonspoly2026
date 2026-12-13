@@ -21,6 +21,8 @@ namespace Commonspoly.Tests
             public NetworkActionEnvelope LastAction;
             public NetworkGameSnapshot PublishedSnapshot;
             public int PendingActionSubscriptionCount;
+            public int HostHeartbeatCount;
+            public string LastClaimedHostUid;
             public Action<IList<NetworkRoomAction>> PendingActionsCallback;
             public readonly List<string> ProcessedActionIds = new List<string>();
 
@@ -30,8 +32,8 @@ namespace Commonspoly.Tests
             public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
             public void JoinRoomByCode(string roomCode) { }
             public void UpdateMemberSelection(string characterId, bool ready) { }
-            public void SendHostHeartbeat() { }
-            public void ClaimHost(string newHostUid) { }
+            public void SendHostHeartbeat() { HostHeartbeatCount++; }
+            public void ClaimHost(string newHostUid) { LastClaimedHostUid = newHostUid; }
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed)
             {
                 completed?.Invoke(new List<NetworkRoomDescriptor>());
@@ -115,6 +117,59 @@ namespace Commonspoly.Tests
             bridge.Initialize(network, game);
             bridge.SendMessage("Update");
             return bridge;
+        }
+
+        [Test]
+        public void HostBridgeSendsHeartbeatOnAttachAndDoesNotSpamWithinInterval()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    Assert.AreEqual(1, transport.HostHeartbeatCount);
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(1, transport.HostHeartbeatCount,
+                        "A second frame inside the ten-second lease interval must not send another heartbeat.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void ConnectedGuestAttemptsAtomicTakeoverAfterHostHeartbeatExpires()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.HostHeartbeatAtUnixMilliseconds =
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() -
+                    CommonspolyRoomLifecycleRules.HostStaleAfterMilliseconds - 1000L;
+                network.SetRoomDescriptor(room);
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    Assert.AreEqual("guest", transport.LastClaimedHostUid);
+                    Assert.IsFalse(network.IsHost,
+                        "The guest must wait for the backend room descriptor before assuming authority.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
         }
 
         [Test]
