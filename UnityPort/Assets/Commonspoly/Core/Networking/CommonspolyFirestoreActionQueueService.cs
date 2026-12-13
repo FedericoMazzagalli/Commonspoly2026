@@ -103,7 +103,6 @@ namespace Commonspoly.Core.Networking
             try
             {
                 _runner.MarkActionProcessed(roomId, actionId, resultStatus, resultCode,
-                    snapshot, disconnectedUids,
                     (IDictionary<string, object> currentRoom,
                         IDictionary<string, object> currentAction,
                         NetworkActionResultStatus completionStatus,
