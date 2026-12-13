@@ -79,6 +79,8 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 - Solo el anfitrión aplica las reglas y publica snapshots.
 - El anfitrión conectado renueva su heartbeat aproximadamente cada 10 segundos; los invitados esperan más de 25 segundos sin heartbeat antes de solicitar la migración.
 - Tras la migración, solo el cliente cuyo UID confirma Firestore en `hostUid` toma autoridad y reconstruye la partida desde el último snapshot autoritativo.
+- El nuevo anfitrión consulta todos los documentos aún no procesados; los intents de una época anterior o de una ronda ya cerrada se rechazan con recibos terminales `HOST_EPOCH_EXPIRED` o `ACTION_ROUND_EXPIRED`, sin aplicarlos al estado nuevo.
+- Si la escritura del recibo falla temporalmente, el anfitrión reintenta únicamente esa escritura; no vuelve a ejecutar la acción durante la misma sesión de anfitrión.
 - El cliente invitado no calcula ni modifica localmente el resultado del dado.
 - Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
 - Los recibos de otros usuarios no llegan al cliente local.
