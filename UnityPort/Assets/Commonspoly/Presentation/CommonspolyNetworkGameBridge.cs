@@ -31,6 +31,7 @@ namespace Commonspoly.Presentation
         private bool _hostStateDirty;
         private bool _actionCommitInFlight;
         private string _actionCommitRoomKey;
+        private int _gameStateRevision;
         private float _nextHostPublishAttemptAt;
         private float _nextHostHeartbeatAt;
         private float _nextHostClaimAttemptAt;
@@ -269,7 +270,10 @@ namespace Commonspoly.Presentation
         private void HandleGameStateChanged(GameState state)
         {
             if (_network != null && _network.IsHost && state != null)
+            {
+                unchecked { _gameStateRevision++; }
                 _hostStateDirty = true;
+            }
         }
 
         private void ProcessHostStateChange()
@@ -696,6 +700,7 @@ namespace Commonspoly.Presentation
                 // room snapshot exists, every host decision advances the room version.
                 includeSnapshot = includeSnapshot ||
                     (_network.LatestSnapshot != null && _game != null && _game.State != null);
+                int commitStateRevision = _gameStateRevision;
                 NetworkGameSnapshot snapshot = null;
                 if (includeSnapshot)
                 {
@@ -741,8 +746,12 @@ namespace Commonspoly.Presentation
                         _actionCommitRoomKey = null;
                         if (snapshot != null)
                         {
-                            _hostStateDirty = false;
-                            _nextHostPublishAttemptAt = 0f;
+                            // A local host-side state mutation that happened while the
+                            // transaction was in flight must still be published after
+                            // this commit; never clear a newer dirty state.
+                            _hostStateDirty = _gameStateRevision != commitStateRevision;
+                            if (!_hostStateDirty)
+                                _nextHostPublishAttemptAt = 0f;
                             _nextHostHeartbeatAt =
                                 Time.unscaledTime + HostHeartbeatIntervalSeconds;
                         }
@@ -889,6 +898,9 @@ namespace Commonspoly.Presentation
             _hostRecoveryPending = false;
             _hostRecoveryFailureReported = false;
             _hostRecoveryRoomKey = null;
+            _actionCommitInFlight = false;
+            _actionCommitRoomKey = null;
+            _gameStateRevision = 0;
             _game?.UiSetNetworkReplica(false);
             _game?.UiSetNetworkBridge(null);
             _network = null;
