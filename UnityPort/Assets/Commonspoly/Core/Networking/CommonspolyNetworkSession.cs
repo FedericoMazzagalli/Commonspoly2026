@@ -395,17 +395,9 @@ namespace Commonspoly.Core.Networking
             string rejection;
             if (!TryValidateRoomDescriptor(room, out rejection))
                 throw new InvalidOperationException(rejection);
-            string previousHostUid = Room == null ? null : Room.HostUid;
-            RememberPreviousHost(Room, room);
-            if (!string.IsNullOrEmpty(previousHostUid) &&
-                previousHostUid != room.HostUid)
-            {
-                // The previous host no longer owns completion writes. Let the new host
-                // rediscover unprocessed documents under the new authority epoch.
-                _receivedIds.Clear();
-                _receivedOrder.Clear();
-                _pendingCompletions.Clear();
-            }
+            NetworkRoomDescriptor previousRoom = Room;
+            RememberPreviousHost(previousRoom, room);
+            ResetPendingActionEpochOnHostChange(previousRoom, room);
             Room = room;
             LastError = null;
             RoomChanged?.Invoke(room);
@@ -419,10 +411,30 @@ namespace Commonspoly.Core.Networking
                 LastError = rejection;
                 return;
             }
-            RememberPreviousHost(Room, room);
+            NetworkRoomDescriptor previousRoom = Room;
+            RememberPreviousHost(previousRoom, room);
+            ResetPendingActionEpochOnHostChange(previousRoom, room);
             Room = room;
             LastError = null;
             RoomChanged?.Invoke(room);
+        }
+
+        private void ResetPendingActionEpochOnHostChange(
+            NetworkRoomDescriptor previous,
+            NetworkRoomDescriptor incoming)
+        {
+            if (previous == null || incoming == null ||
+                previous.RoomId != incoming.RoomId ||
+                string.Equals(previous.HostUid, incoming.HostUid, StringComparison.Ordinal))
+                return;
+
+            // Completion payloads are bound to the host epoch that created them.
+            // Once Firestore announces a different host, a delayed callback or retry
+            // from this session must never commit an old snapshot under a later lease.
+            // The new host will rediscover every still-unprocessed action from Firestore.
+            _receivedIds.Clear();
+            _receivedOrder.Clear();
+            _pendingCompletions.Clear();
         }
 
         private void RememberPreviousHost(NetworkRoomDescriptor current, NetworkRoomDescriptor incoming)
