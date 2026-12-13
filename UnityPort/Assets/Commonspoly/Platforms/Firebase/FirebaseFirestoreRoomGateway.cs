@@ -21,7 +21,8 @@ namespace Commonspoly.Platforms.Firebase
     /// </summary>
     public sealed class FirebaseFirestoreRoomGateway :
         ICommonspolyRoomGateway, ICommonspolyRoomLaunchGateway,
-        ICommonspolyActionResultGateway, ICommonspolyActionCompletionGateway, IDisposable
+        ICommonspolyActionResultGateway, ICommonspolyActionCompletionGateway,
+        ICommonspolyActionCommitGateway, IDisposable
     {
         private delegate bool TryBuildRoomPatch(
             NetworkRoomDescriptor room,
@@ -416,6 +417,31 @@ namespace Commonspoly.Platforms.Firebase
                     string normalizedError = success ? null :
                         (string.IsNullOrWhiteSpace(error) ? "FIRESTORE_ACTION_ACK_FAILED" : error);
                     RecordOperation(success, normalizedError, "FIRESTORE_ACTION_ACK_FAILED");
+                    completed?.Invoke(success, normalizedError);
+                });
+        }
+
+        public void CommitAction(
+            string roomId,
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId)
+                throw new InvalidOperationException("ACTION_RESULT_ROOM_MISMATCH");
+
+            _actionQueue.CommitProcessed(
+                _activeRoomId, actionId, _identity.Uid,
+                resultStatus, resultCode, snapshot, disconnectedUids,
+                (success, error) =>
+                {
+                    string normalizedError = success ? null :
+                        (string.IsNullOrWhiteSpace(error) ? "FIRESTORE_ACTION_COMMIT_FAILED" : error);
+                    RecordOperation(success, normalizedError, "FIRESTORE_ACTION_COMMIT_FAILED");
                     completed?.Invoke(success, normalizedError);
                 });
         }
