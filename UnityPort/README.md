@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **298 casos NUnit declarados**, incluidos los 9 casos parametrizados y la cobertura de networking, ciclo de vida de salas y esquema Firestore. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **302 casos NUnit declarados**, incluidos los 9 casos parametrizados y la cobertura de networking, ciclo de vida de salas y esquema Firestore. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
@@ -96,8 +96,8 @@ La migración Unity prepara una capa independiente del proveedor:
 - `Platforms/Firebase/FirebaseFirestoreRoomGateway.cs`: implementa `ICommonspolyRoomGateway` e `ICommonspolyRoomLaunchGateway`, conectando Auth, Firestore, runners y listeners. Cubre alta protegida contra códigos duplicados, unión por ID/código, selección, salas públicas, salida, presencia, snapshots, heartbeat, takeover, lanzamiento atómico WAITING→PLAYING y envío/ACK de acciones.
 - `Tests/Editor/CommonspolyFirestoreRoomProvisioningTests.cs`: nueve casos declarados para generación de códigos, descriptor inicial del creador, esquema completo de creación, timestamps, setups por dificultad, personajes inválidos, lobby malformado y armado del roster de lanzamiento online con humanos y bots.
 - `Tests/Editor/CommonspolyFirestoreRoomMembershipMutationsTests.cs`: ocho casos declarados para unión, selección de personaje, capacidad, salida del anfitrión/no anfitrión, cierre de sala y presencia.
-- `Core/Networking/CommonspolyFirestoreActionQueueService.cs`: coordina creación de intents y confirmación de procesamiento con lecturas transaccionales recientes de sala/acción. La creación exige miembro autenticado, alias registrado, anfitrión y ronda actuales; la confirmación exige al anfitrión vigente.
-- `Core/Networking/CommonspolyFirestoreActionMutations.cs`: construye documentos de acción con diez campos allowlisted, `processed=false`, `resultStatus=PENDING`, `resultCode` vacío y timestamp de servidor; valida UID, host epoch, ronda, alias, tipo y límite de 180 caracteres. Al completarse, el host modifica únicamente `processed`, `resultStatus` y `resultCode`.
+- `Core/Networking/CommonspolyFirestoreActionQueueService.cs`: coordina creación de intents y cierre de acciones con lecturas transaccionales recientes de sala/acción. `CommitProcessed` genera en una sola operación el parche del snapshot autoritativo, el recibo de la acción y, al recuperar un asiento, la lista de desconectados; la autorización sigue dependiendo de las reglas Firestore.
+- `Core/Networking/CommonspolyFirestoreActionMutations.cs`: construye documentos de acción con diez campos allowlisted, `processed=false`, `resultStatus=PENDING`, `resultCode` vacío y timestamp de servidor; valida UID, host epoch, ronda, alias, tipo y límite de 180 caracteres. El recibo conserva la mutación mínima de `processed`, `resultStatus` y `resultCode`; el commit de juego usa además el parche allowlisted del snapshot en la misma transacción.
 - `Core/Networking/CommonspolyFirestoreActionBatchMapper.cs`: valida lotes de hasta 25 acciones y el estado de los recibos, descarta documentos ya procesados y ordena pendientes por `createdAt` ascendente con desempate por ID.
 - `Tests/Editor/CommonspolyFirestoreActionMutationsTests.cs`: ocho casos declarados para esquema de creación, UID/host/alias/ronda, duplicados, límites y confirmación exclusiva del anfitrión.
 - `Tests/Editor/CommonspolyFirestoreActionQueueServiceTests.cs`: seis casos declarados para envío transaccional, documentos duplicados, confirmación del anfitrión, rechazo de doble ACK y propagación de errores del runner.
@@ -182,14 +182,14 @@ La migración Unity prepara una capa independiente del proveedor:
 - `CommonspolyAuthenticatedRoomTransport` inicia la escucha cuando `FirebaseFirestoreRoomGateway` confirma que la creación transaccional del documento ya finalizó. Así no se intenta leer un documento inexistente. El listener valida el UID propietario y el código de resultado, entrega el recibo a `CommonspolyNetworkSession` y el bridge lo aplica en el hilo principal de Unity.
 - El anfitrión finaliza la acción con una transacción que modifica exclusivamente `processed`, `resultStatus` y `resultCode`. `firestore.rules` permite leer el documento al dueño y al anfitrión actual, y reserva el cambio de resultado al anfitrión. Los fallos al crear la acción o al iniciar su listener devuelven un rechazo local explícito al invitado.
 - Un recibo `ACCEPTED` mantiene el bloqueo de entrada hasta que el snapshot autoritativo llega; un `REJECTED` libera el bloqueo y presenta el código devuelto. Un fallo local del listener se comunica como `FAILED` y no libera el bloqueo, porque la acción todavía puede procesarse en el anfitrión. El ID de acción se conserva para correlacionar un recibo tardío si el snapshot llegó primero.
-- Se añadieron pruebas EditMode para round-trip de campos, reglas de mutación, transacción de aceptación/rechazo, filtrado de recibos por UID, desbloqueo del cliente y recorrido del evento por la sesión/bridge. La suite declara 298 casos; no se han ejecutado en Unity Editor ni contra Firebase real.
+- Se añadieron pruebas EditMode para round-trip de campos, reglas de mutación, transacción de aceptación/rechazo, filtrado de recibos por UID, desbloqueo del cliente y recorrido del evento por la sesión/bridge. La suite declara 302 casos; no se han ejecutado en Unity Editor ni contra Firebase real.
 - Guía de integración manual de dos clientes: [Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md](Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md). Requiere dos cuentas verificadas, Firebase Unity SDK y reglas publicadas en un proyecto de prueba; no se ha ejecutado todavía.
 
 
 ## Compatibilidad del protocolo web/Unity
 - `src/utils/multiplayerRooms.ts` del cliente web original crea acciones con el esquema anterior de ocho campos. `firestore.rules` conserva ese formato para nuevas acciones web y acepta también las acciones Unity con diez campos.
 - `CommonspolyFirestoreActionBatchMapper` interpreta una acción web antigua sin recibo como `PENDING` y vacío; `CommonspolyFirestoreActionMutations` permite que el anfitrión la complete agregando `resultStatus` y `resultCode` sin alterar su payload original.
-- Se añadieron pruebas de compatibilidad para lectura de acciones web de ocho campos, upgrade transaccional a recibo de diez campos y decodificación del ACK heredado de solo `processed=true`. La suite declara 298 casos; están escritos, no ejecutados.
+- Se añadieron pruebas de compatibilidad para lectura de acciones web de ocho campos, upgrade transaccional a recibo de diez campos y decodificación del ACK heredado de solo `processed=true`. La suite declara 302 casos; están escritos, no ejecutados.
 
 
 ## Recuperación automática del anfitrión
@@ -198,7 +198,7 @@ El puente online envía un heartbeat del anfitrión cada 10 segundos mientras el
 
 ## Recuperación de acciones pendientes
 
-El anfitrión sucesor puede enumerar acciones aún no procesadas de épocas anteriores y cerrarlas con un rechazo terminal sin ejecutarlas sobre el estado nuevo. Los recibos Unity se escriben de forma asíncrona; si falla la transacción, la sesión reintenta solo esa escritura y mantiene la deduplicación en memoria. Esta protección cubre fallos transitorios mientras vive el mismo proceso anfitrión. La confirmación atómica de snapshot y recibo para cubrir una caída total entre ambas escrituras sigue pendiente; no se declara garantía de ejecución exactamente una vez ante un cierre abrupto del proceso.
+El anfitrión sucesor puede enumerar acciones aún no procesadas de épocas anteriores y cerrarlas con un rechazo terminal sin ejecutarlas sobre el estado nuevo. Para acciones resueltas por Unity, el snapshot autoritativo y el recibo se confirman juntos en una única transacción Firestore, y el puente procesa una sola acción por vez hasta recibir la respuesta. Si el proceso cae antes del commit, el documento sigue pendiente y el sucesor puede volver a resolverlo desde el último snapshot confirmado; si cae después, el snapshot y el recibo ya quedaron guardados juntos. Ante una respuesta perdida, la sesión reintenta el mismo payload y el servicio reconoce el recibo idéntico sin avanzar dos veces la versión. Esta garantía cubre la transición de estado persistida en Firestore; todavía requiere validación de integración con Firebase real y no cubre efectos externos ajenos a esa transacción.
 
 ## Diagnóstico de recibos online
 
