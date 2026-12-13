@@ -23,6 +23,7 @@ namespace Commonspoly.Tests
             public readonly List<string> ProcessedActionIds = new List<string>();
             public IList<string> LastDisconnectedUids;
             public string LastClaimedHostUid;
+            public int HostHeartbeatCount;
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
@@ -34,7 +35,7 @@ namespace Commonspoly.Tests
             }
             public void JoinRoomByCode(string roomCode) { JoinedRoomCode = roomCode; }
             public void UpdateMemberSelection(string characterId, bool ready) { }
-            public void SendHostHeartbeat() { }
+            public void SendHostHeartbeat() { HostHeartbeatCount++; }
             public void ClaimHost(string newHostUid) { LastClaimedHostUid = newHostUid; }
             public void FetchPublicWaitingRooms(int maxRows, Action<IList<NetworkRoomDescriptor>> completed) { completed?.Invoke(new List<NetworkRoomDescriptor>()); }
             public void SubscribeToPendingActions(Action<IList<NetworkRoomAction>> onActions) { PendingActionsCallback = onActions; }
@@ -590,6 +591,31 @@ namespace Commonspoly.Tests
                 string rejection;
                 Assert.IsFalse(hostSession.TrySubmitAction(hostAction, out rejection));
                 Assert.AreEqual("HOST_ACTIONS_ARE_LOCAL", rejection);
+            }
+        }
+
+        [Test]
+        public void TrySendHostHeartbeat_RequiresConnectedCurrentHost()
+        {
+            var transport = new FakeTransport();
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+
+                string rejection;
+                Assert.IsTrue(session.TrySendHostHeartbeat(out rejection), rejection);
+                Assert.AreEqual(1, transport.HostHeartbeatCount);
+
+                var guestRoom = CreateRoom();
+                guestRoom.HostUid = "guest";
+                guestRoom.Members[0].IsHost = false;
+                guestRoom.Members[1].IsHost = true;
+                session.SetRoomDescriptor(guestRoom);
+
+                Assert.IsFalse(session.TrySendHostHeartbeat(out rejection));
+                Assert.AreEqual("HOST_ONLY_HEARTBEAT", rejection);
+                Assert.AreEqual(1, transport.HostHeartbeatCount);
             }
         }
 
