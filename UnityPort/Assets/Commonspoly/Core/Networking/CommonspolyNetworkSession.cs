@@ -768,9 +768,10 @@ namespace Commonspoly.Core.Networking
         }
 
         /// <summary>
-        /// Atomically commits an action receipt with its resulting room snapshot.
-        /// The callback is notified for each attempt; callers must remain paused
-        /// after a failed attempt because the same immutable payload is retried.
+        /// Atomically commits an action receipt with its resulting room snapshot
+        /// and optional disconnected-member list. The callback is notified for
+        /// each attempt; callers must remain paused after failure because the same
+        /// immutable payload is retried.
         /// </summary>
         public bool TryCommitPendingAction(
             string actionId,
@@ -828,9 +829,9 @@ namespace Commonspoly.Core.Networking
         }
 
         /// <summary>
-        /// Retries only the receipt write for an action whose game rules have already
-        /// run. It never replays the action, preventing duplicates during a temporary
-        /// Firestore acknowledgement outage in the current host session.
+        /// Retries the persisted commit for an action whose game rules have already
+        /// run. The stored snapshot and receipt are reused unchanged; gameplay is never
+        /// replayed while a temporary Firestore commit outage is being recovered.
         /// </summary>
         public int RetryPendingActionCompletions(long nowUnixMilliseconds)
         {
