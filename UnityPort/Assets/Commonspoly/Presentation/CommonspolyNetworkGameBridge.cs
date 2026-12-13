@@ -454,6 +454,13 @@ namespace Commonspoly.Presentation
             }
 
             _nextHostHeartbeatAt = 0f;
+            // A takeover needs a complete gameplay snapshot to migrate. Waiting
+            // lobbies keep their heartbeat but do not run the PLAYING-state recovery path.
+            if (room.Status != NetworkRoomStatus.Playing)
+            {
+                _nextHostClaimAttemptAt = 0f;
+                return;
+            }
             if (now < _nextHostClaimAttemptAt) return;
 
             long nowUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
