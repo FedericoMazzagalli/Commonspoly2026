@@ -17,6 +17,17 @@ namespace Commonspoly.Core.Networking
         out IDictionary<string, object> updateFields,
         out string rejection);
 
+    public delegate bool TryBuildFirestoreActionCommit(
+        IDictionary<string, object> currentRoomFields,
+        IDictionary<string, object> currentActionFields,
+        NetworkActionResultStatus resultStatus,
+        string resultCode,
+        NetworkGameSnapshot snapshot,
+        IList<string> disconnectedUids,
+        out IDictionary<string, object> roomUpdateFields,
+        out IDictionary<string, object> actionUpdateFields,
+        out string rejection);
+
     /// <summary>
     /// Builds the exact allowlisted mutations used by Firestore's action
     /// subcollection. The concrete runner must enforce document existence and
