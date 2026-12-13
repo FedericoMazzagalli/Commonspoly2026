@@ -196,6 +196,10 @@ La migración Unity prepara una capa independiente del proveedor:
 
 El puente online envía un heartbeat del anfitrión cada 10 segundos mientras el transporte está conectado y la sala no está finalizada. Los clientes invitados conectados comprueban el vencimiento del heartbeat y solicitan una toma de control transaccional cuando supera los 25 segundos. La autoridad local no cambia por la solicitud: solo cambia al recibir el descriptor de sala autenticado que confirma el nuevo `hostUid`. Las reclamaciones simultáneas quedan arbitradas por la transacción Firestore y sus reglas.
 
+## Recuperación de acciones pendientes
+
+El anfitrión sucesor puede enumerar acciones aún no procesadas de épocas anteriores y cerrarlas con un rechazo terminal sin ejecutarlas sobre el estado nuevo. Los recibos Unity se escriben de forma asíncrona; si falla la transacción, la sesión reintenta solo esa escritura y mantiene la deduplicación en memoria. Esta protección cubre fallos transitorios mientras vive el mismo proceso anfitrión. La confirmación atómica de snapshot y recibo para cubrir una caída total entre ambas escrituras sigue pendiente; no se declara garantía de ejecución exactamente una vez ante un cierre abrupto del proceso.
+
 ## Diagnóstico de recibos online
 
 El panel de diagnóstico se compila únicamente en Unity Editor o builds con `Development Build`. Desde el invitado permite enviar `StayAgora` cuando el personaje está fuera del Ágora, para comprobar un rechazo autoritativo real de Firestore. Ver `Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md`.
