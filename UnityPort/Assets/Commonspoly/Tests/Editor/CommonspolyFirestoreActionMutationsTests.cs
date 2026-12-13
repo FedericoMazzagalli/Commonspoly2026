@@ -195,6 +195,30 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void MarkProcessed_IsIdempotentWhenTheSameReceiptWasAlreadyCommitted()
+        {
+            var room = CreateRoom();
+            var source = ActionFields(true);
+            source["resultStatus"] = "ACCEPTED";
+            source["resultCode"] = "OK";
+
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
+                room, "act_0123456789abcdef", source, "host",
+                NetworkActionResultStatus.Accepted, "OK", out fields, out rejection), rejection);
+            Assert.IsNotNull(fields);
+            Assert.IsEmpty(fields,
+                "A duplicate callback after a successful transaction must be a no-op success.");
+
+            Assert.IsFalse(CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
+                room, "act_0123456789abcdef", source, "host",
+                NetworkActionResultStatus.Rejected, "ACTION_REJECTED",
+                out fields, out rejection));
+            Assert.AreEqual("ACTION_ALREADY_PROCESSED", rejection);
+        }
+
+        [Test]
         public void MarkProcessed_RejectsGuestMissingMalformedAndAlreadyProcessedAction()
         {
             var room = CreateRoom();
