@@ -13,7 +13,7 @@ namespace Commonspoly.Tests
     {
         private sealed class FakeTransport :
             ICommonspolyRoomTransport, ICommonspolyActionResultTransport,
-            ICommonspolyActionCompletionTransport
+            ICommonspolyActionCompletionTransport, ICommonspolyActionCommitTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
@@ -28,6 +28,12 @@ namespace Commonspoly.Tests
             public readonly List<string> ProcessedActionIds = new List<string>();
             public NetworkActionResultStatus LastCompletionStatus;
             public string LastCompletionCode;
+            public int ActionCommitAttempts;
+            public bool DeferActionCommit;
+            public Action<bool, string> PendingActionCommit;
+            public string PendingActionCommitId;
+            public NetworkGameSnapshot LastCommittedActionSnapshot;
+            public IList<string> LastCommittedDisconnectedUids;
 
             public void Connect() { ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { }
@@ -54,6 +60,45 @@ namespace Commonspoly.Tests
                 LastCompletionCode = code;
                 ProcessedActionIds.Add(actionId);
                 completed?.Invoke(true, null);
+            }
+            public void CommitAction(
+                string actionId,
+                NetworkActionResultStatus status,
+                string code,
+                NetworkGameSnapshot snapshot,
+                IList<string> disconnectedUids,
+                Action<bool, string> completed)
+            {
+                ActionCommitAttempts++;
+                LastCompletionStatus = status;
+                LastCompletionCode = code;
+                LastCommittedActionSnapshot = snapshot;
+                LastCommittedDisconnectedUids = disconnectedUids == null
+                    ? null : new List<string>(disconnectedUids);
+                if (DeferActionCommit)
+                {
+                    PendingActionCommit = completed;
+                    PendingActionCommitId = actionId;
+                    return;
+                }
+
+                ProcessedActionIds.Add(actionId);
+                if (snapshot != null) PublishedSnapshot = snapshot;
+                completed?.Invoke(true, null);
+            }
+            public void CompletePendingActionCommit(bool success, string error = null)
+            {
+                var callback = PendingActionCommit;
+                string actionId = PendingActionCommitId;
+                PendingActionCommit = null;
+                PendingActionCommitId = null;
+                if (success && actionId != null)
+                {
+                    ProcessedActionIds.Add(actionId);
+                    if (LastCommittedActionSnapshot != null)
+                        PublishedSnapshot = LastCommittedActionSnapshot;
+                }
+                callback?.Invoke(success, error);
             }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
@@ -656,6 +701,70 @@ namespace Commonspoly.Tests
                     bridge.SendMessage("Update");
                     Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion,
                         "Even a rejected guest intent produces a fresh authoritative snapshot for clients.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void HostProcessesOnlyOneQueuedActionUntilAtomicCommitCompletes()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                var initialSnapshot = CreateSnapshot("carolina");
+                string rejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+
+                var root = new GameObject("CommonspolyAtomicQueueTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    IList<string> warnings;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(
+                        network.Room, initialSnapshot, out rejection, out warnings), rejection);
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+                    transport.DeferActionCommit = true;
+
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = "act_atomic_first", Uid = "guest", HostUid = "host",
+                            DisplayAlias = "Guest", Kind = NetworkActionKind.Chat,
+                            PayloadText = "Primera", TargetRound = 2, Processed = false,
+                            ResultStatus = NetworkActionResultStatus.Pending,
+                            CreatedAtUnixMilliseconds = 1
+                        },
+                        new NetworkRoomAction
+                        {
+                            ActionId = "act_atomic_second", Uid = "guest", HostUid = "host",
+                            DisplayAlias = "Guest", Kind = NetworkActionKind.Chat,
+                            PayloadText = "Segunda", TargetRound = 2, Processed = false,
+                            ResultStatus = NetworkActionResultStatus.Pending,
+                            CreatedAtUnixMilliseconds = 2
+                        }
+                    });
+
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(1, transport.ActionCommitAttempts);
+                    CollectionAssert.IsEmpty(transport.ProcessedActionIds);
+                    Assert.AreEqual("act_atomic_first", transport.PendingActionCommitId);
+
+                    transport.CompletePendingActionCommit(true);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(2, transport.ActionCommitAttempts);
+                    CollectionAssert.AreEqual(
+                        new[] { "act_atomic_first", "act_atomic_second" },
+                        transport.ProcessedActionIds);
                 }
                 finally
                 {
