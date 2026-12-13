@@ -18,7 +18,7 @@ namespace Commonspoly.Tests
 
         private sealed class FakeGateway :
             ICommonspolyRoomGateway, ICommonspolyActionResultGateway,
-            ICommonspolyActionCompletionGateway
+            ICommonspolyActionCompletionGateway, ICommonspolyActionCommitGateway
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkRoomDescriptor> RoomJoined;
@@ -32,6 +32,9 @@ namespace Commonspoly.Tests
             public string WatchedUid;
             public NetworkActionResultStatus LastCompletedStatus;
             public string LastCompletedCode;
+            public NetworkGameSnapshot LastCommittedSnapshot;
+            public IList<string> LastCommittedDisconnectedUids;
+            public string LastCommittedActionId;
             public void Connect(NetworkAuthIdentity identity) { ConnectedIdentity = identity; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
             public void PublishSnapshot(NetworkGameSnapshot snapshot) { PublishedSnapshot = snapshot; }
@@ -57,6 +60,23 @@ namespace Commonspoly.Tests
             {
                 LastCompletedStatus = resultStatus;
                 LastCompletedCode = resultCode;
+                completed?.Invoke(true, null);
+            }
+            public void CommitAction(
+                string roomId,
+                string actionId,
+                NetworkActionResultStatus resultStatus,
+                string resultCode,
+                NetworkGameSnapshot snapshot,
+                IList<string> disconnectedUids,
+                Action<bool, string> completed)
+            {
+                LastCommittedActionId = actionId;
+                LastCompletedStatus = resultStatus;
+                LastCompletedCode = resultCode;
+                LastCommittedSnapshot = snapshot;
+                LastCommittedDisconnectedUids = disconnectedUids == null
+                    ? null : new List<string>(disconnectedUids);
                 completed?.Invoke(true, null);
             }
             public void WatchOwnActionResult(string roomId, string actionId, string authenticatedUid)
@@ -309,6 +329,35 @@ namespace Commonspoly.Tests
                 Assert.IsNull(completionError);
                 Assert.AreEqual(NetworkActionResultStatus.Rejected, gateway.LastCompletedStatus);
                 Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", gateway.LastCompletedCode);
+            }
+        }
+
+        [Test]
+        public void CommitAction_ForwardsSnapshotAndDisconnectMetadataToGateway()
+        {
+            var auth = new FakeAuth();
+            var gateway = new FakeGateway();
+            using (var transport = new CommonspolyAuthenticatedRoomTransport(auth, gateway))
+            {
+                transport.Connect();
+                auth.Complete(VerifiedIdentity());
+                transport.JoinRoom("room_ABCD23");
+                var snapshot = new NetworkGameSnapshot
+                {
+                    RoomId = "room_ABCD23", HostUid = "user-1", StateVersion = 2
+                };
+                var disconnected = new List<string> { "user-2" };
+                bool completed = false;
+
+                transport.CommitAction(
+                    "act_atomic_01", NetworkActionResultStatus.Accepted, "OK",
+                    snapshot, disconnected,
+                    (success, error) => completed = success);
+
+                Assert.IsTrue(completed);
+                Assert.AreEqual("act_atomic_01", gateway.LastCommittedActionId);
+                Assert.AreSame(snapshot, gateway.LastCommittedSnapshot);
+                CollectionAssert.AreEqual(disconnected, gateway.LastCommittedDisconnectedUids);
             }
         }
 
