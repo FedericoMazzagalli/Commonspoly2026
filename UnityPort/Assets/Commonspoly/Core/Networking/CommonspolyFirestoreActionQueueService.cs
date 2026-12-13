@@ -149,6 +149,7 @@ namespace Commonspoly.Core.Networking
             try
             {
                 _runner.CommitAction(roomId, actionId, resultStatus, resultCode,
+                    snapshot, disconnectedUids,
                     (IDictionary<string, object> currentRoom,
                         IDictionary<string, object> currentAction,
                         NetworkActionResultStatus completionStatus,
