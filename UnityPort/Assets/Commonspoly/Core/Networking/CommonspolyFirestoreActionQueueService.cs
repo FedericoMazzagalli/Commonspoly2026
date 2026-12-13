@@ -26,6 +26,16 @@ namespace Commonspoly.Core.Networking
             string resultCode,
             TryBuildFirestoreActionCompletion buildCompletion,
             Action<bool, string> completed);
+
+        void CommitAction(
+            string roomId,
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            TryBuildFirestoreActionCommit buildCommit,
+            Action<bool, string> completed);
     }
 
     /// <summary>
@@ -93,6 +103,7 @@ namespace Commonspoly.Core.Networking
             try
             {
                 _runner.MarkActionProcessed(roomId, actionId, resultStatus, resultCode,
+                    snapshot, disconnectedUids,
                     (IDictionary<string, object> currentRoom,
                         IDictionary<string, object> currentAction,
                         NetworkActionResultStatus completionStatus,
@@ -119,6 +130,98 @@ namespace Commonspoly.Core.Networking
             catch (Exception exception)
             {
                 completed(false, "FIRESTORE_ACTION_ACKNOWLEDGEMENT_FAILED: " + exception.Message);
+            }
+        }
+
+        public void CommitProcessed(
+            string roomId,
+            string actionId,
+            string authenticatedUid,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
+            if (!IsValidRequest(roomId, actionId, completed))
+                return;
+
+            try
+            {
+                _runner.CommitAction(roomId, actionId, resultStatus, resultCode,
+                    (IDictionary<string, object> currentRoom,
+                        IDictionary<string, object> currentAction,
+                        NetworkActionResultStatus completionStatus,
+                        string completionCode,
+                        NetworkGameSnapshot committedSnapshot,
+                        IList<string> nextDisconnectedUids,
+                        out IDictionary<string, object> roomUpdateFields,
+                        out IDictionary<string, object> actionUpdateFields,
+                        out string rejection) =>
+                    {
+                        roomUpdateFields = null;
+                        actionUpdateFields = null;
+                        NetworkRoomDescriptor room;
+                        if (!TryReadRoom(roomId, currentRoom, out room, out rejection))
+                            return false;
+
+                        Dictionary<string, object> receipt;
+                        if (!CommonspolyFirestoreActionMutations.TryBuildMarkProcessed(
+                            room, actionId, currentAction, authenticatedUid,
+                            completionStatus, completionCode, out receipt, out rejection))
+                            return false;
+
+                        Dictionary<string, object> roomPatch = null;
+                        if (committedSnapshot != null)
+                        {
+                            // A matching receipt plus the target version means a previous
+                            // atomic commit succeeded but its client response was lost.
+                            // If the receipt exists but the snapshot is still one version
+                            // behind, this transaction repairs the legacy split-write gap.
+                            if (receipt.Count == 0 &&
+                                committedSnapshot.StateVersion == room.StateVersion)
+                            {
+                                roomPatch = new Dictionary<string, object>();
+                            }
+                            else if (!CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                                room, committedSnapshot, authenticatedUid,
+                                out roomPatch, out rejection))
+                            {
+                                return false;
+                            }
+                        }
+
+                        if (nextDisconnectedUids != null)
+                        {
+                            var unique = new HashSet<string>();
+                            var safeDisconnected = new List<string>();
+                            for (int i = 0; i < nextDisconnectedUids.Count; i++)
+                            {
+                                string uid = nextDisconnectedUids[i];
+                                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
+                                    room.MemberUids == null || !room.MemberUids.Contains(uid) ||
+                                    !unique.Add(uid))
+                                {
+                                    rejection = "INVALID_DISCONNECTED_MEMBER";
+                                    return false;
+                                }
+                                safeDisconnected.Add(uid);
+                            }
+                            if (roomPatch == null)
+                                roomPatch = new Dictionary<string, object>();
+                            roomPatch["disconnectedUids"] = safeDisconnected;
+                        }
+
+                        actionUpdateFields = receipt;
+                        roomUpdateFields = roomPatch;
+                        return true;
+                    },
+                    (success, error) => completed?.Invoke(success,
+                        success ? null : (error ?? "ACTION_COMMIT_REJECTED")));
+            }
+            catch (Exception exception)
+            {
+                completed(false, "FIRESTORE_ACTION_COMMIT_FAILED: " + exception.Message);
             }
         }
 
