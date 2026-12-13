@@ -147,10 +147,11 @@ namespace Commonspoly.Platforms.Firebase
     }
 
     /// <summary>
-    /// Firebase SDK implementation for action create/acknowledgement. Both the
-    /// room and action documents are read before any write is staged, so retries
-    /// re-run the builder against fresh transactional data. Acknowledgement only
-    /// changes processed/resultStatus/resultCode.
+    /// Firebase SDK implementation for action creation, receipt completion and
+    /// atomic gameplay commits. Room/action documents are read before writes are
+    /// staged; CommitAction updates the room snapshot and action receipt in the
+    /// same Firestore transaction. Transaction retries re-run builders against
+    /// fresh document data.
     /// </summary>
     public sealed class FirebaseFirestoreActionTransactionRunner :
         ICommonspolyFirestoreActionTransactionRunner
