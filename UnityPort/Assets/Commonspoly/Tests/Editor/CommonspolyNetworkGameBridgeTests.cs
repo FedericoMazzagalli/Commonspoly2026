@@ -147,6 +147,34 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ConnectedGuestDoesNotAttemptTakeoverForWaitingLobby()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                var room = CreateRoom();
+                room.Status = NetworkRoomStatus.Waiting;
+                room.HostHeartbeatAtUnixMilliseconds =
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() -
+                    CommonspolyRoomLifecycleRules.HostStaleAfterMilliseconds - 1000L;
+                network.SetRoomDescriptor(room);
+
+                GameObject root;
+                var bridge = CreateBridge(network, out root);
+                try
+                {
+                    Assert.IsNull(transport.LastClaimedHostUid,
+                        "The current migration transaction requires a playing-game snapshot.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void ConnectedGuestAttemptsAtomicTakeoverAfterHostHeartbeatExpires()
         {
             var transport = new FakeTransport();
