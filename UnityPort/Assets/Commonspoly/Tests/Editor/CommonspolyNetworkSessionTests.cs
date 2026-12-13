@@ -7,7 +7,7 @@ namespace Commonspoly.Tests
 {
     public sealed class CommonspolyNetworkSessionTests
     {
-        private sealed class FakeTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport, ICommonspolyActionCompletionTransport
+        private sealed class FakeTransport : ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport, ICommonspolyActionCompletionTransport, ICommonspolyActionCommitTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
@@ -28,6 +28,8 @@ namespace Commonspoly.Tests
             public bool DeferCompletion;
             public Action<bool, string> PendingCompletion;
             public string PendingCompletionActionId;
+            public NetworkGameSnapshot LastCommitSnapshot;
+            public IList<string> LastCommitDisconnectedUids;
             public void Connect() { Connected = true; ConnectionStateChanged?.Invoke(NetworkConnectionState.Connected); }
             public void JoinRoom(string roomId) { JoinedRoom = roomId; }
             public void CreateRoom(NetworkRoomDescriptor room) { JoinedRoom = room.RoomId; }
@@ -66,6 +68,27 @@ namespace Commonspoly.Tests
                     ProcessedActionIds.Add(PendingCompletionActionId);
                 PendingCompletionActionId = null;
                 callback?.Invoke(success, error);
+            }
+            public void CommitAction(
+                string actionId,
+                NetworkActionResultStatus status,
+                string code,
+                NetworkGameSnapshot snapshot,
+                IList<string> disconnectedUids,
+                Action<bool, string> completed)
+            {
+                CompletionAttempts++;
+                LastCommitSnapshot = snapshot;
+                LastCommitDisconnectedUids = disconnectedUids == null
+                    ? null : new List<string>(disconnectedUids);
+                if (DeferCompletion)
+                {
+                    PendingCompletion = completed;
+                    PendingCompletionActionId = actionId;
+                    return;
+                }
+                ProcessedActionIds.Add(actionId);
+                completed?.Invoke(true, null);
             }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { LastDisconnectedUids = new List<string>(disconnectedUids); }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
@@ -855,6 +878,60 @@ namespace Commonspoly.Tests
                 CollectionAssert.Contains(transport.ProcessedActionIds, "act_retry_ack");
                 Assert.IsFalse(session.TryCompletePendingAction(
                     "act_retry_ack", NetworkActionResultStatus.Accepted, "OK"));
+            }
+        }
+
+        [Test]
+        public void CommitPendingAction_RetriesSameSnapshotAndUpdatesAuthoritativeVersion()
+        {
+            var transport = new FakeTransport { DeferCompletion = true };
+            using (var session = new CommonspolyNetworkSession(transport))
+            {
+                session.Connect("host", "room_ABCD23");
+                session.SetRoomDescriptor(CreateRoom());
+                session.SubscribeToPendingActions();
+                transport.PushActions(new List<NetworkRoomAction>
+                {
+                    new NetworkRoomAction
+                    {
+                        ActionId = "act_atomic_snapshot", Uid = "guest", HostUid = "host",
+                        DisplayAlias = "Guest", Kind = NetworkActionKind.RollDice,
+                        PayloadText = "", TargetRound = 2, Processed = false
+                    }
+                });
+
+                var snapshot = new NetworkGameSnapshot
+                {
+                    RoomId = "room_ABCD23", HostUid = "host",
+                    StateVersion = 5, Round = 2, ActivePlayerIndex = 0,
+                    Status = NetworkRoomStatus.Playing
+                };
+                int callbackFailures = 0;
+                bool callbackSucceeded = false;
+                Assert.IsTrue(session.TryCommitPendingAction(
+                    "act_atomic_snapshot", NetworkActionResultStatus.Accepted, "OK",
+                    snapshot, null,
+                    (success, error) =>
+                    {
+                        if (success) callbackSucceeded = true;
+                        else callbackFailures++;
+                    }));
+
+                Assert.AreSame(snapshot, transport.LastCommitSnapshot);
+                transport.CompleteDeferred(false, "temporary network failure");
+                Assert.AreEqual(1, callbackFailures);
+                Assert.IsNull(session.LatestSnapshot);
+
+                Assert.AreEqual(1, session.RetryPendingActionCompletions(
+                    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 3000));
+                Assert.AreSame(snapshot, transport.LastCommitSnapshot,
+                    "The host must retry the exact snapshot without rerunning gameplay.");
+                transport.CompleteDeferred(true);
+
+                Assert.IsTrue(callbackSucceeded);
+                Assert.AreEqual(5, session.Room.StateVersion);
+                Assert.AreSame(snapshot, session.LatestSnapshot);
+                CollectionAssert.Contains(transport.ProcessedActionIds, "act_atomic_snapshot");
             }
         }
 
