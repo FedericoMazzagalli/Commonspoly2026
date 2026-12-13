@@ -126,7 +126,9 @@ namespace Commonspoly.Tests
             using (var network = new CommonspolyNetworkSession(transport))
             {
                 network.Connect("host", "room_ABCD23");
-                network.SetRoomDescriptor(CreateRoom());
+                var waitingRoom = CreateRoom();
+                waitingRoom.Status = NetworkRoomStatus.Waiting;
+                network.SetRoomDescriptor(waitingRoom);
 
                 GameObject root;
                 var bridge = CreateBridge(network, out root);
