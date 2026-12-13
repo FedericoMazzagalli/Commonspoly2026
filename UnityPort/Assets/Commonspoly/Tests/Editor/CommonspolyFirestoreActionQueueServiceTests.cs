@@ -306,6 +306,47 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CommitProcessed_RejectsSnapshotThatDoesNotAdvanceExactlyOneVersion()
+        {
+            var room = CreateRoom();
+            var state = new Commonspoly.Core.Rules.BasicGameRules().CreateNewGame(
+                new Commonspoly.Core.Domain.NewGameConfig
+                {
+                    Seed = 92u,
+                    Mode = Commonspoly.Core.Domain.GameMode.OnlineMultiplayer,
+                    PlayerCount = 2,
+                    SpeculatorCount = 1,
+                    Ruleset = Commonspoly.Core.Domain.RulesetMode.Expanded,
+                    SelectedCharacterIds = new List<string> { "carolina", "chelsea" }
+                });
+            var staleSnapshot = CommonspolySnapshotMapper.Create(
+                state, room, room.StateVersion);
+            var action = new Dictionary<string, object>(
+                CommonspolyFirestoreWireMapper.ToActionFields(CreateAction()));
+            action["createdAt"] = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            var runner = new FakeRunner
+            {
+                RoomFields = RoomFields(),
+                ActionFields = action
+            };
+            var service = new CommonspolyFirestoreActionQueueService(runner);
+            bool success = true;
+            string error = null;
+
+            service.CommitProcessed(
+                "room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK", staleSnapshot, null,
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsFalse(success);
+            Assert.AreEqual("SNAPSHOT_VERSION_NOT_NEXT", error);
+            Assert.IsFalse(Convert.ToBoolean(runner.ActionFields["processed"]),
+                "A rejected snapshot must not leave an acknowledged action receipt.");
+            Assert.IsNull(runner.LastRoomUpdate);
+            Assert.IsNull(runner.LastUpdate);
+        }
+
+        [Test]
         public void QueueService_ReportsSynchronousTransactionRunnerFailures()
         {
             var runner = new FakeRunner
