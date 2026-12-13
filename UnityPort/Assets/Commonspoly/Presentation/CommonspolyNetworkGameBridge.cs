@@ -136,12 +136,12 @@ namespace Commonspoly.Presentation
         {
             if (!_initialized) return;
             ProcessRoomChange();
-            ProcessHostLease();
 
             ProcessPendingSnapshot();
             ProcessPendingActionResults();
             ProcessHostRecovery();
             ProcessHostStateChange();
+            ProcessHostLease();
             if (_hostRecoveryPending) return;
 
             while (true)
@@ -284,6 +284,9 @@ namespace Commonspoly.Presentation
                 }
 
                 _hostStateDirty = false;
+                // Snapshot mutations also refresh hostHeartbeatAt in the same Firestore
+                // transaction, so defer the separate heartbeat instead of racing writes.
+                _nextHostHeartbeatAt = Time.unscaledTime + HostHeartbeatIntervalSeconds;
                 _nextHostPublishAttemptAt = 0f;
             }
             catch (Exception exception)
