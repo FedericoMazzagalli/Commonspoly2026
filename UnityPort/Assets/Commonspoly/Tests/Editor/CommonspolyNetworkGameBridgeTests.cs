@@ -469,6 +469,53 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostRejectsPendingActionWhenAuthorHasLeftRoom()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                var root = new GameObject("CommonspolyDepartedActionTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsNotNull(transport.PendingActionsCallback);
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = "act_departed_member",
+                            Uid = "departed",
+                            HostUid = "host",
+                            DisplayAlias = "Departed",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = "Mensaje en cola",
+                            TargetRound = 2,
+                            Processed = false,
+                            ResultStatus = NetworkActionResultStatus.Pending,
+                            CreatedAtUnixMilliseconds = 100
+                        }
+                    });
+                    bridge.SendMessage("Update");
+
+                    CollectionAssert.Contains(transport.ProcessedActionIds, "act_departed_member");
+                    Assert.AreEqual(NetworkActionResultStatus.Rejected, transport.LastCompletionStatus);
+                    Assert.AreEqual("ACTION_MEMBER_NOT_FOUND", transport.LastCompletionCode);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void HostAcknowledgesActionWhenAHandlerThrowsSoQueueCanContinue()
         {
             var transport = new FakeTransport();
