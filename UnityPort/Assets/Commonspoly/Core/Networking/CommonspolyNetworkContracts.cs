@@ -64,6 +64,33 @@ namespace Commonspoly.Core.Networking
             Action<bool, string> completed);
     }
 
+    /// <summary>
+    /// Optional host capability that atomically records an action decision and,
+    /// when present, the resulting room snapshot in one backend transaction.
+    /// </summary>
+    public interface ICommonspolyActionCommitGateway
+    {
+        void CommitAction(
+            string roomId,
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed);
+    }
+
+    public interface ICommonspolyActionCommitTransport
+    {
+        void CommitAction(
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed);
+    }
+
     public enum NetworkActionKind
     {
         RollDice,
