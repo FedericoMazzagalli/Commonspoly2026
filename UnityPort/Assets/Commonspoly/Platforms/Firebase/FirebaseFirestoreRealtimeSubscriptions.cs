@@ -120,15 +120,12 @@ namespace Commonspoly.Platforms.Firebase
         public FirebaseFirestorePendingActionsSubscription(
             FirebaseFirestore firestore,
             string roomId,
-            string currentHostUid,
             Action<IList<NetworkRoomAction>> actionsReceived,
             Action<string> error)
         {
             if (firestore == null) throw new ArgumentNullException(nameof(firestore));
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
                 throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
-            if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(currentHostUid))
-                throw new ArgumentException("INVALID_HOST_UID", nameof(currentHostUid));
             _actionsReceived = actionsReceived ?? throw new ArgumentNullException(nameof(actionsReceived));
             _error = error;
 
@@ -136,7 +133,6 @@ namespace Commonspoly.Platforms.Firebase
                 .Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
                 .Document(roomId)
                 .Collection(CommonspolyFirestoreWireMapper.ActionsSubcollection)
-                .WhereEqualTo("hostUid", currentHostUid)
                 .WhereEqualTo("processed", false)
                 .Limit(CommonspolyRoomLifecycleRules.MaximumPendingActions);
 
