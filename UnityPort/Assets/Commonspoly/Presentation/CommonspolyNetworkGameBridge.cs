@@ -220,14 +220,11 @@ namespace Commonspoly.Presentation
             if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
-                if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
-                {
-                    _actionCommitInFlight = false;
-                    _actionCommitRoomKey = null;
-                    _hostRecoveryPending = false;
-                    _hostRecoveryRoomKey = null;
-                    _hostRecoveryFailureReported = false;
-                }
+                _actionCommitInFlight = false;
+                _actionCommitRoomKey = null;
+                _hostRecoveryPending = false;
+                _hostRecoveryRoomKey = null;
+                _hostRecoveryFailureReported = false;
                 return;
             }
 
