@@ -296,10 +296,15 @@ namespace Commonspoly.Tests
                 auth.Complete(VerifiedIdentity());
                 transport.JoinRoom("room_ABCD23");
 
+                bool completed = false;
+                string completionError = null;
                 transport.MarkActionProcessed(
                     "act_receipt_02", NetworkActionResultStatus.Rejected,
-                    "NOT_LOCAL_PLAYER_TURN");
+                    "NOT_LOCAL_PLAYER_TURN",
+                    (success, error) => { completed = success; completionError = error; });
 
+                Assert.IsTrue(completed, completionError);
+                Assert.IsNull(completionError);
                 Assert.AreEqual(NetworkActionResultStatus.Rejected, gateway.LastCompletedStatus);
                 Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", gateway.LastCompletedCode);
             }
