@@ -836,7 +836,10 @@ namespace Commonspoly.Core.Networking
         public int RetryPendingActionCompletions(long nowUnixMilliseconds)
         {
             ThrowIfDisposed();
-            if (!IsHost || Room == null || Room.Status != NetworkRoomStatus.Playing ||
+            // A pending commit may contain the final turn and therefore move
+            // the room to FINISHED. Its receipt must remain retryable after that
+            // transition so an unknown transaction result can be confirmed.
+            if (!IsHost || Room == null ||
                 ConnectionState != NetworkConnectionState.Connected)
                 return 0;
 
