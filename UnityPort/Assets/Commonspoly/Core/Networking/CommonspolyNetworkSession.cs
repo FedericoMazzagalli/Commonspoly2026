@@ -19,6 +19,9 @@ namespace Commonspoly.Core.Networking
             public string Code;
             public bool InFlight;
             public long RetryAtUnixMilliseconds;
+            public NetworkGameSnapshot Snapshot;
+            public IList<string> DisconnectedUids;
+            public Action<bool, string> Completed;
         }
 
         private const long ActionCompletionRetryMilliseconds = 2000;
@@ -760,6 +763,23 @@ namespace Commonspoly.Core.Networking
         public bool TryCompletePendingAction(
             string actionId, NetworkActionResultStatus resultStatus, string resultCode)
         {
+            return TryCommitPendingAction(
+                actionId, resultStatus, resultCode, null, null, null);
+        }
+
+        /// <summary>
+        /// Atomically commits an action receipt with its resulting room snapshot.
+        /// The callback is notified for each attempt; callers must remain paused
+        /// after a failed attempt because the same immutable payload is retried.
+        /// </summary>
+        public bool TryCommitPendingAction(
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
             ThrowIfDisposed();
             if (_roomTransport == null || !IsHost || Room == null ||
                 Room.Status != NetworkRoomStatus.Playing ||
@@ -769,10 +789,23 @@ namespace Commonspoly.Core.Networking
                  resultStatus != NetworkActionResultStatus.Rejected))
                 return false;
 
+            if ((snapshot != null || disconnectedUids != null) &&
+                !(_transport is ICommonspolyActionCommitTransport))
+                return false;
+            if (snapshot != null &&
+                (snapshot.RoomId != Room.RoomId || snapshot.HostUid != LocalUid ||
+                 snapshot.StateVersion != Room.StateVersion + 1 ||
+                 snapshot.StateVersion < 1 || snapshot.StateVersion > 999999))
+                return false;
+
             PendingActionCompletion pending;
             if (_pendingCompletions.TryGetValue(actionId, out pending))
             {
-                if (pending.Status != resultStatus || pending.Code != (resultCode ?? string.Empty))
+                if (pending.Status != resultStatus ||
+                    pending.Code != (resultCode ?? string.Empty) ||
+                    (pending.Snapshot == null) != (snapshot == null) ||
+                    (pending.Snapshot != null &&
+                     pending.Snapshot.StateVersion != snapshot.StateVersion))
                     return false;
             }
             else
@@ -780,11 +813,17 @@ namespace Commonspoly.Core.Networking
                 pending = new PendingActionCompletion
                 {
                     Status = resultStatus,
-                    Code = resultCode ?? string.Empty
+                    Code = resultCode ?? string.Empty,
+                    Snapshot = snapshot,
+                    DisconnectedUids = disconnectedUids == null
+                        ? null : new List<string>(disconnectedUids),
+                    Completed = completed
                 };
                 _pendingCompletions.Add(actionId, pending);
             }
 
+            if (completed != null)
+                pending.Completed = completed;
             return TryStartPendingCompletion(actionId, pending);
         }
 
@@ -824,6 +863,32 @@ namespace Commonspoly.Core.Networking
                 return false;
 
             pending.InFlight = true;
+            var commitTransport = _transport as ICommonspolyActionCommitTransport;
+            if (commitTransport != null)
+            {
+                try
+                {
+                    commitTransport.CommitAction(
+                        actionId, pending.Status, pending.Code,
+                        pending.Snapshot, pending.DisconnectedUids,
+                        (success, error) =>
+                            CompletePendingActionAcknowledgement(actionId, success, error));
+                    return true;
+                }
+                catch (Exception exception)
+                {
+                    CompletePendingActionAcknowledgement(actionId, false, exception.Message);
+                    return false;
+                }
+            }
+
+            if (pending.Snapshot != null || pending.DisconnectedUids != null)
+            {
+                CompletePendingActionAcknowledgement(
+                    actionId, false, "ATOMIC_ACTION_COMMIT_NOT_SUPPORTED");
+                return false;
+            }
+
             var completionTransport = _transport as ICommonspolyActionCompletionTransport;
             if (completionTransport == null)
             {
@@ -868,14 +933,36 @@ namespace Commonspoly.Core.Networking
                 TryMarkActionProcessed(actionId);
                 _receivedIds.Remove(actionId);
                 _pendingCompletions.Remove(actionId);
+
+                if (pending.Snapshot != null && Room != null &&
+                    pending.Snapshot.RoomId == Room.RoomId)
+                {
+                    if (LatestSnapshot == null ||
+                        pending.Snapshot.StateVersion >= LatestSnapshot.StateVersion)
+                        LatestSnapshot = pending.Snapshot;
+                    if (pending.Snapshot.StateVersion >= Room.StateVersion)
+                    {
+                        Room.StateVersion = pending.Snapshot.StateVersion;
+                        Room.Round = pending.Snapshot.Round;
+                        Room.ActivePlayerIndex = pending.Snapshot.ActivePlayerIndex;
+                        Room.Status = pending.Snapshot.Status;
+                    }
+                }
+                if (pending.DisconnectedUids != null && Room != null)
+                    Room.DisconnectedUids = new List<string>(pending.DisconnectedUids);
+                if (pending.Snapshot != null || pending.DisconnectedUids != null)
+                    RoomChanged?.Invoke(Room);
+
                 LastError = null;
+                pending.Completed?.Invoke(true, null);
                 return;
             }
 
             pending.RetryAtUnixMilliseconds =
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ActionCompletionRetryMilliseconds;
-            LastError = "ACTION_ACKNOWLEDGEMENT_RETRY_PENDING: " +
+            LastError = "ACTION_COMMIT_RETRY_PENDING: " +
                 (string.IsNullOrWhiteSpace(error) ? "UNKNOWN_ERROR" : error);
+            pending.Completed?.Invoke(false, LastError);
         }
 
         private void OnActionResultReceived(NetworkActionResult result)
