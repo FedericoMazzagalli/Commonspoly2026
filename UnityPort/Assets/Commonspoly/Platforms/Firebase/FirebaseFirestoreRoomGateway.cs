@@ -403,14 +403,21 @@ namespace Commonspoly.Platforms.Firebase
 
         public void MarkActionProcessed(
             string roomId, string actionId,
-            NetworkActionResultStatus resultStatus, string resultCode)
+            NetworkActionResultStatus resultStatus, string resultCode,
+            Action<bool, string> completed)
         {
             RequireRoom();
             if (roomId != _activeRoomId)
                 throw new InvalidOperationException("ACTION_RESULT_ROOM_MISMATCH");
             _actionQueue.MarkProcessed(_activeRoomId, actionId, _identity.Uid,
                 resultStatus, resultCode,
-                (success, error) => RecordOperation(success, error, "FIRESTORE_ACTION_ACK_FAILED"));
+                (success, error) =>
+                {
+                    string normalizedError = success ? null :
+                        (string.IsNullOrWhiteSpace(error) ? "FIRESTORE_ACTION_ACK_FAILED" : error);
+                    RecordOperation(success, normalizedError, "FIRESTORE_ACTION_ACK_FAILED");
+                    completed?.Invoke(success, normalizedError);
+                });
         }
 
         public void WatchOwnActionResult(
@@ -587,7 +594,6 @@ namespace Commonspoly.Platforms.Firebase
                 _pendingActionsSubscription = new FirebaseFirestorePendingActionsSubscription(
                     _firestore,
                     _activeRoomId,
-                    _pendingActionsHostUid,
                     actions => _pendingActionsCallback?.Invoke(actions),
                     error =>
                     {
