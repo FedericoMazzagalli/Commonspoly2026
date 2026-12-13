@@ -56,6 +56,20 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
     }
   });
 
+  it('lets only the current room host list every unprocessed action across host epochs', () => {
+    const actionMatch = rulesText.indexOf('match /actions/{actionId}');
+    expect(actionMatch).toBeGreaterThan(-1);
+    const actionRules = rulesText.slice(actionMatch);
+    const listStart = actionRules.indexOf('allow list:');
+    const createStart = actionRules.indexOf('allow create:', listStart);
+    const listRule = actionRules.slice(listStart, createStart);
+
+    expect(listRule).toContain('resource.data.processed == false');
+    expect(listRule).toContain('data.hostUid == request.auth.uid');
+    expect(listRule).not.toContain('resource.data.hostUid == request.auth.uid');
+    expect(rulesText).toContain('.WhereEqualTo("processed", false)');
+  });
+
   it('enforces all 19 multiplayer action types, host migration guards, rulesetMode immutability, and terminal FINISHED lock', () => {
     const blueprintActions = blueprint.entities.MultiplayerActionIntent.properties.actionType.enum ?? [];
     expect(blueprintActions).toHaveLength(19);
