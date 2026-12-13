@@ -147,7 +147,10 @@ namespace Commonspoly.Presentation
             ProcessHostLease();
             _network?.RetryPendingActionCompletions(
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-            if (_hostRecoveryPending || _actionCommitInFlight) return;
+            if (_hostRecoveryPending || _actionCommitInFlight ||
+                _network == null || !_network.IsHost || _network.Room == null ||
+                _network.Room.Status != NetworkRoomStatus.Playing)
+                return;
 
             while (true)
             {
