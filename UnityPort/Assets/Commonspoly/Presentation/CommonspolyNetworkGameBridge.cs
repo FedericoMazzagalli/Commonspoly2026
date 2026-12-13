@@ -606,6 +606,18 @@ namespace Commonspoly.Presentation
                 return;
             }
 
+            var member = room.Members.FirstOrDefault(m => m != null && m.Uid == action.Uid);
+            if (member == null)
+            {
+                RejectAndAcknowledge(action, "ACTION_MEMBER_NOT_FOUND");
+                return;
+            }
+            if (member.DisplayAlias != action.DisplayAlias)
+            {
+                RejectAndAcknowledge(action, "ACTION_DISPLAY_ALIAS_MISMATCH");
+                return;
+            }
+
             if (action.Kind == NetworkActionKind.Chat)
             {
                 if (string.IsNullOrWhiteSpace(action.PayloadText))
@@ -616,18 +628,6 @@ namespace Commonspoly.Presentation
 
                 ChatReceived?.Invoke(action.DisplayAlias, action.PayloadText);
                 Acknowledge(action, NetworkActionResultStatus.Accepted, "OK");
-                return;
-            }
-
-            var member = room.Members.FirstOrDefault(m => m != null && m.Uid == action.Uid);
-            if (member == null)
-            {
-                RejectAndAcknowledge(action, "ACTION_MEMBER_NOT_FOUND");
-                return;
-            }
-            if (member.DisplayAlias != action.DisplayAlias)
-            {
-                RejectAndAcknowledge(action, "ACTION_DISPLAY_ALIAS_MISMATCH");
                 return;
             }
 
