@@ -52,10 +52,12 @@ namespace Commonspoly.Tests
             public void MarkActionProcessed(string roomId, string actionId) { }
             public void MarkActionProcessed(
                 string roomId, string actionId,
-                NetworkActionResultStatus resultStatus, string resultCode)
+                NetworkActionResultStatus resultStatus, string resultCode,
+                Action<bool, string> completed)
             {
                 LastCompletedStatus = resultStatus;
                 LastCompletedCode = resultCode;
+                completed?.Invoke(true, null);
             }
             public void WatchOwnActionResult(string roomId, string actionId, string authenticatedUid)
             {
