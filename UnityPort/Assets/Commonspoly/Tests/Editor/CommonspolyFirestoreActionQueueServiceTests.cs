@@ -296,8 +296,13 @@ namespace Commonspoly.Tests
                 (ok, reason) => { success = ok; error = reason; });
 
             Assert.IsTrue(success, error);
-            Assert.IsEmpty(runner.LastRoomUpdate);
-            Assert.IsEmpty(runner.LastUpdate);
+            Assert.IsNotNull(runner.LastRoomUpdate);
+            Assert.IsFalse(runner.LastRoomUpdate.ContainsKey("stateVersion"),
+                "The already-committed room snapshot must not be advanced twice.");
+            CollectionAssert.AreEqual(
+                new[] { "guest" }, (IList<string>)runner.RoomFields["disconnectedUids"]);
+            Assert.IsEmpty(runner.LastUpdate,
+                "The identical receipt must be accepted without rewriting the action document.");
         }
 
         [Test]
