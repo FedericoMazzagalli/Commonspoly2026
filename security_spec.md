@@ -18,7 +18,7 @@
    - New Unity clients write ten fields (the original eight action fields plus `resultStatus` and `resultCode`); the existing web client may continue writing the legacy eight-field document. Both formats validate authenticated membership, UID ownership, current host epoch and the bounded action payload.
    - A room member may check a not-yet-created action ID during the duplicate-safe create transaction. Once an action exists, document reads are limited to its owner and the current room host; a member cannot inspect another guest's action receipt.
    - Only the current `hostUid` may complete an action. The legacy web host may flip only `processed`; receipt-aware Unity hosts may additionally set `resultStatus` to `ACCEPTED` or `REJECTED` and a bounded `resultCode`. No client may alter the original action identity or payload.
-   - `list` queries on `/rooms/{roomId}/actions` are restricted to the current room `hostUid`, require `processed == false`, and cap results at 25. The query intentionally omits the action's original `hostUid` filter so a successor can drain pending actions from a previous host epoch.
+   - `list` queries on `/rooms/{roomId}/actions` are restricted to the current room `hostUid`, require `processed == false`, and cap results at 25. The query intentionally omits the action's original `hostUid` filter so a successor can drain pending actions from a previous host epoch; rules perform one fixed parent-room lookup to verify current authority.
 7. **Server Timestamp Integrity & Non-Deletable Logs**: All `createdAt`/`updatedAt`/`hostHeartbeatAt` timestamps must match `request.time` on mutation. Client deletes are denied across all collections.
 
 ## 2. Adversarial "Dirty Dozen" Payloads (Expected: PERMISSION_DENIED)
