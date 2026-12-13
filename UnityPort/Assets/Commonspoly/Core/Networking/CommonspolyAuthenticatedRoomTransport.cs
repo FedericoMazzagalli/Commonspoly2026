@@ -60,7 +60,8 @@ namespace Commonspoly.Core.Networking
     /// </summary>
     public sealed class CommonspolyAuthenticatedRoomTransport :
         ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport,
-        ICommonspolyActionResultTransport, ICommonspolyActionCompletionTransport, IDisposable
+        ICommonspolyActionResultTransport, ICommonspolyActionCompletionTransport,
+        ICommonspolyActionCommitTransport, IDisposable
     {
         private readonly ICommonspolyAuthProvider _auth;
         private readonly ICommonspolyRoomGateway _gateway;
@@ -353,6 +354,36 @@ namespace Commonspoly.Core.Networking
                     throw;
                 }
             }
+        }
+
+        public void CommitAction(
+            string actionId,
+            NetworkActionResultStatus resultStatus,
+            string resultCode,
+            NetworkGameSnapshot snapshot,
+            System.Collections.Generic.IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            if (string.IsNullOrWhiteSpace(actionId))
+                throw new ArgumentException("ACTION_ID_REQUIRED", nameof(actionId));
+
+            var commitGateway = _gateway as ICommonspolyActionCommitGateway;
+            if (commitGateway != null)
+            {
+                commitGateway.CommitAction(
+                    _activeRoomId, actionId, resultStatus, resultCode,
+                    snapshot, disconnectedUids, completed);
+                return;
+            }
+
+            // Receipt-only legacy transports remain usable for non-state actions.
+            if (snapshot != null || disconnectedUids != null)
+            {
+                completed?.Invoke(false, "ATOMIC_ACTION_COMMIT_NOT_SUPPORTED");
+                return;
+            }
+            MarkActionProcessed(actionId, resultStatus, resultCode, completed);
         }
 
         public void UpdateDisconnectedMembers(System.Collections.Generic.IList<string> disconnectedUids)
