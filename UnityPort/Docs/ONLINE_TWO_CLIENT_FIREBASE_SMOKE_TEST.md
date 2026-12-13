@@ -86,6 +86,7 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 - Mientras el commit está en vuelo, el anfitrión no procesa la siguiente acción de la cola.
 - Si la transacción devuelve un error temporal, el anfitrión reintenta el mismo snapshot y recibo; no vuelve a ejecutar las reglas de juego ni calcula una segunda versión.
 - Si Firestore confirmó la transacción pero se perdió la respuesta al cliente, el reintento del mismo snapshot/recibo se acepta idempotentemente y no avanza dos veces `stateVersion`.
+- Repetir el caso con una acción que termine la partida: si el descriptor ya muestra `FINISHED` pero el cliente no recibió el resultado del commit, el anfitrión conectado aún debe poder reintentar y cerrar el recibo pendiente; esto no habilita nuevas acciones.
 - La atomicidad está implementada en el adaptador `RunTransactionAsync`; la prueba de dos clientes, las reglas publicadas y una interrupción controlada del proceso anfitrión todavía deben validarse con un proyecto Firebase real.
 - El cliente invitado no calcula ni modifica localmente el resultado del dado.
 - Cada acción propia recibe un estado `ACCEPTED` o `REJECTED` desde el documento que le pertenece.
