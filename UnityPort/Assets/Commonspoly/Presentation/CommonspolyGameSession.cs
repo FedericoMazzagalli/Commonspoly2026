@@ -1302,6 +1302,9 @@ namespace Commonspoly.Presentation
 
         private void OnGUI()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            DrawOnlineReceiptDiagnostic();
+#endif
             if (_hud != null && _hud.IsAvailable) return;
             if (State == null) return;
 
@@ -1317,6 +1320,56 @@ namespace Commonspoly.Presentation
             DrawActionPanel();
             DrawCameraHint();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// True only for a synchronized online guest whose own human turn is ready
+        /// and whose active character is not in the Agora. The resulting StayAgora
+        /// intent is transport-valid but must be rejected by the authoritative host.
+        /// </summary>
+        public bool UiCanSendDiagnosticAgoraRejection =>
+            _onlineReplica &&
+            IsHumanTurnReady &&
+            State != null &&
+            State.ActivePlayer != null &&
+            !State.ActivePlayer.InAgora;
+
+        /// <summary>Queues a deliberately invalid, non-mutating online test intent.</summary>
+        public void UiSendDiagnosticAgoraRejection()
+        {
+            if (!UiCanSendDiagnosticAgoraRejection)
+            {
+                _status = "La prueba requiere turno propio sincronizado y personaje fuera del Ágora.";
+                RefreshView();
+                return;
+            }
+
+            // Reuse the normal guest-action path so pending locks and receipt matching
+            // behave exactly as they do for real player actions.
+            TryQueueReplicaAction(NetworkActionKind.StayAgora, string.Empty);
+        }
+
+        private void DrawOnlineReceiptDiagnostic()
+        {
+            if (!_onlineReplica || State == null) return;
+
+            const float panelWidth = 380f;
+            const float panelHeight = 142f;
+            float left = Mathf.Max(12f, Screen.width - panelWidth - 12f);
+            float top = Mathf.Max(12f, Screen.height - panelHeight - 12f);
+            GUILayout.BeginArea(new Rect(left, top, panelWidth, panelHeight), GUI.skin.box);
+            GUILayout.Label("DIAGNÓSTICO ONLINE · SOLO EDITOR / DEVELOPMENT BUILD");
+            GUILayout.Label("Invitado · turno propio · personaje fuera del Ágora");
+            GUILayout.Label(StatusMessage, GUILayout.Height(34f));
+
+            bool previousEnabled = GUI.enabled;
+            GUI.enabled = UiCanSendDiagnosticAgoraRejection;
+            if (GUILayout.Button("ENVIAR RECHAZO CONTROLADO", GUILayout.Height(32f)))
+                UiSendDiagnosticAgoraRejection();
+            GUI.enabled = previousEnabled;
+            GUILayout.EndArea();
+        }
+#endif
 
         private void DrawTopStatusBar()
         {
