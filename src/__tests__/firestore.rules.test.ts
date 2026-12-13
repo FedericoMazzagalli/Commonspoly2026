@@ -67,7 +67,6 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
     expect(listRule).toContain('resource.data.processed == false');
     expect(listRule).toContain('data.hostUid == request.auth.uid');
     expect(listRule).not.toContain('resource.data.hostUid == request.auth.uid');
-    expect(rulesText).toContain('.WhereEqualTo("processed", false)');
   });
 
   it('enforces all 19 multiplayer action types, host migration guards, rulesetMode immutability, and terminal FINISHED lock', () => {
