@@ -13,6 +13,7 @@ namespace Commonspoly.Tests
             public IDictionary<string, object> ActionFields;
             public IDictionary<string, object> LastCreate;
             public IDictionary<string, object> LastUpdate;
+            public IDictionary<string, object> LastRoomUpdate;
             public int CreateCalls;
             public int CompleteCalls;
             public bool ThrowOnCreate;
@@ -60,6 +61,41 @@ namespace Commonspoly.Tests
                 LastUpdate = fields;
                 foreach (var pair in fields)
                     ActionFields[pair.Key] = pair.Value;
+                completed?.Invoke(true, null);
+            }
+        }
+
+            public void CommitAction(
+                string roomId,
+                string actionId,
+                NetworkActionResultStatus resultStatus,
+                string resultCode,
+                NetworkGameSnapshot snapshot,
+                IList<string> disconnectedUids,
+                TryBuildFirestoreActionCommit buildCommit,
+                Action<bool, string> completed)
+            {
+                CompleteCalls++;
+                if (ThrowOnComplete) throw new InvalidOperationException("commit offline");
+
+                IDictionary<string, object> roomPatch;
+                IDictionary<string, object> actionPatch;
+                string rejection;
+                if (!buildCommit(RoomFields, ActionFields, resultStatus, resultCode,
+                    snapshot, disconnectedUids, out roomPatch, out actionPatch, out rejection))
+                {
+                    completed?.Invoke(false, rejection);
+                    return;
+                }
+
+                LastRoomUpdate = roomPatch;
+                LastUpdate = actionPatch;
+                if (roomPatch != null)
+                    foreach (var pair in roomPatch)
+                        RoomFields[pair.Key] = pair.Value;
+                if (actionPatch != null)
+                    foreach (var pair in actionPatch)
+                        ActionFields[pair.Key] = pair.Value;
                 completed?.Invoke(true, null);
             }
         }
@@ -202,6 +238,62 @@ namespace Commonspoly.Tests
             Assert.AreEqual(true, runner.ActionFields["processed"]);
             Assert.AreEqual("REJECTED", runner.ActionFields["resultStatus"]);
             Assert.AreEqual("NOT_LOCAL_PLAYER_TURN", runner.ActionFields["resultCode"]);
+        }
+
+        [Test]
+        public void CommitProcessed_WritesSnapshotAndReceiptInOneTransactionAndRetriesIdempotently()
+        {
+            var room = CreateRoom();
+            var state = new Commonspoly.Core.Rules.BasicGameRules().CreateNewGame(
+                new Commonspoly.Core.Domain.NewGameConfig
+                {
+                    Seed = 91u,
+                    Mode = Commonspoly.Core.Domain.GameMode.OnlineMultiplayer,
+                    PlayerCount = 2,
+                    SpeculatorCount = 1,
+                    Ruleset = Commonspoly.Core.Domain.RulesetMode.Expanded,
+                    SelectedCharacterIds = new List<string> { "carolina", "chelsea" }
+                });
+            var nextSnapshot = CommonspolySnapshotMapper.Create(state, room, room.StateVersion + 1);
+            var action = new Dictionary<string, object>(
+                CommonspolyFirestoreWireMapper.ToActionFields(CreateAction()));
+            action["createdAt"] = DateTimeOffset.FromUnixTimeMilliseconds(1000);
+            var runner = new FakeRunner
+            {
+                RoomFields = RoomFields(),
+                ActionFields = action
+            };
+            var service = new CommonspolyFirestoreActionQueueService(runner);
+
+            bool success = false;
+            string error = null;
+            service.CommitProcessed(
+                "room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK", nextSnapshot, null,
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual(6, Convert.ToInt32(runner.RoomFields["stateVersion"]));
+            Assert.AreEqual(true, runner.ActionFields["processed"]);
+            Assert.AreEqual("ACCEPTED", runner.ActionFields["resultStatus"]);
+            Assert.AreEqual("OK", runner.ActionFields["resultCode"]);
+            Assert.IsNotNull(runner.LastRoomUpdate);
+            Assert.IsNotNull(runner.LastUpdate);
+
+            // Simulates a lost transaction response: the same receipt and target
+            // version must be accepted as a no-op rather than applying either write twice.
+            runner.LastRoomUpdate = null;
+            runner.LastUpdate = null;
+            success = false;
+            error = null;
+            service.CommitProcessed(
+                "room_ABCD23", "act_0123456789abcdef", "host",
+                NetworkActionResultStatus.Accepted, "OK", nextSnapshot, null,
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            Assert.IsEmpty(runner.LastRoomUpdate);
+            Assert.IsEmpty(runner.LastUpdate);
         }
 
         [Test]
