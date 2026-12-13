@@ -62,7 +62,7 @@ No editar manualmente el documento para simular una decisión del host: las regl
 
 ## 7. Verificar heartbeat y migración automática del anfitrión
 
-1. Iniciar una sala con A como anfitrión y B como invitado. Mantener ambas instancias conectadas.
+1. Iniciar una sala con A como anfitrión y B como invitado, lanzar la partida y mantener ambas instancias conectadas. La migración automática se prueba en `PLAYING`; las salas `WAITING` mantienen heartbeat pero no ejecutan esta recuperación con snapshot.
 2. En el documento `rooms/{roomId}`, observar `hostHeartbeatAt`: debe renovarse aproximadamente cada 10 segundos mientras A siga conectado, incluso cuando nadie esté jugando ni enviando acciones.
 3. Cerrar abruptamente A (sin usar **SALIR DE LA SALA**) o desconectar su red. Mantener B conectado.
 4. Esperar a que el último heartbeat supere el umbral de 25 segundos. B solicitará la migración desde el puente online; no debe declararse anfitrión antes de recibir la actualización confirmada por Firestore.
