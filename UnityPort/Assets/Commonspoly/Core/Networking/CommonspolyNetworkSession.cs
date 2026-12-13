@@ -392,7 +392,17 @@ namespace Commonspoly.Core.Networking
             string rejection;
             if (!TryValidateRoomDescriptor(room, out rejection))
                 throw new InvalidOperationException(rejection);
+            string previousHostUid = Room == null ? null : Room.HostUid;
             RememberPreviousHost(Room, room);
+            if (!string.IsNullOrEmpty(previousHostUid) &&
+                previousHostUid != room.HostUid)
+            {
+                // The previous host no longer owns completion writes. Let the new host
+                // rediscover unprocessed documents under the new authority epoch.
+                _receivedIds.Clear();
+                _receivedOrder.Clear();
+                _pendingCompletions.Clear();
+            }
             Room = room;
             LastError = null;
             RoomChanged?.Invoke(room);
@@ -896,10 +906,20 @@ namespace Commonspoly.Core.Networking
 
                 _receivedIds.Add(action.ActionId);
                 _receivedOrder.Enqueue(action.ActionId);
-                while (_receivedOrder.Count > ProcessedActionCacheLimit)
+                int retainedPending = 0;
+                while (_receivedOrder.Count > ProcessedActionCacheLimit &&
+                    retainedPending < _receivedOrder.Count)
                 {
                     string expired = _receivedOrder.Dequeue();
+                    if (_pendingCompletions.ContainsKey(expired))
+                    {
+                        _receivedOrder.Enqueue(expired);
+                        retainedPending++;
+                        continue;
+                    }
+
                     _receivedIds.Remove(expired);
+                    retainedPending = 0;
                 }
                 accepted.Add(action);
             }
