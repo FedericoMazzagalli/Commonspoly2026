@@ -210,6 +210,8 @@ namespace Commonspoly.Tests
                     bridge.SendMessage("Update");
 
                     Assert.IsNotNull(transport.PublishedSnapshot);
+                    Assert.AreEqual(0, transport.HostHeartbeatCount,
+                        "The successful snapshot transaction already refreshes the host lease.");
                     Assert.AreEqual(6, transport.PublishedSnapshot.StateVersion);
                     Assert.AreEqual("host", transport.PublishedSnapshot.HostUid);
                     Assert.AreEqual("room_ABCD23", transport.PublishedSnapshot.RoomId);
