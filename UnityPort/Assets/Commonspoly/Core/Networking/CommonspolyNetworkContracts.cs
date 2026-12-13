@@ -53,13 +53,15 @@ namespace Commonspoly.Core.Networking
     {
         void MarkActionProcessed(
             string roomId, string actionId,
-            NetworkActionResultStatus resultStatus, string resultCode);
+            NetworkActionResultStatus resultStatus, string resultCode,
+            Action<bool, string> completed);
     }
 
     public interface ICommonspolyActionCompletionTransport
     {
         void MarkActionProcessed(
-            string actionId, NetworkActionResultStatus resultStatus, string resultCode);
+            string actionId, NetworkActionResultStatus resultStatus, string resultCode,
+            Action<bool, string> completed);
     }
 
     public enum NetworkActionKind
