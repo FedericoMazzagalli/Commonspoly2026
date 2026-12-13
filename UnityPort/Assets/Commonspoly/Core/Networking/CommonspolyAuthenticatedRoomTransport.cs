@@ -328,16 +328,31 @@ namespace Commonspoly.Core.Networking
         }
 
         public void MarkActionProcessed(
-            string actionId, NetworkActionResultStatus resultStatus, string resultCode)
+            string actionId, NetworkActionResultStatus resultStatus, string resultCode,
+            Action<bool, string> completed)
         {
             RequireRoom();
             if (string.IsNullOrWhiteSpace(actionId))
                 throw new ArgumentException("ACTION_ID_REQUIRED", nameof(actionId));
             var completionGateway = _gateway as ICommonspolyActionCompletionGateway;
             if (completionGateway != null)
-                completionGateway.MarkActionProcessed(_activeRoomId, actionId, resultStatus, resultCode);
+            {
+                completionGateway.MarkActionProcessed(
+                    _activeRoomId, actionId, resultStatus, resultCode, completed);
+            }
             else
-                _gateway.MarkActionProcessed(_activeRoomId, actionId);
+            {
+                try
+                {
+                    _gateway.MarkActionProcessed(_activeRoomId, actionId);
+                    completed?.Invoke(true, null);
+                }
+                catch (Exception exception)
+                {
+                    completed?.Invoke(false, exception.Message);
+                    throw;
+                }
+            }
         }
 
         public void UpdateDisconnectedMembers(System.Collections.Generic.IList<string> disconnectedUids)
