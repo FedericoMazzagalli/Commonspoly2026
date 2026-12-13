@@ -656,6 +656,39 @@ namespace Commonspoly.Core.Networking
         /// The local authority is not changed optimistically: wait for the validated
         /// room descriptor carrying the new host UID and server heartbeat timestamp.
         /// </summary>
+        /// <summary>
+        /// Sends a heartbeat only for the currently authenticated host. The Firestore
+        /// transaction and security rules remain authoritative for the heartbeat time.
+        /// </summary>
+        public bool TrySendHostHeartbeat(out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_roomTransport == null)
+                return Reject("ROOM_TRANSPORT_REQUIRED", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (Room == null)
+                return Reject("NO_ACTIVE_ROOM", out rejection);
+            if (!IsHost)
+                return Reject("HOST_ONLY_HEARTBEAT", out rejection);
+            if (Room.Status == NetworkRoomStatus.Finished)
+                return Reject("ROOM_FINISHED", out rejection);
+
+            try
+            {
+                _roomTransport.SendHostHeartbeat();
+                LastError = null;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                LastError = "HOST_HEARTBEAT_FAILED: " + exception.Message;
+                rejection = LastError;
+                return false;
+            }
+        }
+
         public bool TryClaimHost(long nowUnixMilliseconds, out string rejection)
         {
             ThrowIfDisposed();
