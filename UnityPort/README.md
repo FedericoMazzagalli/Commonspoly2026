@@ -190,3 +190,8 @@ La migración Unity prepara una capa independiente del proveedor:
 - `src/utils/multiplayerRooms.ts` del cliente web original crea acciones con el esquema anterior de ocho campos. `firestore.rules` conserva ese formato para nuevas acciones web y acepta también las acciones Unity con diez campos.
 - `CommonspolyFirestoreActionBatchMapper` interpreta una acción web antigua sin recibo como `PENDING` y vacío; `CommonspolyFirestoreActionMutations` permite que el anfitrión la complete agregando `resultStatus` y `resultCode` sin alterar su payload original.
 - Se añadieron pruebas de compatibilidad para lectura de acciones web de ocho campos, upgrade transaccional a recibo de diez campos y decodificación del ACK heredado de solo `processed=true`. La suite declara 290 casos; están escritos, no ejecutados.
+
+
+## Diagnóstico de recibos online
+
+El panel de diagnóstico se compila únicamente en Unity Editor o builds con `Development Build`. Desde el invitado permite enviar `StayAgora` cuando el personaje está fuera del Ágora, para comprobar un rechazo autoritativo real de Firestore. Ver `Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md`.
