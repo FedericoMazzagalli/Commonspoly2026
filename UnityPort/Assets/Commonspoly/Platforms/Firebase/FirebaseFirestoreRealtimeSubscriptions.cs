@@ -105,9 +105,10 @@ namespace Commonspoly.Platforms.Firebase
     }
 
     /// <summary>
-    /// Real-time listener matching the original web query: current host UID,
-    /// processed == false, maximum 25 documents. The provider-neutral mapper
-    /// validates and orders the received batch deterministically.
+    /// Real-time listener for all still-unprocessed room actions. Only the
+    /// current room host can attach via Firestore rules; omitting the action's
+    /// original hostUid filter lets a successor drain an interrupted host epoch.
+    /// Results are bounded to the queue's maximum and ordered by the mapper.
     /// </summary>
     public sealed class FirebaseFirestorePendingActionsSubscription : IDisposable
     {
