@@ -45,8 +45,9 @@ Para evitar conflictos con el Editor, es preferible usar dos builds Standalone d
 2. En el cliente que controla ese personaje, pulsar **LANZAR DADO**.
 3. En Firestore, abrir `rooms/{roomId}/actions/{actionId}`. Verificar que la acción comienza con `processed=false`, `resultStatus=PENDING` y `resultCode=""`.
 4. Si el anfitrión es Unity, el documento debe quedar `processed=true`, `resultStatus=ACCEPTED`, `resultCode=OK` (o un código explícito del anfitrión). Si el anfitrión es el cliente web antiguo, puede cambiar solo `processed=true`; los campos de recibo siguen ausentes (acción web antigua) o en `PENDING`/vacío (acción Unity nueva), y el listener Unity interpreta ese ACK como `ACCEPTED / LEGACY_ACK`.
-5. Comprobar que el anfitrión publica una nueva versión del snapshot y que el cliente invitado sincroniza el mismo dado, fase, ronda y posiciones.
-6. Verificar que el cliente invitado deja de mostrar la espera cuando aplica la nueva instantánea.
+5. Si el anfitrión es Unity, comprobar que el documento de sala avanza exactamente una versión y contiene el resultado autoritativo correspondiente. El snapshot y el recibo deben quedar confirmados en la misma transacción; no debe quedar persistido un recibo procesado con el snapshot anterior ni un snapshot avanzado con la acción todavía pendiente.
+6. Comprobar que el cliente invitado sincroniza el mismo dado, fase, ronda y posiciones.
+7. Verificar que el cliente invitado deja de mostrar la espera cuando aplica la nueva instantánea.
 
 ## 6. Verificar un rechazo y el aislamiento del recibo
 
