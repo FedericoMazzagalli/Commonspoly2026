@@ -60,7 +60,20 @@ Para evitar conflictos con el Editor, es preferible usar dos builds Standalone d
 
 No editar manualmente el documento para simular una decisión del host: las reglas solo deben permitir que el anfitrión escriba el resultado.
 
-## 7. Criterios de aceptación
+## 7. Verificar heartbeat y migración automática del anfitrión
+
+1. Iniciar una sala con A como anfitrión y B como invitado. Mantener ambas instancias conectadas.
+2. En el documento `rooms/{roomId}`, observar `hostHeartbeatAt`: debe renovarse aproximadamente cada 10 segundos mientras A siga conectado, incluso cuando nadie esté jugando ni enviando acciones.
+3. Cerrar abruptamente A (sin usar **SALIR DE LA SALA**) o desconectar su red. Mantener B conectado.
+4. Esperar a que el último heartbeat supere el umbral de 25 segundos. B solicitará la migración desde el puente online; no debe declararse anfitrión antes de recibir la actualización confirmada por Firestore.
+5. Verificar en el documento de sala que `hostUid` pasa a B, `hostHeartbeatAt` se renueva y `stateVersion` avanza. El personaje del anfitrión anterior queda bajo control BOT en `playersSummary` y su UID se agrega a `disconnectedUids`.
+6. Confirmar que B aplica el snapshot migrado, se suscribe a las acciones pendientes y publica la siguiente versión autoritativa. La partida debe continuar desde las mismas posiciones, ronda, fase y bienes.
+7. Volver a conectar A. Verificar que A recibe el nuevo `hostUid`, pasa a ser invitado y no publica snapshots ni procesa acciones como anfitrión. La recuperación de su personaje debe seguir el flujo explícito de recuperar asiento cuando corresponda.
+8. Repetir la prueba con dos invitados conectados durante el vencimiento. Aunque ambos soliciten la toma de control, Firestore debe aceptar un solo ganador y ambos clientes deben converger al mismo `hostUid`.
+
+No adelantar el reloj del equipo para forzar el test: las reglas de Firestore comparan el heartbeat con `request.time` del servidor. No borrar ni editar manualmente el documento de sala durante la prueba.
+
+## 8. Criterios de aceptación
 
 - Dos UID distintos están en la misma sala y cada uno controla el personaje seleccionado.
 - Solo el anfitrión aplica las reglas y publica snapshots.
@@ -73,7 +86,7 @@ No editar manualmente el documento para simular una decisión del host: las regl
 - Un error local del listener se informa como fallo de verificación, no como rechazo del anfitrión; la interfaz mantiene el bloqueo hasta recibir el snapshot autoritativo para evitar duplicar la acción.
 - Las reglas de Firestore permanecen habilitadas y no se conceden escrituras adicionales al invitado.
 
-## 8. Datos a registrar si falla
+## 9. Datos a registrar si falla
 
 Anotar el código de sala (no publicar credenciales), plataformas/builds utilizadas, versión de snapshot antes y después, UID parcialmente enmascarado, estado de conexión y código de error. No compartir contraseñas, ID tokens, API keys privadas ni documentos completos de autenticación.
 
