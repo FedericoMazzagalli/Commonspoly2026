@@ -47,6 +47,7 @@ namespace Commonspoly.Presentation
         private bool _guestSeatReclaimAwaitingSnapshot;
         private string _guestSeatReclaimRoomKey;
         private string _guestSeatReclaimActionId;
+        private string _observedRoomHostKey;
         private float _nextGuestSeatReclaimAttemptAt;
         private bool _initialized;
 
@@ -210,6 +211,11 @@ namespace Commonspoly.Presentation
                 _subscribedRoomKey = null;
 
             var room = _network.Room;
+            string incomingRoomHostKey = room == null
+                ? null : room.RoomId + ":" + room.HostUid;
+            bool roomHostEpochChanged = !string.IsNullOrEmpty(_observedRoomHostKey) &&
+                !string.Equals(_observedRoomHostKey, incomingRoomHostKey, StringComparison.Ordinal);
+            _observedRoomHostKey = incomingRoomHostKey;
             _game?.UiSetNetworkReplica(room != null && !_network.IsHost);
             if (room == null)
             {
@@ -231,6 +237,7 @@ namespace Commonspoly.Presentation
                 _guestSeatReclaimAwaitingSnapshot = false;
                 _guestSeatReclaimRoomKey = null;
                 _guestSeatReclaimActionId = null;
+                _observedRoomHostKey = null;
                 _nextGuestSeatReclaimAttemptAt = 0f;
                 return;
             }
@@ -250,8 +257,11 @@ namespace Commonspoly.Presentation
                     _nextGuestSeatReclaimAttemptAt = 0f;
                 }
                 _guestSeatReclaimRoomKey = guestRoomKey;
-                if (connectionRestored)
+                if (connectionRestored || roomHostEpochChanged)
                 {
+                    // A reconnect event can arrive while the local descriptor still
+                    // names this client as host. Also trigger when the successor
+                    // descriptor arrives afterwards, even if Connected was emitted first.
                     _guestSeatReclaimPending = true;
                     _nextGuestSeatReclaimAttemptAt = 0f;
                 }
@@ -1091,6 +1101,7 @@ namespace Commonspoly.Presentation
             _guestSeatReclaimAwaitingSnapshot = false;
             _guestSeatReclaimRoomKey = null;
             _guestSeatReclaimActionId = null;
+            _observedRoomHostKey = null;
             _nextGuestSeatReclaimAttemptAt = 0f;
             _gameStateRevision = 0;
             _game?.UiSetNetworkReplica(false);
