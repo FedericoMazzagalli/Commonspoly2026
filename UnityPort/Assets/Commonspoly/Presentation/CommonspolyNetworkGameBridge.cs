@@ -43,6 +43,11 @@ namespace Commonspoly.Presentation
         private bool _hostRecoveryFailureReported;
         private float _hostRecoveryStartedAt;
         private string _hostRecoveryRoomKey;
+        private bool _guestSeatReclaimPending;
+        private bool _guestSeatReclaimAwaitingSnapshot;
+        private string _guestSeatReclaimRoomKey;
+        private string _guestSeatReclaimActionId;
+        private float _nextGuestSeatReclaimAttemptAt;
         private bool _initialized;
 
         public int LastAppliedSnapshotVersion => _lastAppliedSnapshotVersion;
@@ -144,6 +149,7 @@ namespace Commonspoly.Presentation
 
             ProcessPendingSnapshot();
             ProcessPendingActionResults();
+            TryResumeGuestSeatReclaim();
             ProcessHostRecovery();
             ProcessHostStateChange();
             ProcessHostLease();
@@ -221,7 +227,42 @@ namespace Commonspoly.Presentation
                 _hostRecoveryStartedAt = 0f;
                 _actionCommitInFlight = false;
                 _actionCommitRoomKey = null;
+                _guestSeatReclaimPending = false;
+                _guestSeatReclaimAwaitingSnapshot = false;
+                _guestSeatReclaimRoomKey = null;
+                _guestSeatReclaimActionId = null;
+                _nextGuestSeatReclaimAttemptAt = 0f;
                 return;
+            }
+
+            if (!_network.IsHost && room.Status == NetworkRoomStatus.Playing)
+            {
+                string guestRoomKey = room.RoomId + ":" + room.HostUid;
+                if (!string.IsNullOrEmpty(_guestSeatReclaimRoomKey) &&
+                    !string.Equals(_guestSeatReclaimRoomKey, guestRoomKey, StringComparison.Ordinal))
+                {
+                    // Any reclaim intent belongs to the previous host epoch. Let
+                    // the successor receive a fresh intent only after its snapshot
+                    // has become the current local replica.
+                    _guestSeatReclaimActionId = null;
+                    _guestSeatReclaimAwaitingSnapshot = false;
+                    _guestSeatReclaimPending = true;
+                    _nextGuestSeatReclaimAttemptAt = 0f;
+                }
+                _guestSeatReclaimRoomKey = guestRoomKey;
+                if (connectionRestored)
+                {
+                    _guestSeatReclaimPending = true;
+                    _nextGuestSeatReclaimAttemptAt = 0f;
+                }
+            }
+            else if (_network.IsHost)
+            {
+                _guestSeatReclaimPending = false;
+                _guestSeatReclaimAwaitingSnapshot = false;
+                _guestSeatReclaimRoomKey = null;
+                _guestSeatReclaimActionId = null;
+                _nextGuestSeatReclaimAttemptAt = 0f;
             }
 
             if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
@@ -560,6 +601,7 @@ namespace Commonspoly.Presentation
             }
 
             _lastAppliedSnapshotVersion = snapshot.StateVersion;
+            FinalizeGuestSeatReclaimFromSnapshot();
             if (warnings != null && warnings.Count > 0)
                 SnapshotWarnings?.Invoke(warnings);
         }
@@ -583,7 +625,123 @@ namespace Commonspoly.Presentation
 
                 if (_game != null)
                     _game.UiReceiveNetworkActionResult(result);
+
+                if (!string.IsNullOrEmpty(_guestSeatReclaimActionId) &&
+                    result.RoomId == (_network == null || _network.Room == null
+                        ? null : _network.Room.RoomId) &&
+                    result.ActionId == _guestSeatReclaimActionId)
+                {
+                    if (result.Status == NetworkActionResultStatus.Accepted)
+                    {
+                        _guestSeatReclaimAwaitingSnapshot = !IsGuestSeatReclaimed();
+                        if (!_guestSeatReclaimAwaitingSnapshot)
+                            _guestSeatReclaimActionId = null;
+                    }
+                    else
+                    {
+                        _guestSeatReclaimActionId = null;
+                        _guestSeatReclaimAwaitingSnapshot = false;
+                        _guestSeatReclaimPending = false;
+                    }
+                }
             }
+        }
+
+        private void TryResumeGuestSeatReclaim()
+        {
+            if (!_guestSeatReclaimPending || _guestSeatReclaimAwaitingSnapshot ||
+                !string.IsNullOrEmpty(_guestSeatReclaimActionId) ||
+                _network == null || _game == null || _network.IsHost ||
+                _network.ConnectionState != NetworkConnectionState.Connected ||
+                _network.Room == null || _network.Room.Status != NetworkRoomStatus.Playing ||
+                Time.unscaledTime < _nextGuestSeatReclaimAttemptAt)
+                return;
+
+            NetworkRoomDescriptor room = _network.Room;
+            string roomKey = room.RoomId + ":" + room.HostUid;
+            if (!string.Equals(_guestSeatReclaimRoomKey, roomKey, StringComparison.Ordinal))
+            {
+                _guestSeatReclaimRoomKey = roomKey;
+                _guestSeatReclaimActionId = null;
+                _guestSeatReclaimAwaitingSnapshot = false;
+            }
+
+            NetworkGameSnapshot snapshot = _network.LatestSnapshot;
+            if (snapshot == null || snapshot.RoomId != room.RoomId ||
+                snapshot.HostUid != room.HostUid || snapshot.StateVersion != room.StateVersion ||
+                _lastAppliedSnapshotVersion != snapshot.StateVersion)
+                return;
+
+            NetworkMemberInfo member = room.Members == null
+                ? null : room.Members.FirstOrDefault(item =>
+                    item != null && item.Uid == _network.LocalUid);
+            if (member == null || string.IsNullOrWhiteSpace(member.CharacterId))
+            {
+                _guestSeatReclaimPending = false;
+                return;
+            }
+
+            bool markedDisconnected = room.DisconnectedUids != null &&
+                room.DisconnectedUids.Contains(_network.LocalUid);
+            var player = snapshot.Players == null ? null :
+                snapshot.Players.FirstOrDefault(item =>
+                    item != null && item.Id == member.CharacterId);
+            bool seatIsBotControlled = player != null && player.Controller == "BOT";
+            if (!markedDisconnected && !seatIsBotControlled)
+            {
+                _guestSeatReclaimPending = false;
+                return;
+            }
+
+            string actionId;
+            string rejection;
+            if (!_network.IsHost && TrySendGuestAction(
+                NetworkActionKind.ReclaimSeat, string.Empty, out actionId, out rejection))
+            {
+                _guestSeatReclaimActionId = actionId;
+                _guestSeatReclaimPending = false;
+                return;
+            }
+
+            // A reconnect callback may precede the latest room/snapshot delivery.
+            // Keep the recovery request, but bound retries instead of generating
+            // one action per frame while Firestore is still resuming.
+            _nextGuestSeatReclaimAttemptAt = Time.unscaledTime + 1f;
+            if (rejection != "LATEST_SNAPSHOT_NOT_APPLIED" &&
+                rejection != "NOT_CONNECTED" &&
+                rejection != "NO_ACTIVE_ROOM")
+                ActionRejected?.Invoke("seat_reclaim",
+                    "AUTOMATIC_SEAT_RECLAIM_PENDING: " + (rejection ?? "UNKNOWN_ERROR"));
+        }
+
+        private bool IsGuestSeatReclaimed()
+        {
+            if (_network == null || _network.Room == null ||
+                _network.LatestSnapshot == null)
+                return false;
+
+            var room = _network.Room;
+            var member = room.Members == null ? null :
+                room.Members.FirstOrDefault(item =>
+                    item != null && item.Uid == _network.LocalUid);
+            if (member == null || string.IsNullOrWhiteSpace(member.CharacterId))
+                return false;
+
+            bool stillMarkedDisconnected = room.DisconnectedUids != null &&
+                room.DisconnectedUids.Contains(_network.LocalUid);
+            var player = _network.LatestSnapshot.Players == null ? null :
+                _network.LatestSnapshot.Players.FirstOrDefault(item =>
+                    item != null && item.Id == member.CharacterId);
+            return !stillMarkedDisconnected && player != null && player.Controller == "HUMAN";
+        }
+
+        private void FinalizeGuestSeatReclaimFromSnapshot()
+        {
+            if (!_guestSeatReclaimAwaitingSnapshot || !IsGuestSeatReclaimed())
+                return;
+            _guestSeatReclaimActionId = null;
+            _guestSeatReclaimAwaitingSnapshot = false;
+            _guestSeatReclaimPending = false;
         }
 
         private void EnqueueActions(IList<NetworkRoomAction> actions)
@@ -926,8 +1084,14 @@ namespace Commonspoly.Presentation
             _hostRecoveryPending = false;
             _hostRecoveryFailureReported = false;
             _hostRecoveryRoomKey = null;
+            _hostRecoveryStartedAt = 0f;
             _actionCommitInFlight = false;
             _actionCommitRoomKey = null;
+            _guestSeatReclaimPending = false;
+            _guestSeatReclaimAwaitingSnapshot = false;
+            _guestSeatReclaimRoomKey = null;
+            _guestSeatReclaimActionId = null;
+            _nextGuestSeatReclaimAttemptAt = 0f;
             _gameStateRevision = 0;
             _game?.UiSetNetworkReplica(false);
             _game?.UiSetNetworkBridge(null);
