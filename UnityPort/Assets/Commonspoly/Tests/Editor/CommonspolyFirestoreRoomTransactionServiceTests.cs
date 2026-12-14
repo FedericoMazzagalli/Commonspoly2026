@@ -202,6 +202,40 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ReconcileMemberPresence_AtomicallyUpdatesSnapshotAndDisconnectedUidList()
+        {
+            var room = CreateRoom();
+            var currentSnapshot = CreateSnapshot(room);
+            var nextSnapshot = CreateSnapshot(room);
+            nextSnapshot.StateVersion = room.StateVersion + 1;
+            for (int i = 0; i < nextSnapshot.Players.Count; i++)
+                if (nextSnapshot.Players[i].Id == "chelsea")
+                    nextSnapshot.Players[i].Controller = "BOT";
+
+            var runner = new FakeTransactionRunner
+            {
+                RoomFields = CreateRoomDocument(room, currentSnapshot)
+            };
+            var service = new CommonspolyFirestoreRoomTransactionService(runner);
+            bool success = false;
+            string error = null;
+
+            service.ReconcileMemberPresence(
+                room.RoomId, "host", nextSnapshot, new List<string> { "guest" },
+                (ok, reason) => { success = ok; error = reason; });
+
+            Assert.IsTrue(success, error);
+            Assert.AreEqual(6, runner.LastUpdate["stateVersion"]);
+            CollectionAssert.AreEqual(
+                new[] { "guest" }, (List<string>)runner.LastUpdate["disconnectedUids"]);
+            var players = (List<Dictionary<string, object>>)runner.LastUpdate["playersSummary"];
+            var guest = players.Find(item => (string)item["id"] == "chelsea");
+            Assert.AreEqual("BOT", guest["controller"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value,
+                runner.LastUpdate["hostHeartbeatAt"]);
+        }
+
+        [Test]
         public void PublishSnapshot_AbortsWhenFreshDocumentHasAdvancedVersion()
         {
             var room = CreateRoom();
