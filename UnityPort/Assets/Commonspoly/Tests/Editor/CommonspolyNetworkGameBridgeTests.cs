@@ -20,6 +20,7 @@ namespace Commonspoly.Tests
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public event Action<NetworkActionResult> ActionResultReceived;
             public NetworkActionEnvelope LastAction;
+            public int SendActionCount;
             public NetworkGameSnapshot PublishedSnapshot;
             public int PendingActionSubscriptionCount;
             public int HostHeartbeatCount;
@@ -101,7 +102,7 @@ namespace Commonspoly.Tests
                 callback?.Invoke(success, error);
             }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
-            public void SendAction(NetworkActionEnvelope action) { LastAction = action; }
+            public void SendAction(NetworkActionEnvelope action) { LastAction = action; SendActionCount++; }
             public void LeaveRoom() { }
             public void Disconnect() { }
             public void PushConnectionState(NetworkConnectionState state)
@@ -786,6 +787,93 @@ namespace Commonspoly.Tests
                     CollectionAssert.AreEqual(
                         new[] { "act_atomic_first", "act_atomic_second" },
                         transport.ProcessedActionIds);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void ReconnectedGuestReclaimsBotSeatAfterFreshSnapshotAndOnlyOnce()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom(true));
+
+                var root = new GameObject("CommonspolyGuestSeatReclaimReconnectTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+
+                    transport.PushConnectionState(NetworkConnectionState.Reconnecting);
+                    transport.PushConnectionState(NetworkConnectionState.Connected);
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(0, transport.SendActionCount,
+                        "A reconnect callback must wait until the current host snapshot is available and applied.");
+
+                    var snapshot = CreateSnapshot("carolina");
+                    bool foundGuestCharacter = false;
+                    for (int i = 0; i < snapshot.Players.Count; i++)
+                    {
+                        if (snapshot.Players[i].Id != "chelsea") continue;
+                        snapshot.Players[i].Controller = "BOT";
+                        foundGuestCharacter = true;
+                    }
+                    Assert.IsTrue(foundGuestCharacter);
+                    transport.PushSnapshot(snapshot);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(1, transport.SendActionCount);
+                    Assert.IsNotNull(transport.LastAction);
+                    Assert.AreEqual(NetworkActionKind.ReclaimSeat, transport.LastAction.Kind);
+                    Assert.AreEqual("guest", transport.LastAction.Uid);
+                    Assert.AreEqual("host", transport.LastAction.HostUid);
+                    Assert.AreEqual(snapshot.StateVersion, bridge.LastAppliedSnapshotVersion);
+
+                    bridge.SendMessage("Update");
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(1, transport.SendActionCount,
+                        "A pending seat-reclaim action must not be duplicated on later frames.");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void ReconnectedGuestDoesNotReclaimSeatWhenItsCharacterIsStillHuman()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                var root = new GameObject("CommonspolyGuestSeatNoReclaimTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+
+                    var snapshot = CreateSnapshot("carolina");
+                    transport.PushSnapshot(snapshot);
+                    bridge.SendMessage("Update");
+
+                    transport.PushConnectionState(NetworkConnectionState.Reconnecting);
+                    transport.PushConnectionState(NetworkConnectionState.Connected);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(0, transport.SendActionCount);
+                    Assert.IsNull(transport.LastAction);
                 }
                 finally
                 {
