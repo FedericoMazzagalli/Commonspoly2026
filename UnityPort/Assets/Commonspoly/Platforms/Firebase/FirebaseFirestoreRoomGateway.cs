@@ -639,11 +639,14 @@ namespace Commonspoly.Platforms.Firebase
         public void Disconnect()
         {
             if (_disposed) return;
+            if (!string.IsNullOrEmpty(_activeRoomId) && _identity != null)
+                PublishMemberPresence(_activeRoomId, _identity.Uid, false, null);
             _roomOperationVersion++;
             StopRoomListeners();
             _activeRoomId = null;
             _currentRoom = null;
             _identity = null;
+            _memberPresenceRoomId = null;
             _lastDeliveredSnapshotVersion = 0;
             SetConnectionState(NetworkConnectionState.Disconnected);
         }
@@ -689,6 +692,19 @@ namespace Commonspoly.Platforms.Firebase
             LastError = null;
             RoomJoined?.Invoke(room);
             SetConnectionState(NetworkConnectionState.Connected);
+            if (room.HostUid == _identity.Uid && room.Status != NetworkRoomStatus.Finished)
+                SubscribeToMemberPresence(room.RoomId);
+            else
+                StopMemberPresenceSubscription();
+
+            // Seed this member's presence document once on room entry. The online
+            // bridge refreshes it every ten seconds while the match is running.
+            if (_memberPresenceRoomId != room.RoomId)
+            {
+                _memberPresenceRoomId = room.RoomId;
+                PublishMemberPresence(room.RoomId, _identity.Uid, true, null);
+            }
+
             RefreshPendingActionsSubscription();
         }
 
