@@ -29,6 +29,8 @@ namespace Commonspoly.Core.Networking
             new Dictionary<string, PendingActionCompletion>();
         private readonly ICommonspolyRoomTransport _roomTransport;
         private readonly ICommonspolyActionResultTransport _actionResultTransport;
+        private readonly ICommonspolyMemberPresenceTransport _memberPresenceTransport;
+        private readonly ICommonspolyPresenceReconciliationTransport _presenceReconciliationTransport;
         private string _requestedRoomId;
         private string _requestedRoomCode;
         private bool _disposed;
@@ -45,6 +47,7 @@ namespace Commonspoly.Core.Networking
         public event Action<NetworkRoomDescriptor> RoomChanged;
         public event Action<IList<NetworkRoomAction>> PendingActionsReceived;
         public event Action<NetworkActionResult> ActionResultReceived;
+        public event Action<IList<NetworkMemberPresence>> MemberPresenceChanged;
 
         public bool IsHost
         {
@@ -56,6 +59,8 @@ namespace Commonspoly.Core.Networking
             _transport = transport ?? throw new ArgumentNullException(nameof(transport));
             _roomTransport = transport as ICommonspolyRoomTransport;
             _actionResultTransport = transport as ICommonspolyActionResultTransport;
+            _memberPresenceTransport = transport as ICommonspolyMemberPresenceTransport;
+            _presenceReconciliationTransport = transport as ICommonspolyPresenceReconciliationTransport;
             ConnectionState = NetworkConnectionState.Disconnected;
             _transport.SnapshotReceived += OnSnapshotReceived;
             _transport.ConnectionStateChanged += OnConnectionStateChanged;
@@ -63,6 +68,8 @@ namespace Commonspoly.Core.Networking
                 _roomTransport.RoomDescriptorReceived += OnRoomDescriptorReceived;
             if (_actionResultTransport != null)
                 _actionResultTransport.ActionResultReceived += OnActionResultReceived;
+            if (_memberPresenceTransport != null)
+                _memberPresenceTransport.MemberPresenceReceived += OnMemberPresenceReceived;
         }
 
         public void Connect(string localUid, string roomId)
@@ -1095,6 +1102,138 @@ namespace Commonspoly.Core.Networking
             return CommonspolyRoomLifecycleRules.CanHostProcessAction(Room, LocalUid, envelope, out rejection);
         }
 
+        public bool TryPublishMemberPresence(
+            bool connected, Action<bool, string> completed, out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_memberPresenceTransport == null)
+                return Reject("MEMBER_PRESENCE_NOT_SUPPORTED", out rejection);
+            if (Room == null || string.IsNullOrWhiteSpace(LocalUid) ||
+                !Room.MemberUids.Contains(LocalUid))
+                return Reject("NO_ACTIVE_ROOM_MEMBER", out rejection);
+            if (connected && ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+
+            try
+            {
+                _memberPresenceTransport.PublishMemberPresence(connected, completed);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                return Reject("PRESENCE_PUBLISH_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        public bool SubscribeToMemberPresence(out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_memberPresenceTransport == null)
+                return Reject("MEMBER_PRESENCE_NOT_SUPPORTED", out rejection);
+            if (!IsHost || Room == null)
+                return Reject("HOST_ONLY", out rejection);
+            try
+            {
+                _memberPresenceTransport.SubscribeToMemberPresence();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                return Reject("PRESENCE_SUBSCRIPTION_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        public bool TryReconcileMemberPresence(
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed,
+            out string rejection)
+        {
+            ThrowIfDisposed();
+            rejection = null;
+            if (_presenceReconciliationTransport == null)
+                return Reject("PRESENCE_RECONCILIATION_NOT_SUPPORTED", out rejection);
+            if (!IsHost || Room == null || Room.Status != NetworkRoomStatus.Playing)
+                return Reject("HOST_ONLY_PLAYING_ROOM", out rejection);
+            if (ConnectionState != NetworkConnectionState.Connected)
+                return Reject("NOT_CONNECTED", out rejection);
+            if (snapshot == null || snapshot.RoomId != Room.RoomId ||
+                snapshot.HostUid != LocalUid ||
+                snapshot.StateVersion != Room.StateVersion + 1)
+                return Reject("PRESENCE_SNAPSHOT_NOT_NEXT", out rejection);
+            if (disconnectedUids == null ||
+                disconnectedUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers)
+                return Reject("INVALID_DISCONNECTED_MEMBER_LIST", out rejection);
+
+            var unique = new HashSet<string>();
+            for (int i = 0; i < disconnectedUids.Count; i++)
+            {
+                string uid = disconnectedUids[i];
+                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(uid) ||
+                    uid == LocalUid || !Room.MemberUids.Contains(uid) || !unique.Add(uid))
+                    return Reject("INVALID_DISCONNECTED_MEMBER", out rejection);
+            }
+
+            try
+            {
+                _presenceReconciliationTransport.ReconcileMemberPresence(
+                    snapshot, new List<string>(disconnectedUids),
+                    (success, error) =>
+                    {
+                        if (success && Room != null && Room.RoomId == snapshot.RoomId &&
+                            Room.HostUid == snapshot.HostUid)
+                        {
+                            Room.StateVersion = snapshot.StateVersion;
+                            Room.Round = snapshot.Round;
+                            Room.ActivePlayerIndex = snapshot.ActivePlayerIndex;
+                            Room.Status = snapshot.Status;
+                            Room.DisconnectedUids = new List<string>(disconnectedUids);
+                            LatestSnapshot = snapshot;
+                            LastError = null;
+                            RoomChanged?.Invoke(Room);
+                        }
+                        else if (!success)
+                        {
+                            LastError = error ?? "PRESENCE_RECONCILIATION_FAILED";
+                        }
+                        completed?.Invoke(success, error);
+                    });
+                return true;
+            }
+            catch (Exception exception)
+            {
+                return Reject("PRESENCE_RECONCILIATION_FAILED: " + exception.Message, out rejection);
+            }
+        }
+
+        private void OnMemberPresenceReceived(IList<NetworkMemberPresence> presences)
+        {
+            if (_disposed || !IsHost || Room == null || presences == null)
+                return;
+
+            var copy = new List<NetworkMemberPresence>();
+            var seen = new HashSet<string>();
+            for (int i = 0; i < presences.Count; i++)
+            {
+                NetworkMemberPresence presence = presences[i];
+                if (presence == null ||
+                    !CommonspolyRoomLifecycleRules.IsValidMemberUid(presence.Uid) ||
+                    !Room.MemberUids.Contains(presence.Uid) ||
+                    presence.LastSeenAtUnixMilliseconds <= 0 ||
+                    !seen.Add(presence.Uid))
+                    continue;
+                copy.Add(new NetworkMemberPresence
+                {
+                    Uid = presence.Uid,
+                    Connected = presence.Connected,
+                    LastSeenAtUnixMilliseconds = presence.LastSeenAtUnixMilliseconds
+                });
+            }
+            MemberPresenceChanged?.Invoke(copy);
+        }
+
         public bool TryUpdateDisconnectedMembers(IList<string> disconnectedUids, out string rejection)
         {
             ThrowIfDisposed();
@@ -1298,6 +1437,8 @@ namespace Commonspoly.Core.Networking
                 _roomTransport.RoomDescriptorReceived -= OnRoomDescriptorReceived;
             if (_actionResultTransport != null)
                 _actionResultTransport.ActionResultReceived -= OnActionResultReceived;
+            if (_memberPresenceTransport != null)
+                _memberPresenceTransport.MemberPresenceReceived -= OnMemberPresenceReceived;
             _disposed = true;
         }
     }
