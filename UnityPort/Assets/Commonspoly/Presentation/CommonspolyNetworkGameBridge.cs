@@ -1038,20 +1038,26 @@ namespace Commonspoly.Presentation
                 rejection = "LOCAL_ROOM_MEMBER_MISSING";
                 return false;
             }
+            var snapshotForLocalSeat = _network.LatestSnapshot;
+            bool localSeatMarkedDisconnected = _network.Room.DisconnectedUids != null &&
+                _network.Room.DisconnectedUids.Contains(_network.LocalUid);
+            bool localSeatIsBotControlled = snapshotForLocalSeat != null &&
+                snapshotForLocalSeat.Players != null &&
+                snapshotForLocalSeat.Players.Any(player => player != null &&
+                    player.Id == member.CharacterId && player.Controller == "BOT");
+
             if (kind == NetworkActionKind.ReclaimSeat)
             {
-                var snapshotForReclaim = _network.LatestSnapshot;
-                bool markedDisconnected = _network.Room.DisconnectedUids != null &&
-                    _network.Room.DisconnectedUids.Contains(_network.LocalUid);
-                bool seatIsBotControlled = snapshotForReclaim != null &&
-                    snapshotForReclaim.Players != null &&
-                    snapshotForReclaim.Players.Any(p => p != null &&
-                        p.Id == member.CharacterId && p.Controller == "BOT");
-                if (!markedDisconnected && !seatIsBotControlled)
+                if (!localSeatMarkedDisconnected && !localSeatIsBotControlled)
                 {
                     rejection = "RECLAIM_NOT_REQUIRED";
                     return false;
                 }
+            }
+            else if (localSeatMarkedDisconnected || localSeatIsBotControlled)
+            {
+                rejection = "LOCAL_SEAT_DISCONNECTED";
+                return false;
             }
 
             if (kind != NetworkActionKind.Chat && kind != NetworkActionKind.ReclaimSeat)
