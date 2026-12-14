@@ -624,6 +624,7 @@ namespace Commonspoly.Platforms.Firebase
 
             string roomId = _activeRoomId;
             int operation = ++_roomOperationVersion;
+            _memberPresenceRoomId = null;
             TransactRoom(roomId,
                 (NetworkRoomDescriptor room, out Dictionary<string, object> patch, out string rejection) =>
                     CommonspolyFirestoreRoomMutations.TryBuildLeaveUpdate(
