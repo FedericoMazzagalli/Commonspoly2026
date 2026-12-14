@@ -43,7 +43,8 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
       { entity: 'LeaderboardEntry', fn: 'isValidLeaderboardEntry' },
       { entity: 'DailyChallengeEntry', fn: 'isValidDailyChallengeEntry' },
       { entity: 'MultiplayerRoom', fn: 'isValidRoom' },
-      { entity: 'MultiplayerActionIntent', fn: 'isValidActionIntent' }
+      { entity: 'MultiplayerActionIntent', fn: 'isValidActionIntent' },
+      { entity: 'MultiplayerMemberPresence', fn: 'isValidMemberPresence' }
     ];
 
     for (const { entity, fn } of checks) {
@@ -67,6 +68,20 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
     expect(listRule).toContain('resource.data.processed == false');
     expect(listRule).toContain('data.hostUid == request.auth.uid');
     expect(listRule).not.toContain('resource.data.hostUid == request.auth.uid');
+  });
+
+  it('lets each member write only their own presence lease and reserves collection listing to the current host', () => {
+    const presenceMatch = rulesText.indexOf('match /presence/{uid}');
+    expect(presenceMatch).toBeGreaterThan(-1);
+    const presenceRules = rulesText.slice(presenceMatch, rulesText.indexOf('match /actions/{actionId}', presenceMatch));
+
+    expect(presenceRules).toContain('request.auth.uid == uid');
+    expect(presenceRules).toContain('data.hostUid == request.auth.uid');
+    expect(presenceRules).toContain('request.query.limit <= 4');
+    expect(presenceRules).toContain('incoming().lastSeenAt == request.time');
+    expect(presenceRules).toContain("affectedKeys().hasOnly(['connected', 'lastSeenAt'])");
+    expect(presenceRules).toContain('allow delete: if false;');
+    expect(securitySpec).toContain('Presence lease');
   });
 
   it('enforces all 19 multiplayer action types, host migration guards, rulesetMode immutability, and terminal FINISHED lock', () => {
