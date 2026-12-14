@@ -742,6 +742,100 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostWaitsForFreshPresenceSnapshotAfterReconnectBeforeReconciling()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                var room = CreateFourPlayerRoom();
+                network.Connect("host", room.RoomId);
+                network.SetRoomDescriptor(room);
+                var initialSnapshot = CreateFourPlayerSnapshot(room);
+                string rejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+
+                var root = new GameObject("CommonspolyPresenceReconnectFreshSnapshotTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    IList<string> warnings;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(
+                        network.Room, initialSnapshot, out rejection, out warnings), rejection);
+
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    transport.PushMemberPresence(new List<NetworkMemberPresence>
+                    {
+                        new NetworkMemberPresence
+                        {
+                            Uid = "host", Connected = true,
+                            LastSeenAtUnixMilliseconds = now
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest", Connected = true,
+                            LastSeenAtUnixMilliseconds = now -
+                                CommonspolyRoomLifecycleRules.HostStaleAfterMilliseconds - 1000L
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest2", Connected = true,
+                            LastSeenAtUnixMilliseconds = now
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest3", Connected = true,
+                            LastSeenAtUnixMilliseconds = now
+                        }
+                    });
+
+                    transport.PushConnectionState(NetworkConnectionState.Reconnecting);
+                    transport.PushConnectionState(NetworkConnectionState.Connected);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(0, transport.PresenceReconciliationCount,
+                        "The host must discard the stale pre-outage presence snapshot.");
+                    Assert.AreEqual("HUMAN",
+                        game.State.Players.Find(player => player.Id == "chelsea").Controller.ToString().ToUpperInvariant());
+
+                    long freshNow = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    transport.PushMemberPresence(new List<NetworkMemberPresence>
+                    {
+                        new NetworkMemberPresence
+                        {
+                            Uid = "host", Connected = true, LastSeenAtUnixMilliseconds = freshNow
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest", Connected = true, LastSeenAtUnixMilliseconds = freshNow
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest2", Connected = true, LastSeenAtUnixMilliseconds = freshNow
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest3", Connected = true, LastSeenAtUnixMilliseconds = freshNow
+                        }
+                    });
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(0, transport.PresenceReconciliationCount,
+                        "Fresh connected leases must not be reconciled as disconnects.");
+                    Assert.IsFalse(network.Room.DisconnectedUids.Contains("guest"));
+                    Assert.AreEqual(0, transport.SendActionCount);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void GuestPublishesOfflineAndOnlinePresenceAroundApplicationPause()
         {
             var transport = new FakeTransport();
