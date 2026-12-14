@@ -524,7 +524,11 @@ namespace Commonspoly.Platforms.Firebase
                     if (success)
                         _memberPresenceRoomId = connected ? roomId : null;
                     else
+                    {
+                        if (connected && _memberPresenceRoomId == roomId)
+                            _memberPresenceRoomId = null;
                         LastError = error;
+                    }
                     completed?.Invoke(success, error);
                 });
             }
@@ -701,7 +705,7 @@ namespace Commonspoly.Platforms.Firebase
             // bridge refreshes it every ten seconds while the match is running.
             if (_memberPresenceRoomId != room.RoomId)
             {
-                _memberPresenceRoomId = room.RoomId;
+                _memberPresenceRoomId = "pending:" + room.RoomId;
                 PublishMemberPresence(room.RoomId, _identity.Uid, true, null);
             }
 
