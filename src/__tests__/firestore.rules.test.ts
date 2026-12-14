@@ -15,6 +15,10 @@ const blueprint = JSON.parse(readFileSync(resolve(ROOT, 'firebase-blueprint.json
   >;
 };
 const securitySpec = readFileSync(resolve(ROOT, 'security_spec.md'), 'utf8');
+const presenceSubscriptionText = readFileSync(
+  resolve(ROOT, 'UnityPort/Assets/Commonspoly/Platforms/Firebase/FirebaseFirestoreRealtimeSubscriptions.cs'),
+  'utf8'
+);
 
 function extractRuleKeys(fnName: string, matcher: 'hasAll' | 'hasOnly'): string[] {
   const fnIdx = rulesText.indexOf(`function ${fnName}(`);
@@ -82,6 +86,8 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
     expect(presenceRules).toContain("affectedKeys().hasOnly(['connected', 'lastSeenAt'])");
     expect(presenceRules).toContain('allow delete: if false;');
     expect(securitySpec).toContain('Presence lease');
+    expect(presenceSubscriptionText).toContain('.WhereIn("uid", queryUids.Cast<object>())');
+    expect(presenceSubscriptionText).toContain('.Limit(CommonspolyRoomLifecycleRules.MaximumMembers)');
   });
 
   it('enforces all 19 multiplayer action types, host migration guards, rulesetMode immutability, and terminal FINISHED lock', () => {
