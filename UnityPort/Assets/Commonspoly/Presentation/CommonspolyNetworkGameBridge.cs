@@ -694,8 +694,8 @@ namespace Commonspoly.Presentation
             }
 
             string actionId;
-            string rejection;
-            if (!_network.IsHost && TrySendGuestAction(
+            string rejection = null;
+            if (TrySendGuestAction(
                 NetworkActionKind.ReclaimSeat, string.Empty, out actionId, out rejection))
             {
                 _guestSeatReclaimActionId = actionId;
