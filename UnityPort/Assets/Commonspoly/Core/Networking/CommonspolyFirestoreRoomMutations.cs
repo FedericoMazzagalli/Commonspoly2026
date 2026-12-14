@@ -31,6 +31,18 @@ namespace Commonspoly.Core.Networking
             out Dictionary<string, object> fields,
             out string rejection)
         {
+            return TryBuildSnapshotUpdate(
+                room, snapshot, authenticatedUid, null, out fields, out rejection);
+        }
+
+        public static bool TryBuildSnapshotUpdate(
+            NetworkRoomDescriptor room,
+            NetworkGameSnapshot snapshot,
+            string authenticatedUid,
+            IList<string> disconnectedUids,
+            out Dictionary<string, object> fields,
+            out string rejection)
+        {
             fields = null;
             rejection = null;
 
@@ -49,9 +61,26 @@ namespace Commonspoly.Core.Networking
                 snapshot.Status != NetworkRoomStatus.Finished)
                 return Reject("INVALID_SNAPSHOT_STATUS", out rejection);
 
+            if (disconnectedUids != null)
+            {
+                if (disconnectedUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers)
+                    return Reject("DISCONNECTED_LIST_TOO_LARGE", out rejection);
+
+                var uniqueDisconnected = new HashSet<string>();
+                for (int i = 0; i < disconnectedUids.Count; i++)
+                {
+                    string uid = disconnectedUids[i];
+                    if (!IsValidUid(uid) || uid == authenticatedUid ||
+                        !room.MemberUids.Contains(uid) || !uniqueDisconnected.Add(uid))
+                        return Reject("INVALID_DISCONNECTED_MEMBER", out rejection);
+                }
+            }
+
             try
             {
                 fields = CommonspolyFirestoreWireMapper.ToRoomSnapshotFields(snapshot);
+                if (disconnectedUids != null)
+                    fields["disconnectedUids"] = new List<string>(disconnectedUids);
                 fields["hostHeartbeatAt"] = CommonspolyFirestoreServerTimestamp.Value;
                 fields["updatedAt"] = CommonspolyFirestoreServerTimestamp.Value;
                 return true;
