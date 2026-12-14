@@ -160,6 +160,57 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void PresenceSnapshotUpdate_AtomicallyCarriesDisconnectedRosterAndBotControllers()
+        {
+            var room = Room();
+            var snapshot = Snapshot(room);
+            snapshot.StateVersion = room.StateVersion + 1;
+            for (int i = 0; i < snapshot.Players.Count; i++)
+                if (snapshot.Players[i].Id == "chelsea")
+                    snapshot.Players[i].Controller = "BOT";
+
+            var disconnected = new List<string> { "guest" };
+            Dictionary<string, object> fields;
+            string rejection;
+            Assert.IsTrue(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "host", disconnected, out fields, out rejection), rejection);
+
+            CollectionAssert.AreEqual(disconnected, (List<string>)fields["disconnectedUids"]);
+            Assert.AreEqual(6, fields["stateVersion"]);
+            var players = (List<Dictionary<string, object>>)fields["playersSummary"];
+            var guest = players.Find(player => (string)player["id"] == "chelsea");
+            Assert.IsNotNull(guest);
+            Assert.AreEqual("BOT", guest["controller"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["hostHeartbeatAt"]);
+            Assert.AreSame(CommonspolyFirestoreServerTimestamp.Value, fields["updatedAt"]);
+        }
+
+        [Test]
+        public void PresenceSnapshotUpdate_RejectsHostDuplicateAndNonMemberDisconnectedUids()
+        {
+            var room = Room();
+            var snapshot = Snapshot(room);
+            snapshot.StateVersion = room.StateVersion + 1;
+            Dictionary<string, object> fields;
+            string rejection;
+
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "host", new List<string> { "host" },
+                out fields, out rejection));
+            Assert.AreEqual("INVALID_DISCONNECTED_MEMBER", rejection);
+
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "host", new List<string> { "guest", "guest" },
+                out fields, out rejection));
+            Assert.AreEqual("INVALID_DISCONNECTED_MEMBER", rejection);
+
+            Assert.IsFalse(CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                room, snapshot, "host", new List<string> { "stranger" },
+                out fields, out rejection));
+            Assert.AreEqual("INVALID_DISCONNECTED_MEMBER", rejection);
+        }
+
+        [Test]
         public void SnapshotUpdate_RejectsWrongHostAndNonConsecutiveVersion()
         {
             var room = Room();
