@@ -820,6 +820,222 @@ namespace Commonspoly.Presentation
             _guestSeatReclaimPending = false;
         }
 
+        private void ProcessMemberPresenceHeartbeat()
+        {
+            if (_network == null || _network.Room == null ||
+                _network.ConnectionState != NetworkConnectionState.Connected ||
+                !_network.Room.MemberUids.Contains(_network.LocalUid) ||
+                Time.unscaledTime < _nextMemberPresenceHeartbeatAt)
+                return;
+
+            _nextMemberPresenceHeartbeatAt =
+                Time.unscaledTime + MemberPresenceHeartbeatSeconds;
+            string rejection;
+            bool started = _network.TryPublishMemberPresence(true, (success, error) =>
+            {
+                if (!success)
+                    _nextMemberPresenceHeartbeatAt = Time.unscaledTime + 3f;
+            }, out rejection);
+            if (!started && rejection != "NOT_CONNECTED")
+                _nextMemberPresenceHeartbeatAt = Time.unscaledTime + 3f;
+        }
+
+        private void EnqueueMemberPresence(IList<NetworkMemberPresence> presences)
+        {
+            if (presences == null) return;
+            var copy = new List<NetworkMemberPresence>();
+            for (int i = 0; i < presences.Count; i++)
+            {
+                NetworkMemberPresence item = presences[i];
+                if (item == null) continue;
+                copy.Add(new NetworkMemberPresence
+                {
+                    Uid = item.Uid,
+                    Connected = item.Connected,
+                    LastSeenAtUnixMilliseconds = item.LastSeenAtUnixMilliseconds
+                });
+            }
+
+            lock (_queueLock)
+            {
+                _latestMemberPresence = copy;
+                _hasMemberPresenceSnapshot = true;
+                unchecked { _memberPresenceRevision++; }
+                _memberPresenceReconciliationPending = true;
+            }
+        }
+
+        private void EvaluateMemberPresenceExpiry()
+        {
+            if (_network == null || !_network.IsHost || _network.Room == null ||
+                _network.Room.Status != NetworkRoomStatus.Playing ||
+                _network.ConnectionState != NetworkConnectionState.Connected ||
+                Time.unscaledTime < _nextMemberPresenceEvaluationAt)
+                return;
+
+            _nextMemberPresenceEvaluationAt =
+                Time.unscaledTime + MemberPresenceEvaluationSeconds;
+            lock (_queueLock)
+            {
+                if (_hasMemberPresenceSnapshot && !_memberPresenceReconciliationInFlight)
+                    _memberPresenceReconciliationPending = true;
+            }
+        }
+
+        private void ProcessMemberPresenceReconciliation()
+        {
+            if (!_memberPresenceReconciliationPending ||
+                _memberPresenceReconciliationInFlight ||
+                Time.unscaledTime < _nextMemberPresenceReconcileAttemptAt ||
+                _network == null || _game == null || !_network.IsHost ||
+                _network.ConnectionState != NetworkConnectionState.Connected ||
+                _network.Room == null || _network.Room.Status != NetworkRoomStatus.Playing ||
+                _hostRecoveryPending || _actionCommitInFlight)
+                return;
+
+            IList<NetworkMemberPresence> presenceSnapshot;
+            int presenceRevision;
+            lock (_queueLock)
+            {
+                if (!_hasMemberPresenceSnapshot) return;
+                presenceSnapshot = _latestMemberPresence
+                    .Select(item => new NetworkMemberPresence
+                    {
+                        Uid = item.Uid,
+                        Connected = item.Connected,
+                        LastSeenAtUnixMilliseconds = item.LastSeenAtUnixMilliseconds
+                    }).ToList();
+                presenceRevision = _memberPresenceRevision;
+            }
+
+            NetworkRoomDescriptor room = _network.Room;
+            if (room.StateVersion >= 999999)
+            {
+                ActionRejected?.Invoke("member_presence", "SNAPSHOT_VERSION_LIMIT_REACHED");
+                _memberPresenceReconciliationPending = false;
+                return;
+            }
+
+            long nowUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var presenceByUid = new Dictionary<string, NetworkMemberPresence>();
+            for (int i = 0; i < presenceSnapshot.Count; i++)
+                if (presenceSnapshot[i] != null &&
+                    !string.IsNullOrWhiteSpace(presenceSnapshot[i].Uid))
+                    presenceByUid[presenceSnapshot[i].Uid] = presenceSnapshot[i];
+
+            var disconnectedSet = new HashSet<string>(
+                room.DisconnectedUids ?? new List<string>());
+            for (int i = 0; i < room.MemberUids.Count; i++)
+            {
+                string uid = room.MemberUids[i];
+                if (uid == room.HostUid) continue;
+
+                NetworkMemberPresence presence;
+                if (!presenceByUid.TryGetValue(uid, out presence))
+                    continue; // No lease yet: do not falsely disconnect a new member.
+
+                long age = nowUnixMilliseconds - presence.LastSeenAtUnixMilliseconds;
+                bool leaseIsFresh = presence.Connected && age <=
+                    CommonspolyRoomLifecycleRules.HostStaleAfterMilliseconds && age >= -5000L;
+                if (leaseIsFresh)
+                    disconnectedSet.Remove(uid);
+                else
+                    disconnectedSet.Add(uid);
+            }
+
+            var disconnected = new List<string>();
+            for (int i = 0; i < room.MemberUids.Count; i++)
+                if (disconnectedSet.Contains(room.MemberUids[i]) &&
+                    room.MemberUids[i] != room.HostUid)
+                    disconnected.Add(room.MemberUids[i]);
+
+            bool disconnectedListChanged = !SequenceEqual(
+                room.DisconnectedUids ?? new List<string>(), disconnected);
+            bool playerControllersChanged = false;
+            for (int i = 0; i < room.Members.Count; i++)
+            {
+                NetworkMemberInfo member = room.Members[i];
+                if (member == null || !disconnected.Contains(member.Uid))
+                    continue;
+
+                var player = _game.State == null || _game.State.Players == null
+                    ? null : _game.State.Players.FirstOrDefault(
+                        item => item != null && item.Id == member.CharacterId);
+                if (player != null && player.Controller != ControllerType.Bot)
+                {
+                    if (_game.UiSetPlayerControllerById(
+                        member.CharacterId, ControllerType.Bot))
+                        playerControllersChanged = true;
+                }
+            }
+
+            if (!disconnectedListChanged && !playerControllersChanged)
+            {
+                _memberPresenceReconciliationPending = false;
+                return;
+            }
+
+            try
+            {
+                var nextSnapshot = CommonspolySnapshotMapper.Create(
+                    _game.State, room, room.StateVersion + 1, _game.NetworkActiveModal);
+                int commitStateRevision = _gameStateRevision;
+                _memberPresenceReconciliationInFlight = true;
+                _memberPresenceReconciliationPending = false;
+                _hostStateDirty = false;
+
+                string rejection;
+                bool started = _network.TryReconcileMemberPresence(
+                    nextSnapshot, disconnected,
+                    (success, error) =>
+                    {
+                        _memberPresenceReconciliationInFlight = false;
+                        if (success)
+                        {
+                            _hostStateDirty = _gameStateRevision != commitStateRevision;
+                            if (presenceRevision != _memberPresenceRevision)
+                                _memberPresenceReconciliationPending = true;
+                            _nextHostPublishAttemptAt = 0f;
+                            _nextMemberPresenceReconcileAttemptAt = 0f;
+                        }
+                        else
+                        {
+                            _memberPresenceReconciliationPending = true;
+                            _nextMemberPresenceReconcileAttemptAt = Time.unscaledTime + 1f;
+                            ActionRejected?.Invoke("member_presence",
+                                "PRESENCE_RECONCILIATION_RETRY_PENDING: " +
+                                (error ?? "UNKNOWN_ERROR"));
+                        }
+                    }, out rejection);
+
+                if (!started)
+                {
+                    _memberPresenceReconciliationInFlight = false;
+                    _memberPresenceReconciliationPending = true;
+                    _nextMemberPresenceReconcileAttemptAt = Time.unscaledTime + 1f;
+                    ActionRejected?.Invoke("member_presence",
+                        rejection ?? "PRESENCE_RECONCILIATION_COULD_NOT_START");
+                }
+            }
+            catch (Exception exception)
+            {
+                _memberPresenceReconciliationInFlight = false;
+                _memberPresenceReconciliationPending = true;
+                _nextMemberPresenceReconcileAttemptAt = Time.unscaledTime + 1f;
+                ActionRejected?.Invoke("member_presence",
+                    "PRESENCE_RECONCILIATION_EXCEPTION: " + exception.Message);
+            }
+        }
+
+        private static bool SequenceEqual(IList<string> left, IList<string> right)
+        {
+            if (left == null || right == null || left.Count != right.Count)
+                return false;
+            for (int i = 0; i < left.Count; i++)
+                if (left[i] != right[i]) return false;
+            return true;
+        }
+
         private void EnqueueActions(IList<NetworkRoomAction> actions)
         {
             if (actions == null) return;
