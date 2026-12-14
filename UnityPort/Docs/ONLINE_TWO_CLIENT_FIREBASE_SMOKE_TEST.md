@@ -79,7 +79,7 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 ## 8. Verificar presencia individual y desconexiones simultáneas
 
 1. Crear una sala de cuatro participantes: A como anfitrión y B, C y D como invitados. Confirmar que aparecen los documentos `rooms/{roomId}/presence/{uid}`, cada uno con los campos `uid`, `connected` y `lastSeenAt`. El timestamp debe ser de servidor.
-2. Observar que cada cliente actualiza su propio documento aproximadamente cada 10 segundos. Intentar desde B escribir el documento de C: Firestore debe denegar la operación. Intentar listar la colección desde un invitado: también debe denegarse.
+2. Observar que cada cliente actualiza su propio documento aproximadamente cada 10 segundos. El listener del anfitrión debe consultar solo los UID que siguen en `memberUids`, para que documentos históricos de antiguos miembros no desplacen las concesiones activas del límite de cuatro. Intentar desde B escribir el documento de C: Firestore debe denegar la operación. Intentar listar la colección desde un invitado: también debe denegarse.
 3. En B y C, cerrar la aplicación o ponerla en segundo plano al mismo tiempo. En un cierre limpio, ambos deben publicar `connected=false`; en una caída abrupta, el anfitrión debe detectar la expiración cuando `lastSeenAt` supere 25 segundos.
 4. Mantener A conectado. Confirmar que el anfitrión recibe ambas presencias, agrupa los dos UIDs desconectados y realiza una sola transacción de reconciliación. En el documento de sala deben avanzar juntos `stateVersion`, `disconnectedUids` y `playersSummary`; los personajes de B y C deben pasar a `BOT`. D debe seguir en `HUMAN`.
 5. Volver a conectar B y C. Sus concesiones nuevas deben retirar sus UIDs de `disconnectedUids`, pero los personajes deben seguir en `BOT` hasta que cada uno envíe `ReclaimSeat`. Verificar que cada recuperación cambia su personaje a `HUMAN` y guarda el recibo, todo en la misma transacción de acción.
@@ -114,6 +114,7 @@ No adelantar el reloj del dispositivo para acelerar los vencimientos. Usar los t
 - El snapshot final de ambos clientes coincide.
 - Un error local del listener se informa como fallo de verificación, no como rechazo del anfitrión; la interfaz mantiene el bloqueo hasta recibir el snapshot autoritativo para evitar duplicar la acción.
 - Las reglas de Firestore permanecen habilitadas y no se conceden escrituras adicionales al invitado.
+- La consulta de presencia del anfitrión queda limitada a los UID que actualmente pertenecen a la sala; documentos antiguos de miembros que salieron no ocupan el máximo de cuatro resultados.
 
 ## 10. Datos a registrar si falla
 
