@@ -1183,7 +1183,10 @@ namespace Commonspoly.Core.Networking
                     (success, error) =>
                     {
                         if (success && Room != null && Room.RoomId == snapshot.RoomId &&
-                            Room.HostUid == snapshot.HostUid)
+                            Room.HostUid == snapshot.HostUid &&
+                            Room.StateVersion <= snapshot.StateVersion &&
+                            (LatestSnapshot == null ||
+                             LatestSnapshot.StateVersion <= snapshot.StateVersion))
                         {
                             Room.StateVersion = snapshot.StateVersion;
                             Room.Round = snapshot.Round;
