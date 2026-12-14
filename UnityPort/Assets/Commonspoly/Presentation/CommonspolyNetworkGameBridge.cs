@@ -17,6 +17,7 @@ namespace Commonspoly.Presentation
         private const float HostHeartbeatIntervalSeconds =
             CommonspolyRoomLifecycleRules.HeartbeatIntervalMilliseconds / 1000f;
         private const float HostClaimRetryIntervalSeconds = 5f;
+        private const float HostRecoverySnapshotGraceSeconds = 5f;
 
         private readonly object _queueLock = new object();
         private readonly Queue<NetworkRoomAction> _pendingActions = new Queue<NetworkRoomAction>();
@@ -40,6 +41,7 @@ namespace Commonspoly.Presentation
         private bool _connectionRestoredPending;
         private bool _hostRecoveryPending;
         private bool _hostRecoveryFailureReported;
+        private float _hostRecoveryStartedAt;
         private string _hostRecoveryRoomKey;
         private bool _initialized;
 
@@ -216,6 +218,7 @@ namespace Commonspoly.Presentation
                 _hostRecoveryPending = false;
                 _hostRecoveryRoomKey = null;
                 _hostRecoveryFailureReported = false;
+                _hostRecoveryStartedAt = 0f;
                 _actionCommitInFlight = false;
                 _actionCommitRoomKey = null;
                 return;
@@ -229,6 +232,7 @@ namespace Commonspoly.Presentation
                 _hostRecoveryPending = false;
                 _hostRecoveryRoomKey = null;
                 _hostRecoveryFailureReported = false;
+                _hostRecoveryStartedAt = 0f;
                 return;
             }
 
@@ -249,6 +253,7 @@ namespace Commonspoly.Presentation
             {
                 _hostRecoveryPending = true;
                 _hostRecoveryFailureReported = false;
+                _hostRecoveryStartedAt = Time.unscaledTime;
                 _hostRecoveryRoomKey = key;
                 _hostStateDirty = false;
             }
@@ -344,11 +349,30 @@ namespace Commonspoly.Presentation
             var snapshot = _network.LatestSnapshot;
             if (snapshot == null)
             {
-                ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_MISSING");
+                if (Time.unscaledTime - _hostRecoveryStartedAt >=
+                    HostRecoverySnapshotGraceSeconds)
+                    ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_MISSING");
                 return;
             }
 
-            if (snapshot.RoomId != room.RoomId || snapshot.StateVersion != room.StateVersion)
+            if (snapshot.RoomId != room.RoomId)
+            {
+                ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_ROOM_MISMATCH");
+                return;
+            }
+
+            // The room listener emits its descriptor before its gameplay snapshot.
+            // A takeover descriptor may therefore arrive one callback ahead of the
+            // snapshot carrying the incremented version. Keep the action queue paused
+            // during this short hand-off window instead of reporting a false failure.
+            if (snapshot.StateVersion < room.StateVersion)
+            {
+                if (Time.unscaledTime - _hostRecoveryStartedAt >=
+                    HostRecoverySnapshotGraceSeconds)
+                    ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_VERSION_MISMATCH");
+                return;
+            }
+            if (snapshot.StateVersion > room.StateVersion)
             {
                 ReportHostRecoveryFailure("HOST_RECOVERY_SNAPSHOT_VERSION_MISMATCH");
                 return;
@@ -381,6 +405,7 @@ namespace Commonspoly.Presentation
             _lastAppliedSnapshotVersion = snapshot.StateVersion;
             _hostRecoveryPending = false;
             _hostRecoveryFailureReported = false;
+            _hostRecoveryStartedAt = 0f;
             _hostStateDirty = true;
             _nextHostPublishAttemptAt = 0f;
             if (warnings != null && warnings.Count > 0)
