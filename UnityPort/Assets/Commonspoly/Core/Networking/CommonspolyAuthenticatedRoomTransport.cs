@@ -61,7 +61,8 @@ namespace Commonspoly.Core.Networking
     public sealed class CommonspolyAuthenticatedRoomTransport :
         ICommonspolyRoomTransport, ICommonspolyRoomLaunchTransport,
         ICommonspolyActionResultTransport, ICommonspolyActionCompletionTransport,
-        ICommonspolyActionCommitTransport, IDisposable
+        ICommonspolyActionCommitTransport, ICommonspolyMemberPresenceTransport,
+        ICommonspolyPresenceReconciliationTransport, IDisposable
     {
         private readonly ICommonspolyAuthProvider _auth;
         private readonly ICommonspolyRoomGateway _gateway;
@@ -77,6 +78,7 @@ namespace Commonspoly.Core.Networking
         public event Action<NetworkConnectionState> ConnectionStateChanged;
         public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
         public event Action<NetworkActionResult> ActionResultReceived;
+        public event Action<System.Collections.Generic.IList<NetworkMemberPresence>> MemberPresenceReceived;
 
         public NetworkAuthIdentity Identity { get { return _identity; } }
         public string ExpectedUid { get; set; }
@@ -93,6 +95,9 @@ namespace Commonspoly.Core.Networking
             var resultGateway = _gateway as ICommonspolyActionResultGateway;
             if (resultGateway != null)
                 resultGateway.ActionResultReceived += ForwardActionResult;
+            var presenceGateway = _gateway as ICommonspolyMemberPresenceGateway;
+            if (presenceGateway != null)
+                presenceGateway.MemberPresenceReceived += ForwardMemberPresence;
         }
 
         public void Connect()
@@ -386,6 +391,45 @@ namespace Commonspoly.Core.Networking
             MarkActionProcessed(actionId, resultStatus, resultCode, completed);
         }
 
+        public void PublishMemberPresence(
+            bool connected, Action<bool, string> completed)
+        {
+            RequireRoom();
+            var presenceGateway = _gateway as ICommonspolyMemberPresenceGateway;
+            if (presenceGateway == null)
+            {
+                completed?.Invoke(false, "MEMBER_PRESENCE_NOT_SUPPORTED");
+                return;
+            }
+            presenceGateway.PublishMemberPresence(
+                _activeRoomId, _identity.Uid, connected, completed);
+        }
+
+        public void SubscribeToMemberPresence()
+        {
+            RequireRoom();
+            var presenceGateway = _gateway as ICommonspolyMemberPresenceGateway;
+            if (presenceGateway == null)
+                throw new InvalidOperationException("MEMBER_PRESENCE_NOT_SUPPORTED");
+            presenceGateway.SubscribeToMemberPresence(_activeRoomId);
+        }
+
+        public void ReconcileMemberPresence(
+            NetworkGameSnapshot snapshot,
+            System.Collections.Generic.IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            var presenceGateway = _gateway as ICommonspolyPresenceReconciliationGateway;
+            if (presenceGateway == null)
+            {
+                completed?.Invoke(false, "PRESENCE_RECONCILIATION_NOT_SUPPORTED");
+                return;
+            }
+            presenceGateway.ReconcileMemberPresence(
+                _activeRoomId, _identity.Uid, snapshot, disconnectedUids, completed);
+        }
+
         public void UpdateDisconnectedMembers(System.Collections.Generic.IList<string> disconnectedUids)
         {
             RequireRoom();
@@ -411,6 +455,14 @@ namespace Commonspoly.Core.Networking
             _expectedRoomCode = null;
             _activeRoomId = null;
             ConnectionStateChanged?.Invoke(NetworkConnectionState.Disconnected);
+        }
+
+        private void ForwardMemberPresence(
+            System.Collections.Generic.IList<NetworkMemberPresence> presences)
+        {
+            if (!IsAuthenticated || string.IsNullOrEmpty(_activeRoomId) || presences == null)
+                return;
+            MemberPresenceReceived?.Invoke(presences);
         }
 
         private void ForwardActionResult(NetworkActionResult result)
@@ -516,6 +568,9 @@ namespace Commonspoly.Core.Networking
             var resultGateway = _gateway as ICommonspolyActionResultGateway;
             if (resultGateway != null)
                 resultGateway.ActionResultReceived -= ForwardActionResult;
+            var presenceGateway = _gateway as ICommonspolyMemberPresenceGateway;
+            if (presenceGateway != null)
+                presenceGateway.MemberPresenceReceived -= ForwardMemberPresence;
             _disposed = true;
         }
     }
