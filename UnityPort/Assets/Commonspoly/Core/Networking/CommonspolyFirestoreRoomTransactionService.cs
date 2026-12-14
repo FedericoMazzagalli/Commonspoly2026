@@ -73,6 +73,36 @@ namespace Commonspoly.Core.Networking
             });
         }
 
+        public void ReconcileMemberPresence(
+            string roomId,
+            string authenticatedUid,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
+            Run(roomId, completed, (IDictionary<string, object> current, out IDictionary<string, object> patch, out string rejection) =>
+            {
+                NetworkRoomDescriptor room;
+                if (!TryReadRoom(roomId, current, out room, out rejection))
+                {
+                    patch = null;
+                    return false;
+                }
+
+                Dictionary<string, object> fields;
+                if (!CommonspolyFirestoreRoomMutations.TryBuildSnapshotUpdate(
+                    room, snapshot, authenticatedUid, disconnectedUids,
+                    out fields, out rejection))
+                {
+                    patch = null;
+                    return false;
+                }
+
+                patch = fields;
+                return true;
+            });
+        }
+
         public void LaunchRoom(
             string roomId,
             string authenticatedUid,
