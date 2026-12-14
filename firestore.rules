@@ -20,6 +20,15 @@ service cloud.firestore {
       return roomId is string && roomId.size() >= 9 && roomId.size() <= 16 && roomId.matches('^room_[A-Z0-9]{4,8}$');
     }
 
+    function isValidMemberPresence(data, uid) {
+      return data.keys().hasAll(['uid', 'connected', 'lastSeenAt']) &&
+        data.keys().hasOnly(['uid', 'connected', 'lastSeenAt']) &&
+        isValidId(uid) &&
+        data.uid == uid &&
+        data.connected is bool &&
+        data.lastSeenAt is timestamp;
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -841,10 +850,7 @@ service cloud.firestore {
           uid == request.auth.uid &&
           exists(/databases/$(database)/documents/rooms/$(roomId)) &&
           request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
-          incoming().keys().hasAll(['uid', 'connected', 'lastSeenAt']) &&
-          incoming().keys().hasOnly(['uid', 'connected', 'lastSeenAt']) &&
-          incoming().uid == uid &&
-          incoming().connected is bool &&
+          isValidMemberPresence(incoming(), uid) &&
           incoming().lastSeenAt == request.time;
 
         allow update: if isSignedIn() &&
@@ -853,11 +859,8 @@ service cloud.firestore {
           uid == request.auth.uid &&
           exists(/databases/$(database)/documents/rooms/$(roomId)) &&
           request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
-          incoming().keys().hasAll(['uid', 'connected', 'lastSeenAt']) &&
-          incoming().keys().hasOnly(['uid', 'connected', 'lastSeenAt']) &&
+          isValidMemberPresence(incoming(), uid) &&
           existing().uid == uid &&
-          incoming().uid == uid &&
-          incoming().connected is bool &&
           incoming().lastSeenAt == request.time &&
           incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'lastSeenAt']);
 
