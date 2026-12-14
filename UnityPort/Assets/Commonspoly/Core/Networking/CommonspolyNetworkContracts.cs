@@ -116,6 +116,52 @@ namespace Commonspoly.Core.Networking
     }
 
     [Serializable]
+    public sealed class NetworkMemberPresence
+    {
+        public string Uid;
+        public bool Connected;
+        public long LastSeenAtUnixMilliseconds;
+    }
+
+    /// <summary>
+    /// Optional per-member presence channel. Each authenticated client writes
+    /// only its own lease; the current host subscribes to the room-wide view.
+    /// </summary>
+    public interface ICommonspolyMemberPresenceGateway
+    {
+        event Action<IList<NetworkMemberPresence>> MemberPresenceReceived;
+        void PublishMemberPresence(
+            string roomId, string authenticatedUid, bool connected,
+            Action<bool, string> completed);
+        void SubscribeToMemberPresence(string roomId);
+    }
+
+    public interface ICommonspolyMemberPresenceTransport
+    {
+        event Action<IList<NetworkMemberPresence>> MemberPresenceReceived;
+        void PublishMemberPresence(bool connected, Action<bool, string> completed);
+        void SubscribeToMemberPresence();
+    }
+
+    /// <summary>
+    /// Host-only transaction that commits a presence-derived BOT/HUMAN roster
+    /// together with disconnectedUids and the next authoritative snapshot.
+    /// </summary>
+    public interface ICommonspolyPresenceReconciliationGateway
+    {
+        void ReconcileMemberPresence(
+            string roomId, string authenticatedUid, NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids, Action<bool, string> completed);
+    }
+
+    public interface ICommonspolyPresenceReconciliationTransport
+    {
+        void ReconcileMemberPresence(
+            NetworkGameSnapshot snapshot, IList<string> disconnectedUids,
+            Action<bool, string> completed);
+    }
+
+    [Serializable]
     public sealed class NetworkMemberInfo
     {
         public string Uid;
