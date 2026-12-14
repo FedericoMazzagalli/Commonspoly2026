@@ -849,6 +849,62 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void FormerHostReclaimsSeatWhenReconnectArrivesBeforeSuccessorDescriptor()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                var root = new GameObject("CommonspolyFormerHostReclaimOrderingTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    // The transport reports connectivity before the room listener
+                    // delivers the takeover descriptor. The client still appears host.
+                    transport.PushConnectionState(NetworkConnectionState.Reconnecting);
+                    transport.PushConnectionState(NetworkConnectionState.Connected);
+                    bridge.SendMessage("Update");
+                    Assert.IsTrue(network.IsHost);
+                    Assert.AreEqual(0, transport.SendActionCount);
+
+                    var migratedRoom = CreateRoom(true);
+                    migratedRoom.HostUid = "guest";
+                    migratedRoom.StateVersion = 6;
+                    migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
+                    migratedRoom.Members[0].IsHost = false;
+                    migratedRoom.Members[1].IsHost = true;
+                    network.SetRoomDescriptor(migratedRoom);
+
+                    var migratedSnapshot = CreateSnapshot("carolina");
+                    migratedSnapshot.HostUid = "guest";
+                    migratedSnapshot.StateVersion = migratedRoom.StateVersion;
+                    for (int i = 0; i < migratedSnapshot.Players.Count; i++)
+                        if (migratedSnapshot.Players[i].Id == "carolina")
+                            migratedSnapshot.Players[i].Controller = "BOT";
+
+                    transport.PushSnapshot(migratedSnapshot);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsFalse(network.IsHost);
+                    Assert.AreEqual(1, transport.SendActionCount);
+                    Assert.AreEqual(NetworkActionKind.ReclaimSeat, transport.LastAction.Kind);
+                    Assert.AreEqual("host", transport.LastAction.Uid);
+                    Assert.AreEqual("guest", transport.LastAction.HostUid);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void ReconnectedGuestDoesNotReclaimSeatWhenItsCharacterIsStillHuman()
         {
             var transport = new FakeTransport();
