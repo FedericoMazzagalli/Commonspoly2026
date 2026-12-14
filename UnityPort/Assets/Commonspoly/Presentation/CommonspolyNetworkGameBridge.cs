@@ -36,6 +36,8 @@ namespace Commonspoly.Presentation
         private float _nextMemberPresenceHeartbeatAt;
         private float _nextMemberPresenceEvaluationAt;
         private float _nextMemberPresenceReconcileAttemptAt;
+        private long _presenceServerTimeAnchorUnixMilliseconds;
+        private float _presenceRealtimeAnchorSeconds;
         private NetworkGameSnapshot _pendingSnapshot;
         private bool _hasPendingSnapshot;
         private CommonspolyNetworkSession _network;
@@ -275,6 +277,8 @@ namespace Commonspoly.Presentation
                 _nextMemberPresenceHeartbeatAt = 0f;
                 _nextMemberPresenceEvaluationAt = 0f;
                 _nextMemberPresenceReconcileAttemptAt = 0f;
+                _presenceServerTimeAnchorUnixMilliseconds = 0L;
+                _presenceRealtimeAnchorSeconds = 0f;
                 _nextGuestSeatReclaimAttemptAt = 0f;
                 return;
             }
@@ -285,6 +289,9 @@ namespace Commonspoly.Presentation
             if (presenceRoomChanged)
             {
                 _memberPresenceRoomKey = presenceRoomKey;
+                _presenceServerTimeAnchorUnixMilliseconds =
+                    room.HostHeartbeatAtUnixMilliseconds;
+                _presenceRealtimeAnchorSeconds = Time.realtimeSinceStartup;
                 _latestMemberPresence = new List<NetworkMemberPresence>();
                 _hasMemberPresenceSnapshot = false;
                 _memberPresenceReconciliationPending = false;
@@ -293,6 +300,14 @@ namespace Commonspoly.Presentation
                     Time.unscaledTime + MemberPresenceEvaluationSeconds;
                 _nextMemberPresenceReconcileAttemptAt = 0f;
             }
+            if (room.HostHeartbeatAtUnixMilliseconds >
+                _presenceServerTimeAnchorUnixMilliseconds)
+            {
+                _presenceServerTimeAnchorUnixMilliseconds =
+                    room.HostHeartbeatAtUnixMilliseconds;
+                _presenceRealtimeAnchorSeconds = Time.realtimeSinceStartup;
+            }
+
             if (presenceRoomChanged || connectionRestored)
             {
                 _nextMemberPresenceHeartbeatAt = 0f;
@@ -923,7 +938,7 @@ namespace Commonspoly.Presentation
                 return;
             }
 
-            long nowUnixMilliseconds = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            long nowUnixMilliseconds = EstimatePresenceServerNowUnixMilliseconds();
             var presenceByUid = new Dictionary<string, NetworkMemberPresence>();
             for (int i = 0; i < presenceSnapshot.Count; i++)
                 if (presenceSnapshot[i] != null &&
@@ -1032,6 +1047,17 @@ namespace Commonspoly.Presentation
                 ActionRejected?.Invoke("member_presence",
                     "PRESENCE_RECONCILIATION_EXCEPTION: " + exception.Message);
             }
+        }
+
+        private long EstimatePresenceServerNowUnixMilliseconds()
+        {
+            if (_presenceServerTimeAnchorUnixMilliseconds <= 0L)
+                return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            double elapsedSeconds = Math.Max(
+                0.0, Time.realtimeSinceStartup - _presenceRealtimeAnchorSeconds);
+            return _presenceServerTimeAnchorUnixMilliseconds +
+                (long)(elapsedSeconds * 1000.0);
         }
 
         private static bool SequenceEqual(IList<string> left, IList<string> right)
@@ -1425,6 +1451,8 @@ namespace Commonspoly.Presentation
             _nextMemberPresenceHeartbeatAt = 0f;
             _nextMemberPresenceEvaluationAt = 0f;
             _nextMemberPresenceReconcileAttemptAt = 0f;
+            _presenceServerTimeAnchorUnixMilliseconds = 0L;
+            _presenceRealtimeAnchorSeconds = 0f;
             _actionCommitInFlight = false;
             _actionCommitRoomKey = null;
             _guestSeatReclaimPending = false;
