@@ -562,6 +562,7 @@ namespace Commonspoly.Platforms.Firebase
                     error =>
                     {
                         if (_disposed || roomId != _activeRoomId) return;
+                        StopMemberPresenceSubscription();
                         LastError = error;
                         SetConnectionState(NetworkConnectionState.Reconnecting);
                     });
