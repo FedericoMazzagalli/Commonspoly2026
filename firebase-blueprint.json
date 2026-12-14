@@ -590,7 +590,7 @@
           "description": "Firebase Auth UID matching the parent presence document ID.",
           "minLength": 1,
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\\\-]+$"
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "connected": {
           "type": "boolean",
