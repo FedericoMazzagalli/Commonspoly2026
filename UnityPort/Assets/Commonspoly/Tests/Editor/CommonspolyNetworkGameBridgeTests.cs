@@ -898,6 +898,14 @@ namespace Commonspoly.Tests
                     Assert.AreEqual("host", transport.LastAction.HostUid);
                     Assert.AreEqual(snapshot.StateVersion, bridge.LastAppliedSnapshotVersion);
 
+                    string chatActionId;
+                    string chatRejection;
+                    Assert.IsFalse(bridge.TrySendGuestAction(
+                        NetworkActionKind.Chat, "No enviar hasta recuperar el asiento",
+                        out chatActionId, out chatRejection));
+                    Assert.AreEqual("LOCAL_SEAT_DISCONNECTED", chatRejection,
+                        "The disconnected player cannot send normal actions while their seat is controlled by a BOT.");
+
                     bridge.SendMessage("Update");
                     bridge.SendMessage("Update");
                     Assert.AreEqual(1, transport.SendActionCount,
