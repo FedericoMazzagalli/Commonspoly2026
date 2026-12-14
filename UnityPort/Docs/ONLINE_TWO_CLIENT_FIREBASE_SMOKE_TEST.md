@@ -76,7 +76,19 @@ No editar manualmente el documento para simular una decisión del host: las regl
 
 No adelantar el reloj del equipo para forzar el test: las reglas de Firestore comparan el heartbeat con `request.time` del servidor. No borrar ni editar manualmente el documento de sala durante la prueba.
 
-## 8. Criterios de aceptación
+## 8. Verificar presencia individual y desconexiones simultáneas
+
+1. Crear una sala de cuatro participantes: A como anfitrión y B, C y D como invitados. Confirmar que aparecen los documentos `rooms/{roomId}/presence/{uid}`, cada uno con los campos `uid`, `connected` y `lastSeenAt`. El timestamp debe ser de servidor.
+2. Observar que cada cliente actualiza su propio documento aproximadamente cada 10 segundos. Intentar desde B escribir el documento de C: Firestore debe denegar la operación. Intentar listar la colección desde un invitado: también debe denegarse.
+3. En B y C, cerrar la aplicación o ponerla en segundo plano al mismo tiempo. En un cierre limpio, ambos deben publicar `connected=false`; en una caída abrupta, el anfitrión debe detectar la expiración cuando `lastSeenAt` supere 25 segundos.
+4. Mantener A conectado. Confirmar que el anfitrión recibe ambas presencias, agrupa los dos UIDs desconectados y realiza una sola transacción de reconciliación. En el documento de sala deben avanzar juntos `stateVersion`, `disconnectedUids` y `playersSummary`; los personajes de B y C deben pasar a `BOT`. D debe seguir en `HUMAN`.
+5. Volver a conectar B y C. Sus concesiones nuevas deben retirar sus UIDs de `disconnectedUids`, pero los personajes deben seguir en `BOT` hasta que cada uno envíe `ReclaimSeat`. Verificar que cada recuperación cambia su personaje a `HUMAN` y guarda el recibo, todo en la misma transacción de acción.
+6. Repetir el escenario con un invitado que se desconecta y vuelve antes de que venza el plazo. Su concesión fresca no debe convertirlo en BOT ni generar una reconciliación innecesaria.
+7. Repetir la desconexión múltiple mientras el anfitrión está reconectando. No debe procesar acciones ni publicar snapshots durante la desconexión; al recuperar la conexión debe reanudar el listener de presencia y reconciliar con el estado completo más reciente.
+
+No adelantar el reloj del dispositivo para acelerar los vencimientos. Usar los timestamps de servidor de Firestore. Esta prueba requiere un proyecto Firebase real con las reglas actualizadas publicadas.
+
+## 9. Criterios de aceptación
 
 - Dos UID distintos están en la misma sala y cada uno controla el personaje seleccionado.
 - Solo el anfitrión aplica las reglas y publica snapshots.
@@ -103,7 +115,7 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 - Un error local del listener se informa como fallo de verificación, no como rechazo del anfitrión; la interfaz mantiene el bloqueo hasta recibir el snapshot autoritativo para evitar duplicar la acción.
 - Las reglas de Firestore permanecen habilitadas y no se conceden escrituras adicionales al invitado.
 
-## 9. Datos a registrar si falla
+## 10. Datos a registrar si falla
 
 Anotar el código de sala (no publicar credenciales), plataformas/builds utilizadas, versión de snapshot antes y después, UID parcialmente enmascarado, estado de conexión y código de error. No compartir contraseñas, ID tokens, API keys privadas ni documentos completos de autenticación.
 
