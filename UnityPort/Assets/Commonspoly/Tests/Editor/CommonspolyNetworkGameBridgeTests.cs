@@ -383,7 +383,7 @@ namespace Commonspoly.Tests
         }
 
         [Test]
-        public void NewHostDoesNotPublishWhenRecoverySnapshotIsBehindRoomVersion()
+        public void NewHostWaitsForSnapshotMatchingTakeoverDescriptorBeforePublishing()
         {
             var transport = new FakeTransport();
             using (var network = new CommonspolyNetworkSession(transport))
@@ -404,29 +404,32 @@ namespace Commonspoly.Tests
                     bridge.ActionRejected += (id, reason) => failure = reason;
                     bridge.Initialize(network, game);
 
-                    var snapshot = CreateSnapshot("carolina");
+                    var previousSnapshot = CreateSnapshot("carolina");
                     string snapshotRejection;
-                    Assert.IsTrue(network.TryAcceptSnapshot(snapshot, out snapshotRejection), snapshotRejection);
+                    Assert.IsTrue(network.TryAcceptSnapshot(previousSnapshot, out snapshotRejection),
+                        snapshotRejection);
 
                     var migratedRoom = CreateRoom();
                     migratedRoom.HostUid = "guest";
-                    migratedRoom.StateVersion = snapshot.StateVersion + 1;
-                    migratedRoom.Round = snapshot.Round;
-                    migratedRoom.ActivePlayerIndex = snapshot.ActivePlayerIndex;
+                    migratedRoom.StateVersion = previousSnapshot.StateVersion + 1;
+                    migratedRoom.Round = previousSnapshot.Round;
+                    migratedRoom.ActivePlayerIndex = previousSnapshot.ActivePlayerIndex;
                     migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
                     migratedRoom.Members[0].IsHost = false;
                     migratedRoom.Members[1].IsHost = true;
                     transport.PushRoom(migratedRoom);
 
+                    // The room descriptor is delivered before the full snapshot.
+                    // The successor must wait, not publish a duplicate/stale state.
                     bridge.SendMessage("Update");
 
                     Assert.IsTrue(network.IsHost);
-                    Assert.IsNull(transport.PublishedSnapshot,
-                        "A host without the exact latest authoritative version must not overwrite the room.");
-                    StringAssert.Contains("HOST_RECOVERY_SNAPSHOT_VERSION_MISMATCH", failure);
+                    Assert.IsNull(transport.PublishedSnapshot);
+                    Assert.IsNull(failure,
+                        "A snapshot that is one listener callback behind is not yet a recovery failure.");
 
                     Assert.IsNotNull(transport.PendingActionsCallback);
-                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    transport.PushActions(new List<NetworkRoomAction>
                     {
                         new NetworkRoomAction
                         {
@@ -436,14 +439,31 @@ namespace Commonspoly.Tests
                             DisplayAlias = "Host",
                             Kind = NetworkActionKind.Chat,
                             PayloadText = "Mensaje pendiente",
-                            TargetRound = snapshot.Round,
+                            TargetRound = previousSnapshot.Round,
                             Processed = false,
                             CreatedAtUnixMilliseconds = 10
                         }
                     });
                     bridge.SendMessage("Update");
                     CollectionAssert.IsEmpty(transport.ProcessedActionIds,
-                        "Queued actions must remain pending while the successor lacks a recoverable state.");
+                        "The successor must keep queued actions paused until it has the matching snapshot.");
+
+                    var migratedSnapshot = CreateSnapshot("carolina");
+                    migratedSnapshot.HostUid = "guest";
+                    migratedSnapshot.StateVersion = migratedRoom.StateVersion;
+                    migratedSnapshot.Players[0].Controller = "BOT";
+                    Assert.IsTrue(network.TryAcceptSnapshot(migratedSnapshot, out snapshotRejection),
+                        snapshotRejection);
+
+                    bridge.SendMessage("Update");
+
+                    Assert.IsNotNull(transport.PublishedSnapshot);
+                    Assert.AreEqual(migratedRoom.StateVersion + 1,
+                        transport.PublishedSnapshot.StateVersion);
+                    Assert.AreEqual("guest", transport.PublishedSnapshot.HostUid);
+                    Assert.AreEqual(6, transport.PublishedSnapshot.StateVersion,
+                        "The successor must publish only after applying the exact takeover version.");
+                    Assert.IsNull(failure);
                 }
                 finally
                 {
