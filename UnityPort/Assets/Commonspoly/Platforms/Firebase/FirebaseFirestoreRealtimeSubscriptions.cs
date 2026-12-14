@@ -131,7 +131,8 @@ namespace Commonspoly.Platforms.Firebase
             Query presence = firestore
                 .Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
                 .Document(roomId)
-                .Collection(CommonspolyFirestoreWireMapper.PresenceSubcollection);
+                .Collection(CommonspolyFirestoreWireMapper.PresenceSubcollection)
+                .Limit(CommonspolyRoomLifecycleRules.MaximumMembers);
 
             _listener = presence.Listen(snapshot =>
             {
