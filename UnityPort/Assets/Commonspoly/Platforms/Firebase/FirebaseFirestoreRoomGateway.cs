@@ -22,7 +22,8 @@ namespace Commonspoly.Platforms.Firebase
     public sealed class FirebaseFirestoreRoomGateway :
         ICommonspolyRoomGateway, ICommonspolyRoomLaunchGateway,
         ICommonspolyActionResultGateway, ICommonspolyActionCompletionGateway,
-        ICommonspolyActionCommitGateway, IDisposable
+        ICommonspolyActionCommitGateway, ICommonspolyMemberPresenceGateway,
+        ICommonspolyPresenceReconciliationGateway, IDisposable
     {
         private delegate bool TryBuildRoomPatch(
             NetworkRoomDescriptor room,
@@ -39,6 +40,9 @@ namespace Commonspoly.Platforms.Firebase
         private NetworkRoomDescriptor _currentRoom;
         private FirebaseFirestoreRoomSubscription _roomSubscription;
         private FirebaseFirestorePendingActionsSubscription _pendingActionsSubscription;
+        private FirebaseFirestoreMemberPresenceSubscription _memberPresenceSubscription;
+        private string _memberPresenceRoomId;
+        private string _presenceSubscriptionRoomId;
         private Action<IList<NetworkRoomAction>> _pendingActionsCallback;
         private string _pendingActionsHostUid;
         private readonly Dictionary<string, FirebaseFirestoreActionResultSubscription>
@@ -53,6 +57,7 @@ namespace Commonspoly.Platforms.Firebase
         public event Action<NetworkRoomDescriptor> RoomJoined;
         public event Action<NetworkConnectionState> ConnectionStateChanged;
         public event Action<NetworkActionResult> ActionResultReceived;
+        public event Action<IList<NetworkMemberPresence>> MemberPresenceReceived;
 
         public string LastError { get; private set; }
 
@@ -484,6 +489,109 @@ namespace Commonspoly.Platforms.Firebase
             _actionResultSubscriptions[actionId] = subscription;
         }
 
+        public void PublishMemberPresence(
+            string roomId,
+            string authenticatedUid,
+            bool connected,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId || _identity == null ||
+                authenticatedUid != _identity.Uid)
+            {
+                completed?.Invoke(false, "PRESENCE_IDENTITY_MISMATCH");
+                return;
+            }
+
+            DocumentReference presenceRef = RoomReference(roomId)
+                .Collection(CommonspolyFirestoreWireMapper.PresenceSubcollection)
+                .Document(authenticatedUid);
+            var fields = new Dictionary<string, object>
+            {
+                { "uid", authenticatedUid },
+                { "connected", connected },
+                { "lastSeenAt", FieldValue.ServerTimestamp }
+            };
+
+            try
+            {
+                presenceRef.SetAsync(fields).ContinueWithOnMainThread(task =>
+                {
+                    bool success = task.Status == TaskStatus.RanToCompletion;
+                    string error = task.IsCanceled ? "PRESENCE_WRITE_CANCELLED" :
+                        task.IsFaulted ? "PRESENCE_WRITE_FAILED: " +
+                            task.Exception?.GetBaseException().Message : null;
+                    if (success)
+                        _memberPresenceRoomId = connected ? roomId : null;
+                    else
+                        LastError = error;
+                    completed?.Invoke(success, error);
+                });
+            }
+            catch (Exception exception)
+            {
+                LastError = "PRESENCE_WRITE_FAILED: " + exception.Message;
+                completed?.Invoke(false, LastError);
+            }
+        }
+
+        public void SubscribeToMemberPresence(string roomId)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId || _currentRoom == null ||
+                _currentRoom.HostUid != _identity.Uid)
+            {
+                StopMemberPresenceSubscription();
+                return;
+            }
+            if (_memberPresenceSubscription != null &&
+                _presenceSubscriptionRoomId == roomId)
+                return;
+
+            StopMemberPresenceSubscription();
+            try
+            {
+                _presenceSubscriptionRoomId = roomId;
+                _memberPresenceSubscription = new FirebaseFirestoreMemberPresenceSubscription(
+                    _firestore, roomId,
+                    presences => MemberPresenceReceived?.Invoke(presences),
+                    error =>
+                    {
+                        if (_disposed || roomId != _activeRoomId) return;
+                        LastError = error;
+                        SetConnectionState(NetworkConnectionState.Reconnecting);
+                    });
+            }
+            catch (Exception exception)
+            {
+                _presenceSubscriptionRoomId = null;
+                LastError = "PRESENCE_LISTENER_START_FAILED: " + exception.Message;
+            }
+        }
+
+        public void ReconcileMemberPresence(
+            string roomId,
+            string authenticatedUid,
+            NetworkGameSnapshot snapshot,
+            IList<string> disconnectedUids,
+            Action<bool, string> completed)
+        {
+            RequireRoom();
+            if (roomId != _activeRoomId || authenticatedUid != _identity.Uid)
+            {
+                completed?.Invoke(false, "PRESENCE_RECONCILIATION_IDENTITY_MISMATCH");
+                return;
+            }
+
+            _roomTransactions.ReconcileMemberPresence(
+                roomId, authenticatedUid, snapshot, disconnectedUids,
+                (success, error) =>
+                {
+                    RecordOperation(success, error, "FIRESTORE_PRESENCE_RECONCILIATION_FAILED");
+                    completed?.Invoke(success, error);
+                });
+        }
+
         public void UpdateDisconnectedMembers(IList<string> disconnectedUids)
         {
             RequireRoom();
@@ -839,6 +947,7 @@ namespace Commonspoly.Platforms.Firebase
             StopRoomSubscription();
             StopPendingActionsSubscription();
             StopActionResultSubscriptions();
+            StopMemberPresenceSubscription();
             _pendingActionsCallback = null;
         }
 
@@ -864,6 +973,16 @@ namespace Commonspoly.Platforms.Firebase
                 _pendingActionsSubscription = null;
             }
             _pendingActionsHostUid = null;
+        }
+
+        private void StopMemberPresenceSubscription()
+        {
+            if (_memberPresenceSubscription != null)
+            {
+                _memberPresenceSubscription.Dispose();
+                _memberPresenceSubscription = null;
+            }
+            _presenceSubscriptionRoomId = null;
         }
 
         private void RequireAuthenticated()
