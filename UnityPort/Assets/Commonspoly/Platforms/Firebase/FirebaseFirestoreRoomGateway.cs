@@ -43,6 +43,7 @@ namespace Commonspoly.Platforms.Firebase
         private FirebaseFirestoreMemberPresenceSubscription _memberPresenceSubscription;
         private string _memberPresenceRoomId;
         private string _presenceSubscriptionRoomId;
+        private string _presenceSubscriptionMemberKey;
         private Action<IList<NetworkRoomAction>> _pendingActionsCallback;
         private string _pendingActionsHostUid;
         private readonly Dictionary<string, FirebaseFirestoreActionResultSubscription>
@@ -548,16 +549,19 @@ namespace Commonspoly.Platforms.Firebase
                 StopMemberPresenceSubscription();
                 return;
             }
+            string memberKey = string.Join("|", _currentRoom.MemberUids);
             if (_memberPresenceSubscription != null &&
-                _presenceSubscriptionRoomId == roomId)
+                _presenceSubscriptionRoomId == roomId &&
+                _presenceSubscriptionMemberKey == memberKey)
                 return;
 
             StopMemberPresenceSubscription();
             try
             {
                 _presenceSubscriptionRoomId = roomId;
+                _presenceSubscriptionMemberKey = memberKey;
                 _memberPresenceSubscription = new FirebaseFirestoreMemberPresenceSubscription(
-                    _firestore, roomId,
+                    _firestore, roomId, _currentRoom.MemberUids,
                     presences => MemberPresenceReceived?.Invoke(presences),
                     error =>
                     {
@@ -1004,6 +1008,7 @@ namespace Commonspoly.Platforms.Firebase
                 _memberPresenceSubscription = null;
             }
             _presenceSubscriptionRoomId = null;
+            _presenceSubscriptionMemberKey = null;
         }
 
         private void RequireAuthenticated()
