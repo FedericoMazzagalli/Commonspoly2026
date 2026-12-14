@@ -105,6 +105,105 @@ namespace Commonspoly.Platforms.Firebase
     }
 
     /// <summary>
+    /// Watches per-member connection leases. Only the current room host is
+    /// authorized by firestore.rules to list this collection.
+    /// </summary>
+    public sealed class FirebaseFirestoreMemberPresenceSubscription : IDisposable
+    {
+        private readonly ListenerRegistration _listener;
+        private readonly Action<IList<NetworkMemberPresence>> _presenceReceived;
+        private readonly Action<string> _error;
+        private bool _disposed;
+
+        public FirebaseFirestoreMemberPresenceSubscription(
+            FirebaseFirestore firestore,
+            string roomId,
+            Action<IList<NetworkMemberPresence>> presenceReceived,
+            Action<string> error)
+        {
+            if (firestore == null) throw new ArgumentNullException(nameof(firestore));
+            if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
+                throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
+            _presenceReceived = presenceReceived ??
+                throw new ArgumentNullException(nameof(presenceReceived));
+            _error = error;
+
+            Query presence = firestore
+                .Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
+                .Document(roomId)
+                .Collection(CommonspolyFirestoreWireMapper.PresenceSubcollection);
+
+            _listener = presence.Listen(snapshot =>
+            {
+                if (_disposed || snapshot == null) return;
+                try
+                {
+                    var members = new List<NetworkMemberPresence>();
+                    foreach (DocumentSnapshot document in snapshot.Documents)
+                    {
+                        if (!document.Exists ||
+                            !CommonspolyRoomLifecycleRules.IsValidMemberUid(document.Id))
+                            continue;
+
+                        IDictionary<string, object> fields =
+                            FirebaseFirestoreValueConverter.FromFirestoreFields(
+                                document.ToDictionary());
+                        object rawConnected;
+                        if (!fields.TryGetValue("connected", out rawConnected) ||
+                            !(rawConnected is bool))
+                            continue;
+
+                        object rawLastSeen;
+                        if (!fields.TryGetValue("lastSeenAt", out rawLastSeen))
+                            continue;
+
+                        long lastSeenAt = ToUnixMilliseconds(rawLastSeen);
+                        if (lastSeenAt <= 0) continue;
+
+                        members.Add(new NetworkMemberPresence
+                        {
+                            Uid = document.Id,
+                            Connected = (bool)rawConnected,
+                            LastSeenAtUnixMilliseconds = lastSeenAt
+                        });
+                    }
+
+                    _presenceReceived(members);
+                }
+                catch (Exception exception)
+                {
+                    _error?.Invoke("PRESENCE_MAPPING_FAILED: " + exception.Message);
+                }
+            });
+
+            _listener.ListenerTask.ContinueWithOnMainThread(task =>
+            {
+                if (!_disposed && task.IsFaulted)
+                    _error?.Invoke("PRESENCE_LISTENER_FAILED: " +
+                        task.Exception?.GetBaseException().Message);
+            });
+        }
+
+        private static long ToUnixMilliseconds(object value)
+        {
+            if (value is DateTimeOffset)
+                return ((DateTimeOffset)value).ToUnixTimeMilliseconds();
+            if (value is DateTime)
+                return new DateTimeOffset((DateTime)value).ToUnixTimeMilliseconds();
+            if (value is long) return (long)value;
+            if (value is int) return (int)value;
+            return 0L;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _listener.Stop();
+        }
+    }
+
+    /// <summary>
     /// Real-time listener for all still-unprocessed room actions. Only the
     /// current room host can attach via Firestore rules; omitting the action's
     /// original hostUid filter lets a successor drain an interrupted host epoch.
