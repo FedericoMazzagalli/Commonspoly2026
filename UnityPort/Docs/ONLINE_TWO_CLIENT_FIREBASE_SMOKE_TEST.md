@@ -83,8 +83,9 @@ No adelantar el reloj del equipo para forzar el test: las reglas de Firestore co
 3. En B y C, cerrar la aplicación o ponerla en segundo plano al mismo tiempo. En un cierre limpio, ambos deben publicar `connected=false`; en una caída abrupta, el anfitrión debe detectar la expiración cuando `lastSeenAt` supere 25 segundos.
 4. Mantener A conectado. Confirmar que el anfitrión recibe ambas presencias, agrupa los dos UIDs desconectados y realiza una sola transacción de reconciliación. En el documento de sala deben avanzar juntos `stateVersion`, `disconnectedUids` y `playersSummary`; los personajes de B y C deben pasar a `BOT`. D debe seguir en `HUMAN`.
 5. Volver a conectar B y C. Sus concesiones nuevas deben retirar sus UIDs de `disconnectedUids`, pero los personajes deben seguir en `BOT` hasta que cada uno envíe `ReclaimSeat`. Verificar que cada recuperación cambia su personaje a `HUMAN` y guarda el recibo, todo en la misma transacción de acción.
-6. Repetir el escenario con un invitado que se desconecta y vuelve antes de que venza el plazo. Su concesión fresca no debe convertirlo en BOT ni generar una reconciliación innecesaria.
-7. Repetir la desconexión múltiple mientras el anfitrión está reconectando. No debe procesar acciones ni publicar snapshots durante la desconexión; al recuperar la conexión debe reanudar el listener de presencia y reconciliar con el estado completo más reciente.
+6. Repetir en un dispositivo móvil dejando la aplicación en segundo plano y reanudándola sin cortar la conexión. Al volver, el cliente debe actualizar `connected=true` y, si el asiento pasó a `BOT` durante la pausa, enviar una única acción `ReclaimSeat` sin requerir un evento de reconexión del socket.
+7. Repetir el escenario con un invitado que se desconecta y vuelve antes de que venza el plazo. Su concesión fresca no debe convertirlo en BOT ni generar una reconciliación innecesaria.
+8. Repetir la desconexión múltiple mientras el anfitrión está reconectando. No debe procesar acciones ni publicar snapshots durante la desconexión; al recuperar la conexión debe reanudar el listener de presencia y reconciliar con el estado completo más reciente.
 
 No adelantar el reloj del dispositivo para acelerar los vencimientos. Usar los timestamps de servidor de Firestore. Esta prueba requiere un proyecto Firebase real con las reglas actualizadas publicadas.
 
