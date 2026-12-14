@@ -75,6 +75,16 @@ namespace Commonspoly.Presentation
             _initialized = true;
             _hostStateDirty = _network.IsHost;
             lock (_queueLock) _roomChangedPending = true;
+            if (!_network.IsHost && _network.Room != null &&
+                _network.Room.Status == NetworkRoomStatus.Playing)
+            {
+                // Re-attaching the bridge to an already joined match (for example
+                // after reopening the client) must also offer the current member a
+                // reclaim attempt when their seat was handed to a BOT.
+                _guestSeatReclaimPending = true;
+                _guestSeatReclaimRoomKey =
+                    _network.Room.RoomId + ":" + _network.Room.HostUid;
+            }
             if (!_network.IsHost && _network.LatestSnapshot != null)
                 EnqueueSnapshot(_network.LatestSnapshot);
         }
