@@ -1224,6 +1224,62 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void GuestReclaimsBotSeatAfterApplicationResumeWithoutSocketReconnect()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                var root = new GameObject("CommonspolyPresenceResumeReclaimTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+
+                    var initialSnapshot = CreateSnapshot("carolina");
+                    string rejection;
+                    Assert.IsTrue(network.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(0, transport.SendActionCount);
+
+                    bridge.SendMessage("OnApplicationPause", true);
+                    Assert.IsFalse(transport.LastMemberPresenceConnected);
+
+                    var disconnectedRoom = CreateRoom(true);
+                    disconnectedRoom.StateVersion = initialSnapshot.StateVersion + 1;
+                    disconnectedRoom.Round = initialSnapshot.Round;
+                    transport.PushRoom(disconnectedRoom);
+
+                    var botSnapshot = CreateSnapshot("carolina");
+                    botSnapshot.StateVersion = disconnectedRoom.StateVersion;
+                    for (int i = 0; i < botSnapshot.Players.Count; i++)
+                        if (botSnapshot.Players[i].Id == "chelsea")
+                            botSnapshot.Players[i].Controller = "BOT";
+                    transport.PushSnapshot(botSnapshot);
+                    bridge.SendMessage("Update");
+                    Assert.AreEqual(0, transport.SendActionCount,
+                        "The paused client has not yet attempted reclaim.");
+
+                    bridge.SendMessage("OnApplicationPause", false);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsTrue(transport.LastMemberPresenceConnected,
+                        "Resuming the app refreshes its own presence lease.");
+                    Assert.AreEqual(1, transport.SendActionCount);
+                    Assert.AreEqual(NetworkActionKind.ReclaimSeat, transport.LastAction.Kind);
+                    Assert.AreEqual("guest", transport.LastAction.Uid);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void ReconnectedGuestDoesNotReclaimSeatWhenItsCharacterIsStillHuman()
         {
             var transport = new FakeTransport();
