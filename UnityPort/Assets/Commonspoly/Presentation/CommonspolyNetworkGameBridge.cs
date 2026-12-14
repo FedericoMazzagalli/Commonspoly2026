@@ -309,10 +309,18 @@ namespace Commonspoly.Presentation
             }
 
             if (presenceRoomChanged || connectionRestored)
-            {
                 _nextMemberPresenceHeartbeatAt = 0f;
-                if (connectionRestored && _hasMemberPresenceSnapshot)
-                    _memberPresenceReconciliationPending = true;
+
+            if (connectionRestored && !presenceRoomChanged)
+            {
+                // Never reconcile from presence data cached before the outage:
+                // still-connected guests may have refreshed their leases while
+                // this host listener was offline. Wait for its fresh initial snapshot.
+                _latestMemberPresence = new List<NetworkMemberPresence>();
+                _hasMemberPresenceSnapshot = false;
+                _memberPresenceReconciliationPending = false;
+                _nextMemberPresenceEvaluationAt =
+                    Time.unscaledTime + MemberPresenceEvaluationSeconds;
             }
 
             if (_network.IsHost && room.Status != NetworkRoomStatus.Finished)
