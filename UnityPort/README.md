@@ -194,7 +194,7 @@ La migración Unity prepara una capa independiente del proveedor:
 
 ## Recuperación automática del anfitrión
 
-El puente online envía un heartbeat del anfitrión cada 10 segundos mientras el transporte está conectado y la sala no está finalizada. Los clientes invitados conectados comprueban el vencimiento del heartbeat y solicitan una toma de control transaccional cuando supera los 25 segundos. La autoridad local no cambia por la solicitud: solo cambia al recibir el descriptor de sala autenticado que confirma el nuevo `hostUid`. Las reclamaciones simultáneas quedan arbitradas por la transacción Firestore y sus reglas.
+El puente online envía un heartbeat del anfitrión cada 10 segundos mientras el transporte está conectado y la sala no está finalizada. Los clientes invitados conectados comprueban el vencimiento del heartbeat y solicitan una toma de control transaccional cuando supera los 25 segundos. La autoridad local no cambia por la solicitud: solo cambia al recibir el descriptor de sala autenticado que confirma el nuevo `hostUid`. Las reclamaciones simultáneas quedan arbitradas por la transacción Firestore y sus reglas. El listener de sala emite primero el descriptor y después el snapshot; si el nuevo descriptor ya avanzó `stateVersion`, el sucesor mantiene la recuperación y la cola pausadas hasta recibir el snapshot de esa versión exacta. Un desfase breve entre ambos callbacks no se presenta como fallo inmediato; si el snapshot no llega dentro de cinco segundos se informa el problema, sin publicar el estado local.
 
 ## Recuperación de acciones pendientes
 
