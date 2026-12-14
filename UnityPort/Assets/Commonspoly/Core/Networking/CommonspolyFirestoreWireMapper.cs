@@ -13,6 +13,7 @@ namespace Commonspoly.Core.Networking
     {
         public const string RoomsCollection = "rooms";
         public const string ActionsSubcollection = "actions";
+        public const string PresenceSubcollection = "presence";
         public const int MaximumActionPayloadLength = 180;
 
         public static NetworkGameSnapshot FromRoomSnapshotFields(
