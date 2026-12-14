@@ -1381,6 +1381,15 @@ namespace Commonspoly.Presentation
 
         public void Shutdown()
         {
+            if (_initialized && _network != null && _network.Room != null &&
+                _network.ConnectionState == NetworkConnectionState.Connected)
+            {
+                // Best-effort offline lease. If the device is already offline,
+                // the host still expires the last server timestamp after 25 seconds.
+                string ignored;
+                _network.TryPublishMemberPresence(false, null, out ignored);
+            }
+
             if (_network != null)
             {
                 _network.RoomChanged -= HandleRoomChanged;
@@ -1437,6 +1446,22 @@ namespace Commonspoly.Presentation
             _nextHostClaimAttemptAt = 0f;
             _hostLeaseRoomKey = null;
             _initialized = false;
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (!_initialized || _network == null || _network.Room == null)
+                return;
+
+            if (paused)
+            {
+                string ignored;
+                _network.TryPublishMemberPresence(false, null, out ignored);
+            }
+            else
+            {
+                _nextMemberPresenceHeartbeatAt = 0f;
+            }
         }
 
         private void OnDisable()
