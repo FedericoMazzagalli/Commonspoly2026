@@ -815,6 +815,54 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+
+      // Per-member online presence leases. A client can write only its own
+      // document; only the current room host can list the room-wide collection.
+      match /presence/{uid} {
+        allow get: if isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          isValidRoomId(roomId) &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+          (request.auth.uid == uid ||
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid);
+
+        allow list: if isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          isValidRoomId(roomId) &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid &&
+          request.query.limit != null &&
+          request.query.limit <= 4;
+
+        allow create: if isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          isValidRoomId(roomId) &&
+          uid == request.auth.uid &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+          incoming().keys().hasAll(['uid', 'connected', 'lastSeenAt']) &&
+          incoming().keys().hasOnly(['uid', 'connected', 'lastSeenAt']) &&
+          incoming().uid == uid &&
+          incoming().connected is bool &&
+          incoming().lastSeenAt == request.time;
+
+        allow update: if isSignedIn() &&
+          request.auth.token.email_verified == true &&
+          isValidRoomId(roomId) &&
+          uid == request.auth.uid &&
+          exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberUids &&
+          incoming().keys().hasAll(['uid', 'connected', 'lastSeenAt']) &&
+          incoming().keys().hasOnly(['uid', 'connected', 'lastSeenAt']) &&
+          existing().uid == uid &&
+          incoming().uid == uid &&
+          incoming().connected is bool &&
+          incoming().lastSeenAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'lastSeenAt']);
+
+        allow delete: if false;
+      }
     }
   }
 }
