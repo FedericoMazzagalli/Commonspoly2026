@@ -18,11 +18,24 @@ namespace Commonspoly.Presentation
             CommonspolyRoomLifecycleRules.HeartbeatIntervalMilliseconds / 1000f;
         private const float HostClaimRetryIntervalSeconds = 5f;
         private const float HostRecoverySnapshotGraceSeconds = 5f;
+        private const float MemberPresenceHeartbeatSeconds =
+            CommonspolyRoomLifecycleRules.HeartbeatIntervalMilliseconds / 1000f;
+        private const float MemberPresenceEvaluationSeconds = 5f;
 
         private readonly object _queueLock = new object();
         private readonly Queue<NetworkRoomAction> _pendingActions = new Queue<NetworkRoomAction>();
         private readonly Queue<NetworkActionResult> _pendingActionResults =
             new Queue<NetworkActionResult>();
+        private IList<NetworkMemberPresence> _latestMemberPresence =
+            new List<NetworkMemberPresence>();
+        private int _memberPresenceRevision;
+        private bool _hasMemberPresenceSnapshot;
+        private bool _memberPresenceReconciliationPending;
+        private bool _memberPresenceReconciliationInFlight;
+        private string _memberPresenceRoomKey;
+        private float _nextMemberPresenceHeartbeatAt;
+        private float _nextMemberPresenceEvaluationAt;
+        private float _nextMemberPresenceReconcileAttemptAt;
         private NetworkGameSnapshot _pendingSnapshot;
         private bool _hasPendingSnapshot;
         private CommonspolyNetworkSession _network;
@@ -70,6 +83,7 @@ namespace Commonspoly.Presentation
             _network.ConnectionChanged += HandleConnectionChanged;
             _network.PendingActionsReceived += EnqueueActions;
             _network.ActionResultReceived += EnqueueActionResult;
+            _network.MemberPresenceChanged += EnqueueMemberPresence;
             _network.SnapshotApplied += EnqueueSnapshot;
             _game.StateChanged += HandleGameStateChanged;
             _initialized = true;
@@ -161,12 +175,16 @@ namespace Commonspoly.Presentation
             ProcessPendingSnapshot();
             ProcessPendingActionResults();
             TryResumeGuestSeatReclaim();
+            ProcessMemberPresenceHeartbeat();
+            EvaluateMemberPresenceExpiry();
             ProcessHostRecovery();
+            ProcessMemberPresenceReconciliation();
             ProcessHostStateChange();
             ProcessHostLease();
             _network?.RetryPendingActionCompletions(
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (_hostRecoveryPending || _actionCommitInFlight ||
+                _memberPresenceReconciliationPending || _memberPresenceReconciliationInFlight ||
                 _network == null || _network.ConnectionState != NetworkConnectionState.Connected ||
                 !_network.IsHost || _network.Room == null ||
                 _network.Room.Status != NetworkRoomStatus.Playing)
@@ -249,8 +267,38 @@ namespace Commonspoly.Presentation
                 _guestSeatReclaimRoomKey = null;
                 _guestSeatReclaimActionId = null;
                 _observedRoomHostKey = null;
+                _memberPresenceRoomKey = null;
+                _latestMemberPresence = new List<NetworkMemberPresence>();
+                _hasMemberPresenceSnapshot = false;
+                _memberPresenceReconciliationPending = false;
+                _memberPresenceReconciliationInFlight = false;
+                _nextMemberPresenceHeartbeatAt = 0f;
+                _nextMemberPresenceEvaluationAt = 0f;
+                _nextMemberPresenceReconcileAttemptAt = 0f;
                 _nextGuestSeatReclaimAttemptAt = 0f;
                 return;
+            }
+
+            string presenceRoomKey = room.RoomId + ":" + room.HostUid;
+            if (!string.Equals(_memberPresenceRoomKey, presenceRoomKey, StringComparison.Ordinal) ||
+                connectionRestored)
+            {
+                _memberPresenceRoomKey = presenceRoomKey;
+                _latestMemberPresence = new List<NetworkMemberPresence>();
+                _hasMemberPresenceSnapshot = false;
+                _memberPresenceReconciliationPending = false;
+                _memberPresenceReconciliationInFlight = false;
+                _nextMemberPresenceHeartbeatAt = 0f;
+                _nextMemberPresenceEvaluationAt = Time.unscaledTime + MemberPresenceEvaluationSeconds;
+                _nextMemberPresenceReconcileAttemptAt = 0f;
+            }
+
+            if (_network.IsHost && room.Status != NetworkRoomStatus.Finished)
+            {
+                string presenceRejection;
+                if (!_network.SubscribeToMemberPresence(out presenceRejection) &&
+                    presenceRejection != "MEMBER_PRESENCE_NOT_SUPPORTED")
+                    ActionRejected?.Invoke("presence_subscription", presenceRejection);
             }
 
             if (!_network.IsHost && room.Status == NetworkRoomStatus.Playing)
@@ -289,6 +337,8 @@ namespace Commonspoly.Presentation
             if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
+                _memberPresenceReconciliationPending = false;
+                _memberPresenceReconciliationInFlight = false;
                 // This bridge no longer owns the host queue (or the room is no
                 // longer playing). Never carry old-epoch intents into a later lease.
                 lock (_queueLock) _pendingActions.Clear();
@@ -352,6 +402,7 @@ namespace Commonspoly.Presentation
         private void ProcessHostStateChange()
         {
             if (!_hostStateDirty || _hostRecoveryPending || _actionCommitInFlight ||
+                _memberPresenceReconciliationPending || _memberPresenceReconciliationInFlight ||
                 _network == null || _game == null ||
                 _network.ConnectionState != NetworkConnectionState.Connected ||
                 !_network.IsHost || _network.Room == null ||
@@ -1113,6 +1164,7 @@ namespace Commonspoly.Presentation
                 _network.ConnectionChanged -= HandleConnectionChanged;
                 _network.PendingActionsReceived -= EnqueueActions;
                 _network.ActionResultReceived -= EnqueueActionResult;
+                _network.MemberPresenceChanged -= EnqueueMemberPresence;
                 _network.SnapshotApplied -= EnqueueSnapshot;
             }
             if (_game != null)
@@ -1132,6 +1184,15 @@ namespace Commonspoly.Presentation
             _hostRecoveryFailureReported = false;
             _hostRecoveryRoomKey = null;
             _hostRecoveryStartedAt = 0f;
+            _memberPresenceRoomKey = null;
+            _latestMemberPresence = new List<NetworkMemberPresence>();
+            _hasMemberPresenceSnapshot = false;
+            _memberPresenceRevision = 0;
+            _memberPresenceReconciliationPending = false;
+            _memberPresenceReconciliationInFlight = false;
+            _nextMemberPresenceHeartbeatAt = 0f;
+            _nextMemberPresenceEvaluationAt = 0f;
+            _nextMemberPresenceReconcileAttemptAt = 0f;
             _actionCommitInFlight = false;
             _actionCommitRoomKey = null;
             _guestSeatReclaimPending = false;
