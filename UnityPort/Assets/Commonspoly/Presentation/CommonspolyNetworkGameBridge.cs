@@ -280,17 +280,24 @@ namespace Commonspoly.Presentation
             }
 
             string presenceRoomKey = room.RoomId + ":" + room.HostUid;
-            if (!string.Equals(_memberPresenceRoomKey, presenceRoomKey, StringComparison.Ordinal) ||
-                connectionRestored)
+            bool presenceRoomChanged = !string.Equals(
+                _memberPresenceRoomKey, presenceRoomKey, StringComparison.Ordinal);
+            if (presenceRoomChanged)
             {
                 _memberPresenceRoomKey = presenceRoomKey;
                 _latestMemberPresence = new List<NetworkMemberPresence>();
                 _hasMemberPresenceSnapshot = false;
                 _memberPresenceReconciliationPending = false;
                 _memberPresenceReconciliationInFlight = false;
-                _nextMemberPresenceHeartbeatAt = 0f;
-                _nextMemberPresenceEvaluationAt = Time.unscaledTime + MemberPresenceEvaluationSeconds;
+                _nextMemberPresenceEvaluationAt =
+                    Time.unscaledTime + MemberPresenceEvaluationSeconds;
                 _nextMemberPresenceReconcileAttemptAt = 0f;
+            }
+            if (presenceRoomChanged || connectionRestored)
+            {
+                _nextMemberPresenceHeartbeatAt = 0f;
+                if (connectionRestored && _hasMemberPresenceSnapshot)
+                    _memberPresenceReconciliationPending = true;
             }
 
             if (_network.IsHost && room.Status != NetworkRoomStatus.Finished)
