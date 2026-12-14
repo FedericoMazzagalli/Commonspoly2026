@@ -1489,6 +1489,11 @@ namespace Commonspoly.Presentation
             else
             {
                 _nextMemberPresenceHeartbeatAt = 0f;
+                if (!_network.IsHost && _network.Room.Status == NetworkRoomStatus.Playing)
+                {
+                    _guestSeatReclaimPending = true;
+                    _nextGuestSeatReclaimAttemptAt = 0f;
+                }
             }
         }
 
