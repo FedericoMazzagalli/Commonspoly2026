@@ -742,6 +742,42 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void GuestPublishesOfflineAndOnlinePresenceAroundApplicationPause()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("guest", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+
+                var root = new GameObject("CommonspolyPresencePauseResumeTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsTrue(transport.LastMemberPresenceConnected);
+                    int initialWrites = transport.MemberPresencePublishCount;
+
+                    bridge.SendMessage("OnApplicationPause", true);
+                    Assert.IsFalse(transport.LastMemberPresenceConnected);
+                    Assert.AreEqual(initialWrites + 1, transport.MemberPresencePublishCount);
+
+                    bridge.SendMessage("OnApplicationPause", false);
+                    bridge.SendMessage("Update");
+                    Assert.IsTrue(transport.LastMemberPresenceConnected);
+                    Assert.AreEqual(initialWrites + 2, transport.MemberPresencePublishCount);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void HostRejectsPendingActionWhenAuthorHasLeftRoom()
         {
             var transport = new FakeTransport();
