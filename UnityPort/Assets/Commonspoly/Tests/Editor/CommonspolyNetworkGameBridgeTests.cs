@@ -458,8 +458,6 @@ namespace Commonspoly.Tests
                     bridge.SendMessage("Update");
 
                     Assert.IsNotNull(transport.PublishedSnapshot);
-                    Assert.AreEqual(migratedRoom.StateVersion + 1,
-                        transport.PublishedSnapshot.StateVersion);
                     Assert.AreEqual("guest", transport.PublishedSnapshot.HostUid);
                     Assert.AreEqual(migratedRoom.StateVersion + 2,
                         transport.PublishedSnapshot.StateVersion,
