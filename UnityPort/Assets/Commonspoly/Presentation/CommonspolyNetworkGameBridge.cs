@@ -167,7 +167,8 @@ namespace Commonspoly.Presentation
             _network?.RetryPendingActionCompletions(
                 DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (_hostRecoveryPending || _actionCommitInFlight ||
-                _network == null || !_network.IsHost || _network.Room == null ||
+                _network == null || _network.ConnectionState != NetworkConnectionState.Connected ||
+                !_network.IsHost || _network.Room == null ||
                 _network.Room.Status != NetworkRoomStatus.Playing)
                 return;
 
@@ -288,6 +289,9 @@ namespace Commonspoly.Presentation
             if (room.Status != NetworkRoomStatus.Playing || !_network.IsHost)
             {
                 _subscribedRoomKey = null;
+                // This bridge no longer owns the host queue (or the room is no
+                // longer playing). Never carry old-epoch intents into a later lease.
+                lock (_queueLock) _pendingActions.Clear();
                 _actionCommitInFlight = false;
                 _actionCommitRoomKey = null;
                 _hostRecoveryPending = false;
@@ -349,6 +353,7 @@ namespace Commonspoly.Presentation
         {
             if (!_hostStateDirty || _hostRecoveryPending || _actionCommitInFlight ||
                 _network == null || _game == null ||
+                _network.ConnectionState != NetworkConnectionState.Connected ||
                 !_network.IsHost || _network.Room == null ||
                 _network.Room.Status != NetworkRoomStatus.Playing ||
                 _game.State == null || Time.unscaledTime < _nextHostPublishAttemptAt)
