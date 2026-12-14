@@ -1,6 +1,7 @@
 #if COMMONSPOLY_FIREBASE_UNITY
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Firebase.Extensions;
 using Firebase.Firestore;
 using Commonspoly.Core.Networking;
@@ -118,12 +119,25 @@ namespace Commonspoly.Platforms.Firebase
         public FirebaseFirestoreMemberPresenceSubscription(
             FirebaseFirestore firestore,
             string roomId,
+            IList<string> memberUids,
             Action<IList<NetworkMemberPresence>> presenceReceived,
             Action<string> error)
         {
             if (firestore == null) throw new ArgumentNullException(nameof(firestore));
             if (!CommonspolyRoomLifecycleRules.IsValidRoomId(roomId))
                 throw new ArgumentException("INVALID_ROOM_ID", nameof(roomId));
+            if (memberUids == null || memberUids.Count < 1 ||
+                memberUids.Count > CommonspolyRoomLifecycleRules.MaximumMembers)
+                throw new ArgumentException("INVALID_PRESENCE_MEMBER_LIST", nameof(memberUids));
+            var queryUids = new List<string>();
+            var uniqueUids = new HashSet<string>();
+            for (int i = 0; i < memberUids.Count; i++)
+            {
+                if (!CommonspolyRoomLifecycleRules.IsValidMemberUid(memberUids[i]) ||
+                    !uniqueUids.Add(memberUids[i]))
+                    throw new ArgumentException("INVALID_PRESENCE_MEMBER_UID", nameof(memberUids));
+                queryUids.Add(memberUids[i]);
+            }
             _presenceReceived = presenceReceived ??
                 throw new ArgumentNullException(nameof(presenceReceived));
             _error = error;
@@ -132,6 +146,7 @@ namespace Commonspoly.Platforms.Firebase
                 .Collection(CommonspolyFirestoreWireMapper.RoomsCollection)
                 .Document(roomId)
                 .Collection(CommonspolyFirestoreWireMapper.PresenceSubcollection)
+                .WhereIn("uid", queryUids.Cast<object>())
                 .Limit(CommonspolyRoomLifecycleRules.MaximumMembers);
 
             _listener = presence.Listen(snapshot =>
