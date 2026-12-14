@@ -13,16 +13,24 @@ namespace Commonspoly.Tests
     {
         private sealed class FakeTransport :
             ICommonspolyRoomTransport, ICommonspolyActionResultTransport,
-            ICommonspolyActionCompletionTransport, ICommonspolyActionCommitTransport
+            ICommonspolyActionCompletionTransport, ICommonspolyActionCommitTransport,
+            ICommonspolyMemberPresenceTransport, ICommonspolyPresenceReconciliationTransport
         {
             public event Action<NetworkGameSnapshot> SnapshotReceived;
             public event Action<NetworkConnectionState> ConnectionStateChanged;
             public event Action<NetworkRoomDescriptor> RoomDescriptorReceived;
             public event Action<NetworkActionResult> ActionResultReceived;
+            public event Action<IList<NetworkMemberPresence>> MemberPresenceReceived;
             public NetworkActionEnvelope LastAction;
             public int SendActionCount;
             public NetworkGameSnapshot PublishedSnapshot;
             public int PendingActionSubscriptionCount;
+            public int MemberPresenceSubscriptionCount;
+            public int MemberPresencePublishCount;
+            public bool LastMemberPresenceConnected;
+            public int PresenceReconciliationCount;
+            public NetworkGameSnapshot ReconciledPresenceSnapshot;
+            public IList<string> ReconciledDisconnectedUids;
             public int HostHeartbeatCount;
             public string LastClaimedHostUid;
             public Action<IList<NetworkRoomAction>> PendingActionsCallback;
@@ -101,6 +109,28 @@ namespace Commonspoly.Tests
                 }
                 callback?.Invoke(success, error);
             }
+            public void PublishMemberPresence(bool connected, Action<bool, string> completed)
+            {
+                MemberPresencePublishCount++;
+                LastMemberPresenceConnected = connected;
+                completed?.Invoke(true, null);
+            }
+            public void SubscribeToMemberPresence() { MemberPresenceSubscriptionCount++; }
+            public void ReconcileMemberPresence(
+                NetworkGameSnapshot snapshot, IList<string> disconnectedUids,
+                Action<bool, string> completed)
+            {
+                PresenceReconciliationCount++;
+                ReconciledPresenceSnapshot = snapshot;
+                ReconciledDisconnectedUids = disconnectedUids == null
+                    ? null : new List<string>(disconnectedUids);
+                PublishedSnapshot = snapshot;
+                completed?.Invoke(true, null);
+            }
+            public void PushMemberPresence(IList<NetworkMemberPresence> presences)
+            {
+                MemberPresenceReceived?.Invoke(presences);
+            }
             public void UpdateDisconnectedMembers(IList<string> disconnectedUids) { }
             public void SendAction(NetworkActionEnvelope action) { LastAction = action; SendActionCount++; }
             public void LeaveRoom() { }
@@ -163,6 +193,37 @@ namespace Commonspoly.Tests
                 HostUid = "host"
             };
             return CommonspolySnapshotMapper.Create(state, room, 5);
+        }
+
+        private static NetworkRoomDescriptor CreateFourPlayerRoom()
+        {
+            var room = CreateRoom();
+            room.MaxPlayers = 4;
+            room.StateVersion = 4;
+            room.MemberUids = new List<string> { "host", "guest", "guest2", "guest3" };
+            room.Members = new List<NetworkMemberInfo>
+            {
+                new NetworkMemberInfo { Uid = "host", DisplayAlias = "Host", CharacterId = "carolina", IsHost = true },
+                new NetworkMemberInfo { Uid = "guest", DisplayAlias = "Guest", CharacterId = "chelsea", IsHost = false },
+                new NetworkMemberInfo { Uid = "guest2", DisplayAlias = "Guest Two", CharacterId = "matsuko", IsHost = false },
+                new NetworkMemberInfo { Uid = "guest3", DisplayAlias = "Guest Three", CharacterId = "moha", IsHost = false }
+            };
+            return room;
+        }
+
+        private static NetworkGameSnapshot CreateFourPlayerSnapshot(NetworkRoomDescriptor room)
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 179u,
+                Mode = GameMode.OnlineMultiplayer,
+                PlayerCount = 4,
+                SpeculatorCount = 1,
+                Ruleset = RulesetMode.Expanded,
+                SelectedCharacterIds = new List<string>
+                    { "carolina", "chelsea", "matsuko", "moha" }
+            });
+            return CommonspolySnapshotMapper.Create(state, room, room.StateVersion + 1);
         }
 
         private static CommonspolyNetworkGameBridge CreateBridge(
@@ -589,6 +650,89 @@ namespace Commonspoly.Tests
                     CollectionAssert.Contains(transport.ProcessedActionIds, actionId);
                     Assert.AreEqual(NetworkActionResultStatus.Rejected, transport.LastCompletionStatus);
                     Assert.AreEqual("ACTION_MEMBER_DISCONNECTED", transport.LastCompletionCode);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
+        public void HostReconcilesTwoExpiredPresenceLeasesInOneAtomicSnapshot()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                var room = CreateFourPlayerRoom();
+                network.Connect("host", room.RoomId);
+                network.SetRoomDescriptor(room);
+
+                var initialSnapshot = CreateFourPlayerSnapshot(room);
+                string rejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+
+                var root = new GameObject("CommonspolySimultaneousPresenceExpiryTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    IList<string> warnings;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(
+                        network.Room, initialSnapshot, out rejection, out warnings), rejection);
+
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(1, transport.MemberPresenceSubscriptionCount,
+                        "The playing host subscribes to the room-wide presence leases.");
+                    Assert.Greater(transport.MemberPresencePublishCount, 0,
+                        "The host also publishes its own presence heartbeat.");
+
+                    long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    transport.PushMemberPresence(new List<NetworkMemberPresence>
+                    {
+                        new NetworkMemberPresence
+                        {
+                            Uid = "host", Connected = true,
+                            LastSeenAtUnixMilliseconds = now
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest", Connected = false,
+                            LastSeenAtUnixMilliseconds = now
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest2", Connected = true,
+                            LastSeenAtUnixMilliseconds = now -
+                                CommonspolyRoomLifecycleRules.HostStaleAfterMilliseconds - 1000L
+                        },
+                        new NetworkMemberPresence
+                        {
+                            Uid = "guest3", Connected = true,
+                            LastSeenAtUnixMilliseconds = now
+                        }
+                    });
+
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(1, transport.PresenceReconciliationCount,
+                        "Both expired leases are reconciled in a single room transaction.");
+                    CollectionAssert.AreEqual(
+                        new[] { "guest", "guest2" }, transport.ReconciledDisconnectedUids);
+                    CollectionAssert.AreEqual(
+                        new[] { "guest", "guest2" }, network.Room.DisconnectedUids);
+                    Assert.AreEqual(network.Room.StateVersion, transport.ReconciledPresenceSnapshot.StateVersion);
+
+                    var players = transport.ReconciledPresenceSnapshot.Players;
+                    Assert.AreEqual("BOT", players.Find(player => player.Id == "chelsea").Controller);
+                    Assert.AreEqual("BOT", players.Find(player => player.Id == "matsuko").Controller);
+                    Assert.AreEqual("HUMAN", players.Find(player => player.Id == "moha").Controller);
+                    Assert.AreEqual(ControllerType.Bot,
+                        game.State.Players.Find(player => player.Id == "chelsea").Controller);
+                    Assert.AreEqual(ControllerType.Bot,
+                        game.State.Players.Find(player => player.Id == "matsuko").Controller);
                 }
                 finally
                 {
