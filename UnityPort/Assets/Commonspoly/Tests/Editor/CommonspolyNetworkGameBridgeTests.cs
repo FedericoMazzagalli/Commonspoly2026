@@ -536,6 +536,68 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostRejectsQueuedGameplayIntentFromDisconnectedBotSeat()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom(true));
+
+                var snapshot = CreateSnapshot("carolina");
+                for (int i = 0; i < snapshot.Players.Count; i++)
+                    if (snapshot.Players[i].Id == "chelsea")
+                        snapshot.Players[i].Controller = "BOT";
+                string snapshotRejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(snapshot, out snapshotRejection),
+                    snapshotRejection);
+
+                var root = new GameObject("CommonspolyDisconnectedGuestIntentTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    IList<string> warnings;
+                    string rejection;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(
+                        network.Room, snapshot, out rejection, out warnings), rejection);
+
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+
+                    Assert.IsNotNull(transport.PendingActionsCallback);
+                    const string actionId = "act_disconnected_member_intent";
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = actionId,
+                            Uid = "guest",
+                            HostUid = "host",
+                            DisplayAlias = "Guest",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = "Mensaje anterior a la desconexión",
+                            TargetRound = network.Room.Round,
+                            Processed = false,
+                            ResultStatus = NetworkActionResultStatus.Pending,
+                            CreatedAtUnixMilliseconds = 100
+                        }
+                    });
+
+                    bridge.SendMessage("Update");
+
+                    CollectionAssert.Contains(transport.ProcessedActionIds, actionId);
+                    Assert.AreEqual(NetworkActionResultStatus.Rejected, transport.LastCompletionStatus);
+                    Assert.AreEqual("ACTION_MEMBER_DISCONNECTED", transport.LastCompletionCode);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void HostRejectsPendingActionWhenAuthorHasLeftRoom()
         {
             var transport = new FakeTransport();
