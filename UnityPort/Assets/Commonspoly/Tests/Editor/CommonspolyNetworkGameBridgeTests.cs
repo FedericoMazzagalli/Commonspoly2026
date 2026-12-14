@@ -461,8 +461,11 @@ namespace Commonspoly.Tests
                     Assert.AreEqual(migratedRoom.StateVersion + 1,
                         transport.PublishedSnapshot.StateVersion);
                     Assert.AreEqual("guest", transport.PublishedSnapshot.HostUid);
-                    Assert.AreEqual(7, transport.PublishedSnapshot.StateVersion,
-                        "The successor must publish exactly one version after applying the takeover snapshot.");
+                    Assert.AreEqual(migratedRoom.StateVersion + 2,
+                        transport.PublishedSnapshot.StateVersion,
+                        "The successor first publishes the recovered state, then commits the queued chat action.");
+                    CollectionAssert.Contains(transport.ProcessedActionIds,
+                        "act_queued_during_recovery");
                     Assert.IsNull(failure);
                 }
                 finally
