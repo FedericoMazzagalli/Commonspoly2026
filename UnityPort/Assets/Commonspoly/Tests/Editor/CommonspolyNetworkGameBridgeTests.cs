@@ -873,8 +873,9 @@ namespace Commonspoly.Tests
                     Assert.IsTrue(network.IsHost);
                     Assert.AreEqual(0, transport.SendActionCount);
 
-                    var migratedRoom = CreateRoom(true);
+                    var migratedRoom = CreateRoom();
                     migratedRoom.HostUid = "guest";
+                    migratedRoom.DisconnectedUids = new List<string> { "host" };
                     migratedRoom.StateVersion = 6;
                     migratedRoom.HostHeartbeatAtUnixMilliseconds = 26001;
                     migratedRoom.Members[0].IsHost = false;
