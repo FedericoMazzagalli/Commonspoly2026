@@ -32,6 +32,7 @@ namespace Commonspoly.Presentation
         private bool _hasMemberPresenceSnapshot;
         private bool _memberPresenceReconciliationPending;
         private bool _memberPresenceReconciliationInFlight;
+        private int _memberPresenceCommitEpoch;
         private string _memberPresenceRoomKey;
         private float _nextMemberPresenceHeartbeatAt;
         private float _nextMemberPresenceEvaluationAt;
@@ -274,6 +275,7 @@ namespace Commonspoly.Presentation
                 _hasMemberPresenceSnapshot = false;
                 _memberPresenceReconciliationPending = false;
                 _memberPresenceReconciliationInFlight = false;
+                unchecked { _memberPresenceCommitEpoch++; }
                 _nextMemberPresenceHeartbeatAt = 0f;
                 _nextMemberPresenceEvaluationAt = 0f;
                 _nextMemberPresenceReconcileAttemptAt = 0f;
@@ -296,6 +298,7 @@ namespace Commonspoly.Presentation
                 _hasMemberPresenceSnapshot = false;
                 _memberPresenceReconciliationPending = false;
                 _memberPresenceReconciliationInFlight = false;
+                unchecked { _memberPresenceCommitEpoch++; }
                 _nextMemberPresenceEvaluationAt =
                     Time.unscaledTime + MemberPresenceEvaluationSeconds;
                 _nextMemberPresenceReconcileAttemptAt = 0f;
@@ -319,6 +322,8 @@ namespace Commonspoly.Presentation
                 _latestMemberPresence = new List<NetworkMemberPresence>();
                 _hasMemberPresenceSnapshot = false;
                 _memberPresenceReconciliationPending = false;
+                _memberPresenceReconciliationInFlight = false;
+                unchecked { _memberPresenceCommitEpoch++; }
                 _nextMemberPresenceEvaluationAt =
                     Time.unscaledTime + MemberPresenceEvaluationSeconds;
             }
@@ -369,6 +374,7 @@ namespace Commonspoly.Presentation
                 _subscribedRoomKey = null;
                 _memberPresenceReconciliationPending = false;
                 _memberPresenceReconciliationInFlight = false;
+                unchecked { _memberPresenceCommitEpoch++; }
                 // This bridge no longer owns the host queue (or the room is no
                 // longer playing). Never carry old-epoch intents into a later lease.
                 lock (_queueLock) _pendingActions.Clear();
@@ -1010,6 +1016,7 @@ namespace Commonspoly.Presentation
                 var nextSnapshot = CommonspolySnapshotMapper.Create(
                     _game.State, room, room.StateVersion + 1, _game.NetworkActiveModal);
                 int commitStateRevision = _gameStateRevision;
+                int presenceCommitEpoch = _memberPresenceCommitEpoch;
                 _memberPresenceReconciliationInFlight = true;
                 _memberPresenceReconciliationPending = false;
                 _hostStateDirty = false;
@@ -1019,11 +1026,15 @@ namespace Commonspoly.Presentation
                     nextSnapshot, disconnected,
                     (success, error) =>
                     {
+                        if (presenceCommitEpoch != _memberPresenceCommitEpoch)
+                            return; // Ignore a late result from before reconnect/host change.
                         _memberPresenceReconciliationInFlight = false;
                         if (success)
                         {
                             _hostStateDirty = _gameStateRevision != commitStateRevision;
-                            if (presenceRevision != _memberPresenceRevision)
+                            if (presenceRevision != _memberPresenceRevision ||
+                                _network.Room == null ||
+                                _network.Room.StateVersion != nextSnapshot.StateVersion)
                                 _memberPresenceReconciliationPending = true;
                             _nextHostPublishAttemptAt = 0f;
                             _nextMemberPresenceReconcileAttemptAt = 0f;
@@ -1456,6 +1467,7 @@ namespace Commonspoly.Presentation
             _memberPresenceRevision = 0;
             _memberPresenceReconciliationPending = false;
             _memberPresenceReconciliationInFlight = false;
+            unchecked { _memberPresenceCommitEpoch++; }
             _nextMemberPresenceHeartbeatAt = 0f;
             _nextMemberPresenceEvaluationAt = 0f;
             _nextMemberPresenceReconcileAttemptAt = 0f;
