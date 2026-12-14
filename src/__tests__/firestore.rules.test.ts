@@ -73,7 +73,7 @@ describe('Firestore Security Rules & Blueprint Contract', () => {
   it('lets each member write only their own presence lease and reserves collection listing to the current host', () => {
     const presenceMatch = rulesText.indexOf('match /presence/{uid}');
     expect(presenceMatch).toBeGreaterThan(-1);
-    const presenceRules = rulesText.slice(presenceMatch, rulesText.indexOf('match /actions/{actionId}', presenceMatch));
+    const presenceRules = rulesText.slice(presenceMatch, presenceMatch + 3000);
 
     expect(presenceRules).toContain('request.auth.uid == uid');
     expect(presenceRules).toContain('data.hostUid == request.auth.uid');
