@@ -803,6 +803,74 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HostPausesQueuedActionsAndSnapshotWritesWhileDisconnectedThenResumes()
+        {
+            var transport = new FakeTransport();
+            using (var network = new CommonspolyNetworkSession(transport))
+            {
+                network.Connect("host", "room_ABCD23");
+                network.SetRoomDescriptor(CreateRoom());
+                var initialSnapshot = CreateSnapshot("carolina");
+                string rejection;
+                Assert.IsTrue(network.TryAcceptSnapshot(initialSnapshot, out rejection), rejection);
+
+                var root = new GameObject("CommonspolyDisconnectedHostQueueTests");
+                try
+                {
+                    var game = root.AddComponent<CommonspolyGameSession>();
+                    IList<string> warnings;
+                    Assert.IsTrue(game.UiApplyNetworkSnapshot(
+                        network.Room, initialSnapshot, out rejection, out warnings), rejection);
+
+                    var bridge = root.AddComponent<CommonspolyNetworkGameBridge>();
+                    bridge.Initialize(network, game);
+                    bridge.SendMessage("Update");
+                    Assert.IsNotNull(transport.PublishedSnapshot);
+                    int lastPublishedVersion = transport.PublishedSnapshot.StateVersion;
+
+                    Assert.IsNotNull(transport.PendingActionsCallback);
+                    const string actionId = "act_waiting_for_host_reconnect";
+                    transport.PendingActionsCallback(new List<NetworkRoomAction>
+                    {
+                        new NetworkRoomAction
+                        {
+                            ActionId = actionId,
+                            Uid = "guest",
+                            HostUid = "host",
+                            DisplayAlias = "Guest",
+                            Kind = NetworkActionKind.Chat,
+                            PayloadText = "Esperar al anfitrión",
+                            TargetRound = network.Room.Round,
+                            Processed = false,
+                            ResultStatus = NetworkActionResultStatus.Pending,
+                            CreatedAtUnixMilliseconds = 25
+                        }
+                    });
+
+                    transport.PushConnectionState(NetworkConnectionState.Reconnecting);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(0, transport.ActionCommitAttempts,
+                        "The host must not mutate and commit queued actions while disconnected.");
+                    CollectionAssert.DoesNotContain(transport.ProcessedActionIds, actionId);
+                    Assert.AreEqual(lastPublishedVersion, transport.PublishedSnapshot.StateVersion,
+                        "The host must not publish a newer snapshot while Firestore is unavailable.");
+
+                    transport.PushConnectionState(NetworkConnectionState.Connected);
+                    bridge.SendMessage("Update");
+
+                    Assert.AreEqual(1, transport.ActionCommitAttempts,
+                        "The queued intent resumes after the connection and listener are restored.");
+                    CollectionAssert.Contains(transport.ProcessedActionIds, actionId);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        [Test]
         public void HostPublishesSnapshotAfterRejectingGuestIntentSoGuestCanResume()
         {
             var transport = new FakeTransport();
