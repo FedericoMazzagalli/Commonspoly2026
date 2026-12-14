@@ -824,6 +824,22 @@ namespace Commonspoly.Presentation
                 return;
             }
 
+            if (action.Kind != NetworkActionKind.ReclaimSeat)
+            {
+                bool authorMarkedDisconnected = room.DisconnectedUids != null &&
+                    room.DisconnectedUids.Contains(action.Uid);
+                var latestForAuthor = _network.LatestSnapshot;
+                bool authorSeatIsBot = latestForAuthor != null &&
+                    latestForAuthor.Players != null &&
+                    latestForAuthor.Players.Any(player => player != null &&
+                        player.Id == member.CharacterId && player.Controller == "BOT");
+                if (authorMarkedDisconnected || authorSeatIsBot)
+                {
+                    RejectAndAcknowledge(action, "ACTION_MEMBER_DISCONNECTED");
+                    return;
+                }
+            }
+
             if (action.Kind == NetworkActionKind.Chat)
             {
                 if (string.IsNullOrWhiteSpace(action.PayloadText))
