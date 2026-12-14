@@ -579,6 +579,30 @@
         "processed",
         "createdAt"
       ]
+    },
+    "MultiplayerMemberPresence": {
+      "title": "MultiplayerMemberPresence",
+      "description": "Short-lived per-member connection lease inside a multiplayer room. A member may write only their own document; the current host reads the collection to reconcile disconnected seats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the parent presence document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\\\-]+$"
+        },
+        "connected": {
+          "type": "boolean",
+          "description": "Whether the authenticated member currently reports an active connection."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent presence heartbeat."
+        }
+      },
+      "required": ["uid", "connected", "lastSeenAt"]
     }
   },
   "firestore": {
@@ -599,6 +623,12 @@
         "$ref": "#/entities/MultiplayerRoom"
       },
       "description": "Online cooperative multiplayer room state synchronized by the room host."
+    },
+    "/rooms/{roomId}/presence/{uid}": {
+      "schema": {
+        "$ref": "#/entities/MultiplayerMemberPresence"
+      },
+      "description": "Per-member connection lease updated by the owning authenticated client and listed by the current room host."
     },
     "/rooms/{roomId}/actions/{actionId}": {
       "schema": {
