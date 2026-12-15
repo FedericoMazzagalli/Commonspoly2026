@@ -102,6 +102,7 @@ namespace Commonspoly.Presentation
                 L("menu.language", "Idioma"), new List<string>(new[] { "Español", "English" }),
                 CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
             language.style.marginBottom = 10;
+            language.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             language.RegisterValueChangedCallback(change =>
             {
                 CommonspolyLocalization.SetLocale(change.newValue == "English" ? "en" : "es");
@@ -144,9 +145,11 @@ namespace Commonspoly.Presentation
             _playerCount = new DropdownField(
                 L("menu.players", "Participantes locales"), new List<string>(PlayerCountChoices), 2);
             _playerCount.tooltip = L("menu.players.tooltip", "Cantidad de personajes que participan en la partida local.");
+            _playerCount.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             setup.Add(_playerCount);
             _difficulty = new DropdownField(
                 L("menu.difficulty", "Dificultad"), new List<string> { L("menu.difficulty.value.transition", "En transición"), L("menu.difficulty.value.commonland", "Comúnlandia"), L("menu.difficulty.value.madmax", "Mad Max") }, 0);
+            _difficulty.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             setup.Add(_difficulty);
             content.Add(setup);
 
