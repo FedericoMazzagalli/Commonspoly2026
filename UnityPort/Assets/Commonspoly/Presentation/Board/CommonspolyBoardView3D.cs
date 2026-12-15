@@ -710,26 +710,26 @@ namespace Commonspoly.Presentation.Board
             {
                 var color = GetCrisisColor(previousCrisis.Severity);
                 PlayEnvironmentalLifecycleCallout(
-                    "CRISIS FINALIZADA", CommonspolyEnvironmentalText.CrisisTitle(previousCrisis),
-                    "El acontecimiento colectivo ha concluido.", color);
+                    CommonspolyEnvironmentalText.Ui("environment.crisis.ended", "CRISIS FINALIZADA", "CRISIS ENDED"), CommonspolyEnvironmentalText.CrisisTitle(previousCrisis),
+                    CommonspolyEnvironmentalText.Ui("environment.crisis.ended_description", "El acontecimiento colectivo ha concluido.", "The collective event has ended."), color);
             }
 
             if (crisis != null && !string.IsNullOrEmpty(crisis.Id) &&
                 crisis.Id != previousCrisisId)
             {
                 var severity = crisis.Severity == CrisisSeverity.Critical
-                    ? "CRISIS CRÍTICA"
+                    ? CommonspolyEnvironmentalText.Ui("environment.crisis.critical", "CRISIS CRÍTICA", "CRITICAL CRISIS")
                     : crisis.Severity == CrisisSeverity.Opportunity
-                        ? "OPORTUNIDAD COLECTIVA" : "ALERTA COLECTIVA";
+                        ? CommonspolyEnvironmentalText.Ui("environment.crisis.opportunity", "OPORTUNIDAD COLECTIVA", "COLLECTIVE OPPORTUNITY") : CommonspolyEnvironmentalText.Ui("environment.crisis.alert", "ALERTA COLECTIVA", "COLLECTIVE ALERT");
                 var duration = Mathf.Max(0, crisis.TurnsRemaining);
                 var affected = crisis.AffectsAllGoods
-                    ? "Afecta a todos los bienes."
+                    ? CommonspolyEnvironmentalText.Ui("environment.affects_all_goods", "Afecta a todos los bienes.", "Affects all goods.")
                     : crisis.AffectedGoodType.HasValue
-                        ? "Bien afectado: " + crisis.AffectedGoodType.Value + "."
+                        ? CommonspolyEnvironmentalText.Ui("environment.affected_good", "Bien afectado: ", "Affected good: ") + crisis.AffectedGoodType.Value + "."
                         : string.Empty;
                 var impact = severity + " · " + duration + " turnos restantes";
                 if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
-                PlayCardReveal("ACONTECIMIENTO COLECTIVO", CommonspolyEnvironmentalText.CrisisTitle(crisis),
+                PlayCardReveal(CommonspolyEnvironmentalText.Ui("environment.collective_event", "ACONTECIMIENTO COLECTIVO", "COLLECTIVE EVENT"), CommonspolyEnvironmentalText.CrisisTitle(crisis),
                     CommonspolyEnvironmentalText.CrisisDescription(crisis), impact, true);
                 HighlightEnvironmentalTargets(state, null, null, null,
                     crisis.AffectedGoodType, crisis.AffectsAllGoods,
@@ -741,10 +741,10 @@ namespace Commonspoly.Presentation.Board
             {
                 var remaining = Mathf.Max(0, crisis.TurnsRemaining);
                 var message = remaining == 1
-                    ? "ÚLTIMO TURNO DE CRISIS"
-                    : "CRISIS EN CURSO · " + remaining + " TURNOS";
+                    ? CommonspolyEnvironmentalText.Ui("environment.crisis.last_turn", "ÚLTIMO TURNO DE CRISIS", "FINAL CRISIS TURN")
+                    : CommonspolyEnvironmentalText.Ui("environment.crisis.active", "CRISIS EN CURSO · ", "CRISIS ACTIVE · ") + remaining + " TURNOS";
                 PlayEnvironmentalLifecycleCallout(message, CommonspolyEnvironmentalText.CrisisTitle(crisis),
-                    "El efecto colectivo continúa activo.", GetCrisisColor(crisis.Severity));
+                    CommonspolyEnvironmentalText.Ui("environment.crisis.active_description", "El efecto colectivo continúa activo.", "The collective effect remains active."), GetCrisisColor(crisis.Severity));
             }
 
             var weather = state.ActiveWeatherEvent;
@@ -755,8 +755,8 @@ namespace Commonspoly.Presentation.Board
             if (weatherChanged)
             {
                 PlayEnvironmentalLifecycleCallout(
-                    "EVENTO CLIMÁTICO FINALIZADO", CommonspolyEnvironmentalText.WeatherTitle(previousWeather),
-                    "El fenómeno meteorológico ha concluido.",
+                    CommonspolyEnvironmentalText.Ui("environment.weather.ended", "EVENTO CLIMÁTICO FINALIZADO", "WEATHER EVENT ENDED"), CommonspolyEnvironmentalText.WeatherTitle(previousWeather),
+                    CommonspolyEnvironmentalText.Ui("environment.weather.ended_description", "El fenómeno meteorológico ha concluido.", "The weather event has ended."),
                     GetWeatherColor(previousWeather.Severity));
             }
 
@@ -764,18 +764,18 @@ namespace Commonspoly.Presentation.Board
                 weather.Id != previousWeatherId)
             {
                 var severity = weather.Severity == DynamicWeatherSeverity.Hazard
-                    ? "FENÓMENO ADVERSO"
+                    ? CommonspolyEnvironmentalText.Ui("environment.weather.hazard", "FENÓMENO ADVERSO", "HAZARDOUS WEATHER")
                     : weather.Severity == DynamicWeatherSeverity.Beneficial
-                        ? "FENÓMENO FAVORABLE" : "AVISO METEOROLÓGICO";
+                        ? CommonspolyEnvironmentalText.Ui("environment.weather.beneficial", "FENÓMENO FAVORABLE", "BENEFICIAL WEATHER") : CommonspolyEnvironmentalText.Ui("environment.weather.notice", "AVISO METEOROLÓGICO", "WEATHER NOTICE");
                 var duration = Mathf.Max(0, weather.TurnsRemaining);
                 var impact = severity + " · " + duration + " turnos restantes";
                 if (weather.AffectedTileNames != null && weather.AffectedTileNames.Count > 0)
-                    impact += " · Casillas: " + string.Join(", ", weather.AffectedTileNames.ToArray());
+                    impact += " · " + CommonspolyEnvironmentalText.Ui("environment.tiles", "Casillas: ", "Tiles: ") + string.Join(", ", weather.AffectedTileNames.ToArray());
                 else if (weather.AffectedGoodTypes != null && weather.AffectedGoodTypes.Count > 0)
-                    impact += " · Bienes: " + string.Join(", ", weather.AffectedGoodTypes.ToArray());
+                    impact += " · " + CommonspolyEnvironmentalText.Ui("environment.goods", "Bienes: ", "Goods: ") + string.Join(", ", weather.AffectedGoodTypes.ToArray());
                 if (!string.IsNullOrWhiteSpace(CommonspolyEnvironmentalText.WeatherAlert(weather)))
                     impact += "\n" + CommonspolyEnvironmentalText.WeatherAlert(weather);
-                PlayCardReveal("EVENTO CLIMÁTICO", CommonspolyEnvironmentalText.WeatherTitle(weather),
+                PlayCardReveal(CommonspolyEnvironmentalText.Ui("environment.weather.event", "EVENTO CLIMÁTICO", "WEATHER EVENT"), CommonspolyEnvironmentalText.WeatherTitle(weather),
                     CommonspolyEnvironmentalText.WeatherDescription(weather), impact, true);
                 HighlightEnvironmentalTargets(state, weather.AffectedTileIds,
                     weather.AffectedTileNames, weather.AffectedGoodTypes,
@@ -787,10 +787,10 @@ namespace Commonspoly.Presentation.Board
             {
                 var remaining = Mathf.Max(0, weather.TurnsRemaining);
                 var message = remaining == 1
-                    ? "ÚLTIMO TURNO DE EVENTO CLIMÁTICO"
-                    : "CLIMA EN CURSO · " + remaining + " TURNOS";
+                    ? CommonspolyEnvironmentalText.Ui("environment.weather.last_turn", "ÚLTIMO TURNO DE EVENTO CLIMÁTICO", "FINAL WEATHER EVENT TURN")
+                    : CommonspolyEnvironmentalText.Ui("environment.weather.active", "CLIMA EN CURSO · ", "WEATHER ACTIVE · ") + remaining + " TURNOS";
                 PlayEnvironmentalLifecycleCallout(message, CommonspolyEnvironmentalText.WeatherTitle(weather),
-                    "El efecto meteorológico continúa activo.", GetWeatherColor(weather.Severity));
+                    CommonspolyEnvironmentalText.Ui("environment.weather.active_description", "El efecto meteorológico continúa activo.", "The weather effect remains active."), GetWeatherColor(weather.Severity));
             }
         }
 
@@ -1134,9 +1134,9 @@ namespace Commonspoly.Presentation.Board
             if (crisis != null)
             {
                 var label = crisis.Severity == CrisisSeverity.Critical
-                    ? "CRISIS CRÍTICA"
+                    ? CommonspolyEnvironmentalText.Ui("environment.crisis.critical", "CRISIS CRÍTICA", "CRITICAL CRISIS")
                     : crisis.Severity == CrisisSeverity.Opportunity
-                        ? "OPORTUNIDAD COLECTIVA" : "ALERTA COLECTIVA";
+                        ? CommonspolyEnvironmentalText.Ui("environment.crisis.opportunity", "OPORTUNIDAD COLECTIVA", "COLLECTIVE OPPORTUNITY") : CommonspolyEnvironmentalText.Ui("environment.crisis.alert", "ALERTA COLECTIVA", "COLLECTIVE ALERT");
                 lines.Add(label + " · " + LimitCardText(CommonspolyEnvironmentalText.CrisisTitle(crisis), 30) +
                     " · " + Mathf.Max(0, crisis.TurnsRemaining) + " turnos");
                 statusColor = GetCrisisColor(crisis.Severity);
@@ -1144,9 +1144,9 @@ namespace Commonspoly.Presentation.Board
             if (weather != null)
             {
                 var label = weather.Severity == DynamicWeatherSeverity.Hazard
-                    ? "CLIMA ADVERSO"
+                    ? CommonspolyEnvironmentalText.Ui("environment.weather.status_hazard", "CLIMA ADVERSO", "HAZARDOUS WEATHER")
                     : weather.Severity == DynamicWeatherSeverity.Beneficial
-                        ? "CLIMA FAVORABLE" : "AVISO CLIMÁTICO";
+                        ? CommonspolyEnvironmentalText.Ui("environment.weather.status_beneficial", "CLIMA FAVORABLE", "BENEFICIAL WEATHER") : CommonspolyEnvironmentalText.Ui("environment.weather.status_notice", "AVISO CLIMÁTICO", "WEATHER NOTICE");
                 lines.Add(label + " · " + LimitCardText(CommonspolyEnvironmentalText.WeatherTitle(weather), 30) +
                     " · " + Mathf.Max(0, weather.TurnsRemaining) + " turnos");
                 if (crisis == null) statusColor = GetWeatherColor(weather.Severity);
