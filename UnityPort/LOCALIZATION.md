@@ -297,3 +297,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - English starter catalog entries cover every registered effect branch, including conditional outcomes. Spanish keeps the canonical rule text as the fallback; other locale packs can override the same stable keys.
 - This migration changes only result presentation. Card IDs, conditions, numerical effects, random behavior and turn progression are unchanged.
 - Editor regression tests cover full English key coverage and the global/situation card propagation paths. They are committed source tests and have not yet been executed in Unity Editor.
+
+
+## Structured special-tile landing messages
+
+- Automatic tile-landing effects and pending special-tile decisions now return stable `game.tile.*` keys instead of relying on Spanish-only display strings.
+- Keys cover START bonuses, Assembly, private Bank, Casino, Detention Center, inalienable commons, common-resource rewards, resource decisions, Bureaucracy/Crowdfunding prompts and Tragedy prompts.
+- Dynamic values travel as explicit arguments. Common-resource outcomes carry the stable tile ID, which resolves to the selected locale's board-tile name in presentation; resource decisions carry a good-state ID that resolves through the catalog.
+- The turn coordinator preserves landing message metadata whether the landing ends the current turn or opens a pending choice.
+- English and Spanish built-in entries cover all migrated tile outcomes. Gameplay values and landing/decision flow are unchanged.
+- Editor tests cover catalog completeness and representative START, Bank and Common Good outcomes. They remain unexecuted until run in Unity Editor.
