@@ -103,6 +103,8 @@ namespace Commonspoly.Presentation
             State.WeatherIntensity = weatherIntensity;
             _board = GetComponent<CommonspolyBoardView3D>();
             if (_board == null) _board = gameObject.AddComponent<CommonspolyBoardView3D>();
+            _board.TileSelected -= HandleBoardTileSelected;
+            _board.TileSelected += HandleBoardTileSelected;
             _hud = GetComponent<CommonspolyHudView>();
             if (_hud == null) _hud = gameObject.AddComponent<CommonspolyHudView>();
             _hud.Initialize(this);
@@ -1317,6 +1319,16 @@ namespace Commonspoly.Presentation
                 if (TryQueueReplicaAction(NetworkActionKind.NeighborhoodVote, string.Empty)) return;
                 ResolveNeighborhoodVote();
             }
+        }
+
+        private void HandleBoardTileSelected(BoardTile tile)
+        {
+            if (tile == null) return;
+            var details = string.IsNullOrWhiteSpace(tile.Description)
+                ? tile.DisplayName
+                : tile.DisplayName + " — " + tile.Description;
+            _status = details + "  ·  Casilla " + tile.Id + " (" + tile.Category + ").";
+            if (_hud != null) _hud.Render();
         }
 
         private void RefreshView()
