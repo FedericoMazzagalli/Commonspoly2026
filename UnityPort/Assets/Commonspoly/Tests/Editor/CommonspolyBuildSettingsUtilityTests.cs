@@ -39,6 +39,24 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void SetFirstScene_MovesMainMenuToStartupWithoutDroppingDestinations()
+        {
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene("Assets/Scenes/Prototype.unity", true),
+                new EditorBuildSettingsScene("Assets/Scenes/Online.unity", true)
+            };
+
+            CommonspolyBuildSettingsUtility.SetFirstScene("Assets/Scenes/MainMenu.unity");
+
+            Assert.AreEqual(3, EditorBuildSettings.scenes.Length);
+            Assert.AreEqual("Assets/Scenes/MainMenu.unity", EditorBuildSettings.scenes[0].path);
+            Assert.AreEqual("Assets/Scenes/Prototype.unity", EditorBuildSettings.scenes[1].path);
+            Assert.AreEqual("Assets/Scenes/Online.unity", EditorBuildSettings.scenes[2].path);
+            Assert.IsTrue(EditorBuildSettings.scenes[0].enabled);
+        }
+
+        [Test]
         public void AddOrEnableScene_DoesNotDuplicateAnEnabledScene()
         {
             EditorBuildSettings.scenes = new[]
