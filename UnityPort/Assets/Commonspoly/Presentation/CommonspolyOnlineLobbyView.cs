@@ -203,7 +203,7 @@ namespace Commonspoly.Presentation
                         _selectedCharacterId, _ready, out rejection))
                         ReportError(rejection ?? "CHARACTER_SELECTION_REJECTED");
                     else
-                        SetStatus("Selección de personaje enviada; esperando confirmación de la sala.");
+                        SetStatus(L("lobby.status.character", "Selección de personaje enviada; esperando confirmación de la sala."));
                 }
             });
             account.Add(_characterField);
@@ -220,7 +220,7 @@ namespace Commonspoly.Presentation
             {
                 if (_authenticatedTransport == null)
                 {
-                    SetStatus("Falta configurar el transporte autenticado.");
+                    SetStatus(L("lobby.status.transport_missing", "Falta configurar el transporte autenticado."));
                     return;
                 }
                 try
@@ -228,7 +228,7 @@ namespace Commonspoly.Presentation
                     _authenticatedTransport.ConnectWithCredentials(
                         _emailField.value, _passwordField.value);
                     _passwordField.value = string.Empty;
-                    SetStatus("Autenticando y verificando el correo…");
+                    SetStatus(L("lobby.status.authenticating", "Autenticando y verificando el correo…"));
                 }
                 catch (Exception ex) { ReportError(ex.Message); }
             }, true);
@@ -291,7 +291,7 @@ namespace Commonspoly.Presentation
             {
                 if (_authenticatedTransport == null || !_authenticatedTransport.IsAuthenticated)
                 {
-                    SetStatus("Primero iniciá sesión con una cuenta verificada.");
+                    SetStatus(L("lobby.status.login_required", "Primero iniciá sesión con una cuenta verificada."));
                     return;
                 }
 
@@ -307,7 +307,7 @@ namespace Commonspoly.Presentation
 
                 if (_networkSession == null)
                 {
-                    SetStatus("La sesión de red no fue inicializada.");
+                    SetStatus(L("lobby.status.session_missing", "La sesión de red no fue inicializada."));
                     return;
                 }
                 string rejection;
@@ -316,7 +316,7 @@ namespace Commonspoly.Presentation
                     ReportError(rejection ?? "ROOM_CREATE_REJECTED");
                     return;
                 }
-                SetStatus("Solicitud de creación enviada. Esperando confirmación de Firestore…");
+                SetStatus(L("lobby.status.create_sent", "Solicitud de creación enviada. Esperando confirmación de Firestore…"));
             }
             catch (Exception ex) { ReportError(ex.Message); }
         }
@@ -325,11 +325,11 @@ namespace Commonspoly.Presentation
         {
             try
             {
-                if (_transport == null) { SetStatus("Configurá primero el transporte."); return; }
+                if (_transport == null) { SetStatus(L("lobby.status.configure_transport", "Configurá primero el transporte.")); return; }
                 if (_networkSession == null || _authenticatedTransport == null ||
                     _authenticatedTransport.Identity == null)
                 {
-                    SetStatus("La sesión autenticada no está preparada.");
+                    SetStatus(L("lobby.status.auth_session_missing", "La sesión autenticada no está preparada."));
                     return;
                 }
                 string rejection;
@@ -341,7 +341,7 @@ namespace Commonspoly.Presentation
                     ReportError(rejection ?? "ROOM_JOIN_REJECTED");
                     return;
                 }
-                SetStatus("Buscando sala y verificando tu invitación…");
+                SetStatus(L("lobby.status.searching", "Buscando sala y verificando tu invitación…"));
             }
             catch (Exception ex) { ReportError(ex.Message); }
         }
@@ -350,10 +350,10 @@ namespace Commonspoly.Presentation
         {
             try
             {
-                if (_transport == null) { SetStatus("Configurá primero el transporte."); return; }
+                if (_transport == null) { SetStatus(L("lobby.status.configure_transport", "Configurá primero el transporte.")); return; }
                 if (_networkSession == null)
                 {
-                    SetStatus("La sesión de red no fue inicializada.");
+                    SetStatus(L("lobby.status.session_missing", "La sesión de red no fue inicializada."));
                     return;
                 }
                 string rejection;
@@ -362,7 +362,7 @@ namespace Commonspoly.Presentation
                     ReportError(rejection ?? "PUBLIC_ROOMS_FETCH_REJECTED");
                     return;
                 }
-                SetStatus("Actualizando salas públicas…");
+                SetStatus(L("lobby.status.refreshing", "Actualizando salas públicas…"));
             }
             catch (Exception ex) { ReportError(ex.Message); }
         }
@@ -431,7 +431,7 @@ namespace Commonspoly.Presentation
         {
             if (networkGameBridge == null)
             {
-                SetStatus("Falta asignar CommonspolyNetworkGameBridge en la escena.");
+                SetStatus(L("lobby.status.bridge_missing", "Falta asignar CommonspolyNetworkGameBridge en la escena."));
                 return;
             }
             string rejection;
@@ -441,7 +441,7 @@ namespace Commonspoly.Presentation
                 ReportError(rejection ?? "ROOM_LAUNCH_REJECTED");
                 return;
             }
-            SetStatus("Solicitud de inicio enviada. Esperando confirmación autoritativa…");
+            SetStatus(L("lobby.status.launch_sent", "Solicitud de inicio enviada. Esperando confirmación autoritativa…"));
         }
 
         private void LeaveRoom()
@@ -453,7 +453,7 @@ namespace Commonspoly.Presentation
                 _currentRoom = null;
                 _memberList.Clear();
                 _roomCodeLabel.text = L("lobby.not_in_room", "Todavía no estás en una sala.");
-                SetStatus("Saliste de la sala.");
+                SetStatus(L("lobby.status.left", "Saliste de la sala."));
                 RefreshButtonStates();
             }
             catch (Exception ex) { ReportError(ex.Message); }
@@ -464,7 +464,7 @@ namespace Commonspoly.Presentation
             _currentRoom = room;
             if (room.Status == NetworkRoomStatus.Playing)
             {
-                SetStatus("Partida iniciada · presioná Escape para volver al vestíbulo.");
+                SetStatus(L("lobby.status.started", "Partida iniciada · presioná Escape para volver al vestíbulo."));
                 if (_document != null) _document.enabled = false;
             }
             else
@@ -493,7 +493,7 @@ namespace Commonspoly.Presentation
             if (_document.enabled)
             {
                 BuildInterface();
-                SetStatus("Partida en curso · Escape oculta este panel.");
+                SetStatus(L("lobby.status.in_game", "Partida en curso · Escape oculta este panel."));
             }
         }
 
@@ -549,11 +549,11 @@ namespace Commonspoly.Presentation
 
             switch (state)
             {
-                case NetworkConnectionState.Connecting: SetStatus("Conectando…"); break;
-                case NetworkConnectionState.Connected: SetStatus("Conectado · cuenta autenticada."); break;
-                case NetworkConnectionState.Reconnecting: SetStatus("Reconectando…"); break;
-                case NetworkConnectionState.Failed: SetStatus("Falló la conexión o autenticación."); break;
-                default: SetStatus("Desconectado."); break;
+                case NetworkConnectionState.Connecting: SetStatus(L("lobby.status.connecting", "Conectando…")); break;
+                case NetworkConnectionState.Connected: SetStatus(L("lobby.status.connected", "Conectado · cuenta autenticada.")); break;
+                case NetworkConnectionState.Reconnecting: SetStatus(L("lobby.status.reconnecting", "Reconectando…")); break;
+                case NetworkConnectionState.Failed: SetStatus(L("lobby.status.failed", "Falló la conexión o autenticación.")); break;
+                default: SetStatus(L("lobby.status.disconnected", "Desconectado.")); break;
             }
             RefreshButtonStates();
         }
