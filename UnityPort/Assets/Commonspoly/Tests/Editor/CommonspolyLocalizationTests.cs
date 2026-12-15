@@ -129,6 +129,26 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void BuiltInCatalogs_LocalizeDynamicHistoryAndResultFallbackTemplates()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Ronda 7", CommonspolyLocalization.Format("history.entry.round", "Ronda {0}", 7));
+            Assert.AreEqual("Parque · PRIVADO → COMÚN.",
+                CommonspolyLocalization.Format("history.good.transformed.detail", "{0} · {1} → {2}.",
+                    "Parque", "PRIVADO", "COMÚN"));
+            Assert.AreEqual("El resultado de la partida no tiene una explicación disponible.",
+                CommonspolyLocalization.Get("hud.result.details.unavailable"));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("Round 7", CommonspolyLocalization.Format("history.entry.round", "Round {0}", 7));
+            Assert.AreEqual("Park · PRIVATE → COMMON.",
+                CommonspolyLocalization.Format("history.good.transformed.detail", "{0} · {1} → {2}.",
+                    "Park", "PRIVATE", "COMMON"));
+            Assert.AreEqual("No explanation is available for this match result.",
+                CommonspolyLocalization.Get("hud.result.details.unavailable"));
+        }
+
+        [Test]
         public void BuiltInCatalogs_IncludeEnvironmentalHistoryAndCardHeadings()
         {
             CommonspolyLocalization.SetLocale("es", false);
