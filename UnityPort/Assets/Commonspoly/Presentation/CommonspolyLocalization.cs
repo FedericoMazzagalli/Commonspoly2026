@@ -497,7 +497,20 @@ namespace Commonspoly.Presentation
                 { "lobby.status.connected", "Connected · account authenticated." },
                 { "lobby.status.reconnecting", "Reconnecting…" },
                 { "lobby.status.failed", "Connection or authentication failed." },
-                { "lobby.status.disconnected", "Disconnected." }
+                { "lobby.status.disconnected", "Disconnected." },
+                // Additional HUD navigation and atmospheric status labels.
+                { "hud.community", "COMMUNITY" },
+                { "hud.decisions", "DECISIONS" },
+                { "hud.game_over", "MATCH FINISHED" },
+                { "hud.impact", "IMPACT" },
+                { "action.roll_dice", "ROLL DICE" },
+                { "hud.atmosphere.crisis", "CRISIS · {0} · {1} turns" },
+                { "hud.atmosphere.event", "WEATHER · {0} · {1} turns" },
+                { "hud.atmosphere.current", "WEATHER · {0} · intensity {1}" },
+                { "hud.mode.value.Solo", "Solo" },
+                { "hud.mode.value.LocalMultiplayer", "Local multiplayer" },
+                { "hud.mode.value.OnlineMultiplayer", "Online multiplayer" },
+                { "hud.phase.player_turn", "PARTICIPANT TURN" }
             });
         }
     }
