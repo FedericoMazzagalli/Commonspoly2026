@@ -257,3 +257,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - The end-of-match HUD no longer exposes the Core's Spanish-authored ResultDetails string for an unrecognized result category; it uses the localized safe fallback hud.result.details.unavailable.
 - Spanish and English catalog regression coverage checks the round and transformation templates and the result fallback. This is presentation-only; result evaluation and board state are unchanged.
 - The committed tests still require execution in the Unity Editor Test Runner. Existing history entries are captured as display strings, so entries already recorded before changing the language retain the language in which they were created; rebuilding history from semantic event records is a separate improvement.
+
+
+## Dynamic turn and action presentation localization
+
+- HUD participant positions and detention summaries, player-skill summaries, resource counts, speculator locations, neighborhood vote counters, crowdfunding choices, rescue options, bureaucracy targets and Tragedy selection progress now use parameterized catalog templates instead of concatenated Spanish fragments.
+- The neighborhood-space referendum uses its stable `I18nKey` (`nd_referendum`) to resolve a localized title and description without changing its rules or state identifier.
+- Session-owned status messages and selected common Core validation/result messages are routed through `CommonspolySessionStatusText`; host rejection and transport/receipt errors use safe localized summaries instead of displaying raw backend codes.
+- History round highlighting now checks the localized round marker rather than assuming every language begins with the letter “R”.
+- Spanish and English catalog entries and Editor regression tests cover the new dynamic templates and selected status mappings. The tests remain unexecuted until opened in Unity.
+- **Known remaining gap:** detailed gameplay outcomes returned by Core rules (including some transformations, donations, referendum-vote narratives, dice/movement messages and bonus-note details) are still authored as Spanish `Message` strings. Unmapped Core messages are deliberately preserved rather than guessed or discarded. A follow-up migration must convert those result types to stable message keys and parameters.
