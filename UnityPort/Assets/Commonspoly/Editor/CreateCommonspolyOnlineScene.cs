@@ -69,12 +69,12 @@ namespace Commonspoly.Editor
 
             if (showDialog)
             {
-            EditorUtility.DisplayDialog(
-                "Commonspoly Online",
+                EditorUtility.DisplayDialog(
+                    "Commonspoly Online",
                 "Se creó Assets/Scenes/CommonspolyOnline.unity con el tablero 3D y un vestíbulo independiente.\n\n" +
                 firebaseMessage + "\n\n" +
-                "La conexión real requiere el proyecto Firebase y sus reglas configuradas.",
-                "Aceptar");
+                    "La conexión real requiere el proyecto Firebase y sus reglas configuradas.",
+                    "Aceptar");
             }
         }
 
