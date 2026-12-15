@@ -278,3 +278,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - Character commonization bonuses travel as translation-key arguments. Passing a resource decision also has a stable message key.
 - Editor regression tests cover the resource result payload, end-to-end propagation through the turn coordinator, bureaucracy transformation, localized board names and the character bonus key. They are source tests only; they have not been executed in Unity Editor.
 - Legacy `Message` remains populated for existing consumers and diagnostics. Other Core action results (for example crowdfunding, referendum voting, dice movement and several special-tile outcomes) still need the same structured-message migration.
+
+
+## Structured social-action, referendum and movement outcomes
+
+- Crowdfunding donations and Tragedy of the Commons resolutions now emit stable message keys and invariant argument arrays from Core rules; the turn coordinator propagates those values to the HUD session.
+- Neighborhood referendum vote results emit separate standard/quorum message keys. The player's reputation tier travels as a stable tier ID and is localized only in the presentation layer.
+- Dice movement results use stable keys for normal movement and entry into the Central Agora, with die value and destination passed as arguments.
+- Session status now retains structured metadata for both direct movement actions and neighborhood referendum votes. Existing Spanish `Message` text remains available as a fallback for older callers.
+- Editor regression tests cover crowdfunding, Tragedy, referendum tier labels and movement summaries in English. These tests have not been run in Unity Editor.
