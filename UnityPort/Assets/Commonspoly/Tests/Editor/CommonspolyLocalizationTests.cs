@@ -149,6 +149,59 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void HudDynamicTemplates_AreLocalizedInSpanishAndEnglish()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Casilla 5", CommonspolyLocalization.Format("hud.player.tile", "Casilla {0}", 5));
+            Assert.AreEqual("Detenida (2 turnos)",
+                CommonspolyLocalization.Format("hud.player.detained.rounds", "Detenida ({0} turnos)", 2));
+            Assert.AreEqual("Sol rescata a Luna · 3 Bienestar",
+                CommonspolyLocalization.Format("action.rescue.target", "{0} rescata a {1} · {2} Bienestar", "Sol", "Luna", 3));
+            Assert.AreEqual("Seleccioná exactamente 3 bienes. Elegidos: 1 / 3",
+                CommonspolyLocalization.Format("action.tragedy.progress",
+                    "Seleccioná exactamente {0} bienes. Elegidos: {1} / {2}", 3, 1, 3));
+            Assert.AreEqual("Referéndum de Asignación de Espacios Vecinales",
+                CommonspolyLocalization.Get("decision.nd_referendum.title"));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("Tile 5", CommonspolyLocalization.Format("hud.player.tile", "Tile {0}", 5));
+            Assert.AreEqual("Detained (2 turns)",
+                CommonspolyLocalization.Format("hud.player.detained.rounds", "Detained ({0} turns)", 2));
+            Assert.AreEqual("Sol rescues Luna · 3 Wellbeing",
+                CommonspolyLocalization.Format("action.rescue.target", "{0} rescues {1} · {2} Wellbeing", "Sol", "Luna", 3));
+            Assert.AreEqual("Select exactly 3 goods. Selected: 1 / 3",
+                CommonspolyLocalization.Format("action.tragedy.progress",
+                    "Select exactly {0} goods. Selected: {1} / {2}", 3, 1, 3));
+            Assert.AreEqual("Neighborhood Space Allocation Referendum",
+                CommonspolyLocalization.Get("decision.nd_referendum.title"));
+            Assert.AreEqual("Round", CommonspolyLocalization.Get("history.entry.round.prefix"));
+        }
+
+        [Test]
+        public void SessionStatusText_LocalizesSessionAndCommonRuleMessages()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Partida pausada localmente.",
+                CommonspolySessionStatusText.Localize("Partida pausada localmente."));
+            Assert.AreEqual("No hay partida cargada.",
+                CommonspolySessionStatusText.Localize("No hay partida cargada."));
+            Assert.AreEqual("El anfitrión rechazó la acción.",
+                CommonspolySessionStatusText.Localize("El anfitrión rechazó la acción: PERMISSION_DENIED"));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("Game paused locally.",
+                CommonspolySessionStatusText.Localize("Partida pausada localmente."));
+            Assert.AreEqual("No game is loaded.",
+                CommonspolySessionStatusText.Localize("No hay partida cargada."));
+            Assert.AreEqual("There is not enough Wellbeing to deprivatize this good.",
+                CommonspolySessionStatusText.Localize("No hay suficiente Bienestar para desprivatizar este bien."));
+            Assert.AreEqual("The host rejected the action.",
+                CommonspolySessionStatusText.Localize("El anfitrión rechazó la acción: PERMISSION_DENIED"));
+            Assert.AreEqual("Unmapped rule status",
+                CommonspolySessionStatusText.Localize("Unmapped rule status"));
+        }
+
+        [Test]
         public void BuiltInCatalogs_IncludeEnvironmentalHistoryAndCardHeadings()
         {
             CommonspolyLocalization.SetLocale("es", false);
