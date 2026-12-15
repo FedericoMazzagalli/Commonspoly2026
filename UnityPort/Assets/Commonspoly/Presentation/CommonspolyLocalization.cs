@@ -285,8 +285,7 @@ namespace Commonspoly.Presentation
                 { "lobby.leave", "SALIR DE LA SALA" },
                 { "lobby.disconnected", "Desconectado · iniciá sesión para continuar." },
                 { "lobby.connect_prompt", "Conectá tu cuenta para entrar al vestíbulo." },
-                { "ui.close_help", "CERRAR AYUDA" }
-,
+                { "ui.close_help", "CERRAR AYUDA" },
                 { "lobby.status.character", "Selección de personaje enviada; esperando confirmación de la sala." },
                 { "lobby.status.transport_missing", "Falta configurar el transporte autenticado." },
                 { "lobby.status.authenticating", "Autenticando y verificando el correo…" },
@@ -398,8 +397,7 @@ namespace Commonspoly.Presentation
                 { "lobby.leave", "LEAVE ROOM" },
                 { "lobby.disconnected", "Disconnected · sign in to continue." },
                 { "lobby.connect_prompt", "Connect your account to enter the lobby." },
-                { "ui.close_help", "CLOSE HELP" }
-,
+                { "ui.close_help", "CLOSE HELP" },
                 { "lobby.status.character", "Character selection sent; waiting for room confirmation." },
                 { "lobby.status.transport_missing", "Authenticated transport is not configured." },
                 { "lobby.status.authenticating", "Authenticating and verifying email…" },
