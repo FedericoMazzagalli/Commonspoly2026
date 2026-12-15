@@ -114,7 +114,25 @@ namespace Commonspoly.Presentation
 
         private void OnLocaleChanged()
         {
+            string email = _emailField == null ? string.Empty : _emailField.value;
+            string password = _passwordField == null ? string.Empty : _passwordField.value;
+            string alias = _aliasField == null ? "Participante" : _aliasField.value;
+            string roomCode = _roomCodeField == null ? string.Empty : _roomCodeField.value;
+            string characterId = _selectedCharacterId;
+            string difficulty = _difficultyField == null ? defaultDifficulty : DifficultyValue(_difficultyField.value);
+            bool isPublic = _publicToggle == null ? createPublicRooms : _publicToggle.value;
+
             BuildInterface();
+            _emailField.value = email;
+            _passwordField.value = password;
+            _aliasField.value = alias;
+            _roomCodeField.value = roomCode;
+            int characterIndex = Array.IndexOf(CharacterIds, characterId);
+            if (characterIndex >= 0) _characterField.index = characterIndex;
+            _difficultyField.index = difficulty == "COMUNLANDIA" ? 1 :
+                difficulty == "MAD_MAX" ? 2 : 0;
+            _publicToggle.value = isPublic;
+            _selectedCharacterId = characterIndex >= 0 ? characterId : _selectedCharacterId;
             if (_currentRoom != null) RenderRoom(_currentRoom);
         }
 
