@@ -271,11 +271,14 @@ namespace Commonspoly.Presentation
             atmosphere.style.right = _compactLayout ? 14 : 180;
             header.Add(atmosphere);
 
-            var pauseButton = MakeButton("Ⅱ", TogglePauseMenu, false);
-            pauseButton.name = "CommonspolyPauseButton";
-            pauseButton.style.width = 42;
-            pauseButton.style.minHeight = 34;
-            header.Add(pauseButton);
+            if (state.Mode != GameMode.OnlineMultiplayer)
+            {
+                var pauseButton = MakeButton("Ⅱ", TogglePauseMenu, false);
+                pauseButton.name = "CommonspolyPauseButton";
+                pauseButton.style.width = 42;
+                pauseButton.style.minHeight = 34;
+                header.Add(pauseButton);
+            }
 
             if (!_compactLayout)
             {
@@ -684,6 +687,7 @@ namespace Commonspoly.Presentation
             overlay.Add(MakeLabel("PARTIDA FINALIZADA", 14, true, TextColor));
             overlay.Add(MakeLabel(state.Result.ToString(), 22, true, TextColor));
             overlay.Add(MakeLabel(state.ResultDetails ?? string.Empty, 12, false, MutedColor));
+            overlay.Add(MakeButton("VOLVER AL MENÚ PRINCIPAL", ReturnToMainMenu, true));
             _root.Add(overlay);
         }
 
