@@ -197,8 +197,7 @@ namespace Commonspoly.Presentation
                 { "ui.previous", "Anterior" },
                 { "ui.next", "Siguiente" },
                 { "ui.help", "Ayuda" },
-                { "ui.history", "Historial" }
-,
+                { "ui.history", "Historial" },
                 { "menu.subtitle", "JUGAR EN COMUNIDAD" },
                 { "menu.setup", "CONFIGURACIÓN DE PARTIDA" },
                 { "menu.players", "Participantes locales" },
@@ -232,8 +231,7 @@ namespace Commonspoly.Presentation
                 { "ui.previous", "Previous" },
                 { "ui.next", "Next" },
                 { "ui.help", "Help" },
-                { "ui.history", "History" }
-,
+                { "ui.history", "History" },
                 { "menu.subtitle", "PLAY TOGETHER" },
                 { "menu.setup", "MATCH SETTINGS" },
                 { "menu.players", "Local participants" },
