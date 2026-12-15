@@ -117,7 +117,6 @@ namespace Commonspoly.Presentation
             _root.style.backgroundColor = Color.clear;
 
             BuildTopBar(state);
-            if (_pauseMenuVisible) BuildPauseOverlay();
 
             if (state.Phase == GamePhase.GameOver)
             {
@@ -146,6 +145,7 @@ namespace Commonspoly.Presentation
             }
 
             BuildCameraHint();
+            if (_pauseMenuVisible) BuildPauseOverlay();
             CacheNavigableButtons();
         }
 
