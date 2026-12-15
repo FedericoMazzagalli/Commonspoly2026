@@ -84,7 +84,7 @@ namespace Commonspoly.Presentation
                 networkGameBridge.ActionRejected += OnBridgeActionRejected;
             _transport.ConnectionStateChanged += OnConnectionStateChanged;
             _transport.RoomDescriptorReceived += OnRoomDescriptorReceived;
-            SetStatus("Conectá tu cuenta para entrar al vestíbulo.");
+            SetStatus(L("lobby.connect_prompt", "Conectá tu cuenta para entrar al vestíbulo."));
             RefreshButtonStates();
         }
 
@@ -96,9 +96,26 @@ namespace Commonspoly.Presentation
 
         private void OnEnable()
         {
+            CommonspolyLocalization.LocaleChanged += OnLocaleChanged;
             if (_document == null) _document = GetComponent<UIDocument>();
             if (_document != null && _document.rootVisualElement.childCount == 0)
                 BuildInterface();
+        }
+
+        private void OnDisable()
+        {
+            CommonspolyLocalization.LocaleChanged -= OnLocaleChanged;
+        }
+
+        private static string L(string key, string fallback)
+        {
+            return CommonspolyLocalization.Get(key, fallback);
+        }
+
+        private void OnLocaleChanged()
+        {
+            BuildInterface();
+            if (_currentRoom != null) RenderRoom(_currentRoom);
         }
 
         private void OnDestroy()
@@ -131,26 +148,26 @@ namespace Commonspoly.Presentation
             var header = new VisualElement();
             header.style.marginBottom = 16;
             header.Add(MakeLabel("COMMONSPOLY", 30, true, new Color(0.95f, 0.72f, 0.22f)));
-            header.Add(MakeLabel("VESTÍBULO ONLINE · JUGAR EN COMUNIDAD", 12, true, Color.white));
-            header.Add(MakeLabel("Creá una sala, compartí el código o sumate a una partida pública.", 13, false, new Color(0.68f, 0.75f, 0.78f)));
+            header.Add(MakeLabel(L("lobby.title", "VESTÍBULO ONLINE · JUGAR EN COMUNIDAD"), 12, true, Color.white));
+            header.Add(MakeLabel(L("lobby.description", "Creá una sala, compartí el código o sumate a una partida pública."), 13, false, new Color(0.68f, 0.75f, 0.78f)));
             scroll.Add(header);
 
             var account = MakePanel();
-            account.Add(MakeLabel("CUENTA", 15, true, new Color(0.95f, 0.72f, 0.22f)));
-            _emailField = new TextField("Correo electrónico");
+            account.Add(MakeLabel(L("lobby.account", "CUENTA"), 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _emailField = new TextField(L("lobby.email", "Correo electrónico"));
             _emailField.value = string.Empty;
             account.Add(_emailField);
-            _passwordField = new TextField("Contraseña") { isPasswordField = true };
+            _passwordField = new TextField(L("lobby.password", "Contraseña")) { isPasswordField = true };
             account.Add(_passwordField);
-            account.Add(MakeLabel("Se requiere una cuenta con correo verificado.", 11, false,
+            account.Add(MakeLabel(L("lobby.verified", "Se requiere una cuenta con correo verificado."), 11, false,
                 new Color(0.68f, 0.75f, 0.78f)));
 
-            account.Add(MakeLabel("TU PARTICIPANTE", 15, true, new Color(0.95f, 0.72f, 0.22f)));
-            _aliasField = new TextField("Alias");
+            account.Add(MakeLabel(L("lobby.participant", "TU PARTICIPANTE"), 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _aliasField = new TextField(L("lobby.alias", "Alias"));
             _aliasField.value = "Participante";
             account.Add(_aliasField);
 
-            _characterField = new DropdownField("Personaje", new List<string>(CharacterNames), 0);
+            _characterField = new DropdownField(L("lobby.character", "Personaje"), new List<string>(CharacterNames), 0);
             int defaultIndex = Array.IndexOf(CharacterIds, defaultCharacterId);
             _characterField.index = Mathf.Max(0, defaultIndex);
             _selectedCharacterId = CharacterIds[_characterField.index];
@@ -173,15 +190,15 @@ namespace Commonspoly.Presentation
             });
             account.Add(_characterField);
 
-            _difficultyField = new DropdownField("Dificultad",
+            _difficultyField = new DropdownField(L("lobby.difficulty", "Dificultad"),
                 new List<string> { "En transición", "Comúnlandia", "Mad Max" }, 0);
             _difficultyField.index = defaultDifficulty == "COMUNLANDIA" ? 1 :
                 defaultDifficulty == "MAD_MAX" ? 2 : 0;
             account.Add(_difficultyField);
-            _publicToggle = new Toggle("Publicar sala en el listado") { value = createPublicRooms };
+            _publicToggle = new Toggle(L("lobby.public", "Publicar sala en el listado")) { value = createPublicRooms };
             account.Add(_publicToggle);
 
-            var connect = MakeButton("INICIAR SESIÓN", () =>
+            var connect = MakeButton(L("lobby.login", "INICIAR SESIÓN"), () =>
             {
                 if (_authenticatedTransport == null)
                 {
@@ -206,24 +223,24 @@ namespace Commonspoly.Presentation
             actions.style.marginTop = 12;
             actions.style.marginBottom = 12;
 
-            _createButton = MakeButton("CREAR SALA", CreateRoom, true);
+            _createButton = MakeButton(L("lobby.create", "CREAR SALA"), CreateRoom, true);
             actions.Add(_createButton);
 
             var joinPanel = MakePanel();
             joinPanel.style.flexGrow = 1;
             joinPanel.style.minWidth = 240;
-            joinPanel.Add(MakeLabel("UNIRSE CON CÓDIGO", 14, true, Color.white));
-            _roomCodeField = new TextField("Código de 6 caracteres");
+            joinPanel.Add(MakeLabel(L("lobby.join.title", "UNIRSE CON CÓDIGO"), 14, true, Color.white));
+            _roomCodeField = new TextField(L("lobby.code", "Código de 6 caracteres"));
             _roomCodeField.maxLength = 6;
             joinPanel.Add(_roomCodeField);
-            _joinButton = MakeButton("UNIRME", JoinByCode, false);
+            _joinButton = MakeButton(L("lobby.join", "UNIRME"), JoinByCode, false);
             joinPanel.Add(_joinButton);
             actions.Add(joinPanel);
             scroll.Add(actions);
 
             var rooms = MakePanel();
-            rooms.Add(MakeLabel("SALAS PÚBLICAS", 15, true, new Color(0.95f, 0.72f, 0.22f)));
-            _refreshButton = MakeButton("ACTUALIZAR LISTA", RefreshPublicRooms, false);
+            rooms.Add(MakeLabel(L("lobby.rooms", "SALAS PÚBLICAS"), 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _refreshButton = MakeButton(L("lobby.refresh", "ACTUALIZAR LISTA"), RefreshPublicRooms, false);
             rooms.Add(_refreshButton);
             _roomList = new VisualElement();
             rooms.Add(_roomList);
@@ -231,20 +248,20 @@ namespace Commonspoly.Presentation
 
             var current = MakePanel();
             current.style.marginTop = 12;
-            current.Add(MakeLabel("TU SALA", 15, true, new Color(0.95f, 0.72f, 0.22f)));
-            _roomCodeLabel = MakeLabel("Todavía no estás en una sala.", 18, true, Color.white);
+            current.Add(MakeLabel(L("lobby.current", "TU SALA"), 15, true, new Color(0.95f, 0.72f, 0.22f)));
+            _roomCodeLabel = MakeLabel(L("lobby.not_in_room", "Todavía no estás en una sala."), 18, true, Color.white);
             current.Add(_roomCodeLabel);
             _memberList = new VisualElement();
             current.Add(_memberList);
-            _readyButton = MakeButton("CAMBIAR DISPONIBILIDAD", ToggleReady, false);
-            _launchButton = MakeButton("INICIAR PARTIDA (ANFITRIÓN)", LaunchRoom, true);
-            _leaveButton = MakeButton("SALIR DE LA SALA", LeaveRoom, false);
+            _readyButton = MakeButton(L("lobby.ready", "CAMBIAR DISPONIBILIDAD"), ToggleReady, false);
+            _launchButton = MakeButton(L("lobby.launch", "INICIAR PARTIDA (ANFITRIÓN)"), LaunchRoom, true);
+            _leaveButton = MakeButton(L("lobby.leave", "SALIR DE LA SALA"), LeaveRoom, false);
             current.Add(_readyButton);
             current.Add(_launchButton);
             current.Add(_leaveButton);
             scroll.Add(current);
 
-            _status = MakeLabel("Desconectado · iniciá sesión para continuar.", 13, true, new Color(0.55f, 0.86f, 0.67f));
+            _status = MakeLabel(L("lobby.disconnected", "Desconectado · iniciá sesión para continuar."), 13, true, new Color(0.55f, 0.86f, 0.67f));
             _status.style.marginTop = 14;
             scroll.Add(_status);
             RefreshButtonStates();
@@ -417,7 +434,7 @@ namespace Commonspoly.Presentation
                 else _transport?.LeaveRoom();
                 _currentRoom = null;
                 _memberList.Clear();
-                _roomCodeLabel.text = "Todavía no estás en una sala.";
+                _roomCodeLabel.text = L("lobby.not_in_room", "Todavía no estás en una sala.");
                 SetStatus("Saliste de la sala.");
                 RefreshButtonStates();
             }
