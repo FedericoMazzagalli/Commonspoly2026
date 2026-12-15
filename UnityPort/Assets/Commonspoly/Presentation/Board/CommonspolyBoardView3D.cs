@@ -21,6 +21,7 @@ namespace Commonspoly.Presentation.Board
         [SerializeField, Min(0f)] private float tokenMoveArcHeight = 0.85f;
         [SerializeField] private bool showTileLabels = true;
         [SerializeField] private bool generateColliders;
+        [SerializeField] private bool castTileShadows;
 
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
         private readonly Dictionary<Collider, BoardTile> _tileByCollider = new Dictionary<Collider, BoardTile>();
@@ -172,7 +173,7 @@ namespace Commonspoly.Presentation.Board
                 for (var i = 0; i < state.Speculators.Count; i++)
                     CreateSpeculatorToken(state, state.Speculators[i], i);
 
-            CreateCenterDecoration();
+            CreateCenterDecoration(state.Tiles);
             _lastState = state;
         }
 
@@ -312,7 +313,9 @@ namespace Commonspoly.Presentation.Board
 
             var renderer = surface.GetComponent<Renderer>();
             renderer.sharedMaterial = GetTileMaterial(tile);
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.shadowCastingMode = castTileShadows
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = true;
 
             if (showTileLabels && tile.Category != TileCategory.Resource)
@@ -561,8 +564,39 @@ namespace Commonspoly.Presentation.Board
             renderer.receiveShadows = castShadows;
         }
 
-        private void CreateCenterDecoration()
+        private void CreateCenterDecoration(List<BoardTile> tiles)
         {
+            if (tiles != null && tiles.Count > 0)
+            {
+                var minX = float.PositiveInfinity;
+                var maxX = float.NegativeInfinity;
+                var minZ = float.PositiveInfinity;
+                var maxZ = float.NegativeInfinity;
+                foreach (var tile in tiles)
+                {
+                    var radius = Mathf.Max(tile.Width, tile.Depth) * 0.5f;
+                    minX = Mathf.Min(minX, tile.X - radius);
+                    maxX = Mathf.Max(maxX, tile.X + radius);
+                    minZ = Mathf.Min(minZ, tile.Z - radius);
+                    maxZ = Mathf.Max(maxZ, tile.Z + radius);
+                }
+
+                var foundation = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                foundation.name = "Board Foundation";
+                foundation.transform.SetParent(_tileRoot, false);
+                foundation.transform.localPosition = new Vector3(
+                    (minX + maxX) * 0.5f, -boardHeight * 0.95f, (minZ + maxZ) * 0.5f);
+                foundation.transform.localScale = new Vector3(
+                    maxX - minX + 0.55f, 0.18f, maxZ - minZ + 0.55f);
+                var foundationCollider = foundation.GetComponent<Collider>();
+                if (foundationCollider != null) Destroy(foundationCollider);
+                var foundationRenderer = foundation.GetComponent<Renderer>();
+                foundationRenderer.sharedMaterial = GetMaterial(
+                    "board_foundation", new Color(0.025f, 0.055f, 0.062f));
+                foundationRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                foundationRenderer.receiveShadows = true;
+            }
+
             var platform = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             platform.name = "Agora Central Platform";
             platform.transform.SetParent(_tileRoot, false);
@@ -609,6 +643,23 @@ namespace Commonspoly.Presentation.Board
             material = new Material(shader) { name = "Commonspoly_" + key };
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
             else if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+
+            // Keep a restrained, readable finish across Built-in and URP shaders.
+            var isHighlight = key.IndexOf("highlight", StringComparison.Ordinal) >= 0;
+            var isToken = key.StartsWith("player_", StringComparison.Ordinal) ||
+                          key.StartsWith("speculator", StringComparison.Ordinal) ||
+                          key == "token_base";
+            var metallic = isToken ? 0.22f : (key == "board_foundation" ? 0.12f : 0.06f);
+            var smoothness = isToken ? 0.52f : (isHighlight ? 0.72f : 0.38f);
+            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
+            if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
+            if (isHighlight && material.HasProperty("_EmissionColor"))
+            {
+                material.SetColor("_EmissionColor", color * 0.32f);
+                material.EnableKeyword("_EMISSION");
+            }
+
             _materials[key] = material;
             return material;
         }
