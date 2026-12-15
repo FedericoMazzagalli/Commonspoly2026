@@ -607,6 +607,21 @@ namespace Commonspoly.Presentation
                 { "game.rescue.detention", "{0} pagó {1} Bienestar y rescató a {2} (+4 Reputación Vecinal)." },
                 { "game.rescue.in_turn", "{0} rescató a {1} pagando {2} Bienestar (+4 Reputación Vecinal). El turno del rescatador continúa." },
                 { "game.rescue.skipped", "Se continúa sin rescatar a la persona detenida." }
+            ,
+                { "game.tile.no_landing", "No se encontró una casilla para la posición actual." },
+                { "game.tile.start", "Descansa en SALIDA (+{0} Bienestar, +1 Legitimidad)." },
+                { "game.tile.bureaucracy_decision", "Debe resolverse la decisión de Burocracia." },
+                { "game.tile.crowdfunding_decision", "Debe resolverse la decisión de Crowdfunding." },
+                { "game.tile.assembly", "Participó en la Asamblea barrial (-2 Bienestar, +2 Legitimidad, +2 Reputación Vecinal)." },
+                { "game.tile.bank", "¡Cayó en el Banco privado! Pierde 6 Bienestar y -2 Reputación Vecinal." },
+                { "game.tile.casino", "¡Cayó en el Casino! Pierde 6 Legitimidad y -2 Reputación Vecinal." },
+                { "game.tile.detention", "Retenido en el Centro de Detención durante 1 ronda." },
+                { "game.tile.tragedy.empty", "Tragedia de los Comunes: no había bienes comunes que sacrificar." },
+                { "game.tile.tragedy.decision", "La asamblea debe consensuar hasta tres bienes comunes para privatizar." },
+                { "game.tile.inalienable", "Visita el espacio común inalienable (+2 Bienestar, +2 Legitimidad)." },
+                { "game.tile.common_resource", "Disfruta del bien común «{0}» (+{1} Bienestar, +{2} Legitimidad)." },
+                { "game.tile.resource_decision", "El bien está {0}: el participante puede desbloquearlo o pasar." },
+                { "game.tile.default", "La casilla no requiere una decisión adicional." }
             });
             RegisterCatalog("en", new Dictionary<string, string>
             {
@@ -1060,6 +1075,21 @@ namespace Commonspoly.Presentation
                 { "game.rescue.detention", "{0} spent {1} Wellbeing to rescue {2} (+4 Neighborhood Reputation)." },
                 { "game.rescue.in_turn", "{0} rescued {1} for {2} Wellbeing (+4 Neighborhood Reputation). The rescuer's turn continues." },
                 { "game.rescue.skipped", "The group continues without rescuing the detained participant." }
+            ,
+                { "game.tile.no_landing", "No tile was found at the current position." },
+                { "game.tile.start", "Rest at START (+{0} Wellbeing, +1 Legitimacy)." },
+                { "game.tile.bureaucracy_decision", "The Bureaucracy decision must be resolved." },
+                { "game.tile.crowdfunding_decision", "The Crowdfunding decision must be resolved." },
+                { "game.tile.assembly", "Joined the neighborhood Assembly (-2 Wellbeing, +2 Legitimacy, +2 Neighborhood Reputation)." },
+                { "game.tile.bank", "Landed on the private Bank! Lose 6 Wellbeing and -2 Neighborhood Reputation." },
+                { "game.tile.casino", "Landed on the Casino! Lose 6 Legitimacy and -2 Neighborhood Reputation." },
+                { "game.tile.detention", "Detained at the Detention Center for 1 round." },
+                { "game.tile.tragedy.empty", "Tragedy of the Commons: there were no Common Goods to sacrifice." },
+                { "game.tile.tragedy.decision", "The assembly must agree on up to three Common Goods to privatize." },
+                { "game.tile.inalienable", "Visited an inalienable common space (+2 Wellbeing, +2 Legitimacy)." },
+                { "game.tile.common_resource", "Enjoyed the Common Good “{0}” (+{1} Wellbeing, +{2} Legitimacy)." },
+                { "game.tile.resource_decision", "The good is {0}: the participant may unlock it or pass." },
+                { "game.tile.default", "No additional action is required on this tile." }
             });
         }
     }
