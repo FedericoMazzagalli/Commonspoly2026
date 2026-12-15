@@ -1,4 +1,4 @@
-using UnityEngine;
+using UnityEngine;\nusing UnityEngine.EventSystems;
 
 namespace Commonspoly.Presentation.Board
 {
@@ -63,18 +63,81 @@ namespace Commonspoly.Presentation.Board
             if (Input.GetKeyDown(resetKey))
                 ResetView();
 
-            if (Input.GetMouseButton(1))
+            HandleTouchInput();
+
+            var pointerOverUi = EventSystem.current != null &&
+                                EventSystem.current.IsPointerOverGameObject();
+            if (!pointerOverUi)
             {
-                _yaw += Input.GetAxis("Mouse X") * rotationDegreesPerPixel;
-                _pitch -= Input.GetAxis("Mouse Y") * rotationDegreesPerPixel;
-                _pitch = Mathf.Clamp(_pitch, minPitch, maxPitch);
+                if (Input.GetMouseButton(1))
+                {
+                    _yaw += Input.GetAxis("Mouse X") * rotationDegreesPerPixel;
+                    _pitch -= Input.GetAxis("Mouse Y") * rotationDegreesPerPixel;
+                    _pitch = Mathf.Clamp(_pitch, minPitch, maxPitch);
+                }
+
+                if (Input.GetMouseButton(2))
+                    PanWithMouse();
+
+                Zoom(Input.GetAxis("Mouse ScrollWheel"));
             }
 
-            if (Input.GetMouseButton(2))
-                PanWithMouse();
-
             PanWithKeyboard();
-            Zoom(Input.GetAxis("Mouse ScrollWheel"));
+        }
+
+        private void HandleTouchInput()
+        {
+            if (Input.touchCount == 0) return;
+
+            var first = Input.GetTouch(0);
+            if (EventSystem.current != null &&
+                EventSystem.current.IsPointerOverGameObject(first.fingerId))
+                return;
+
+            if (Input.touchCount == 1)
+            {
+                if (first.phase == TouchPhase.Moved)
+                {
+                    _yaw += first.deltaPosition.x * rotationDegreesPerPixel * 0.45f;
+                    _pitch -= first.deltaPosition.y * rotationDegreesPerPixel * 0.45f;
+                    _pitch = Mathf.Clamp(_pitch, minPitch, maxPitch);
+                }
+                return;
+            }
+
+            var second = Input.GetTouch(1);
+            if (EventSystem.current != null &&
+                EventSystem.current.IsPointerOverGameObject(second.fingerId))
+                return;
+
+            if (first.phase == TouchPhase.Moved || second.phase == TouchPhase.Moved)
+            {
+                var previousDistance = (first.position - first.deltaPosition -
+                                        (second.position - second.deltaPosition)).magnitude;
+                var currentDistance = (first.position - second.position).magnitude;
+                if (previousDistance > 0.01f)
+                {
+                    var pinch = (currentDistance - previousDistance) /
+                                Mathf.Max(1f, Screen.dpi > 0f ? Screen.dpi : 160f);
+                    Zoom(pinch * 0.08f);
+                }
+
+                var midpointDelta = (first.deltaPosition + second.deltaPosition) * 0.5f;
+                PanByScreenDelta(midpointDelta);
+            }
+        }
+
+        private void PanByScreenDelta(Vector2 delta)
+        {
+            var movementScale = _camera.orthographic
+                ? _camera.orthographicSize
+                : _distance * 0.5f;
+            var yawRotation = Quaternion.Euler(0f, _yaw, 0f);
+            var right = yawRotation * Vector3.right;
+            var forward = yawRotation * Vector3.forward;
+            var pixels = Mathf.Max(1f, Screen.height);
+            _focusPoint += (-right * delta.x + forward * delta.y) *
+                           (movementScale * 1.8f / pixels);
         }
 
         private void LateUpdate()
