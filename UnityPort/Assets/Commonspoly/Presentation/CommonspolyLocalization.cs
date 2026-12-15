@@ -216,8 +216,7 @@ namespace Commonspoly.Presentation
                 { "menu.start.local", "Preparando partida local para {0} participantes…" },
                 { "menu.start.online", "Abriendo el vestíbulo online…" },
                 { "menu.error", "No se pudo iniciar: " },
-                { "menu.language", "Idioma" }
-,
+                { "menu.language", "Idioma" },
                 { "hud.round", "RONDA" },
                 { "hud.mode", "MODO" },
                 { "hud.difficulty", "DIFICULTAD" },
@@ -269,8 +268,7 @@ namespace Commonspoly.Presentation
                 { "menu.start.local", "Preparing local match for {0} participants…" },
                 { "menu.start.online", "Opening online lobby…" },
                 { "menu.error", "Could not start: " },
-                { "menu.language", "Language" }
-,
+                { "menu.language", "Language" },
                 { "hud.round", "ROUND" },
                 { "hud.mode", "MODE" },
                 { "hud.difficulty", "DIFFICULTY" },
