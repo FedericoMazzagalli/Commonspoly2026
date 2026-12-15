@@ -6,6 +6,12 @@ Commonspoly is designed for international use. Do not hard-code the product to a
 
 The target is to make the game translatable into any language for which a reviewed translation pack and suitable font/layout support can be supplied. This does **not** mean every language is already translated.
 
+## HUD and action catalog coverage
+
+The Spanish built-in catalog now centralizes the HUD/community labels, good-state labels, decision-center headings, action names and descriptions, phase labels, and atmospheric summaries previously supplied only as view-level fallback strings. The English catalog already contains corresponding entries for this group.
+
+A regression test checks representative Spanish and English HUD/action keys. A static catalog audit currently reports 279 Spanish entries and 286 English entries, with 0 duplicate Spanish keys and 0 duplicate English keys. Placeholder audit across shared keys reports 0 mismatches. These are source-level checks only; Unity Editor compilation and test execution remain required.
+
 ## Runtime localization API
 
 `CommonspolyLocalization` is the shared presentation-layer registry:
