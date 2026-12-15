@@ -763,6 +763,10 @@ namespace Commonspoly.Presentation
                 identity.Add(MakeLabel(player.InAgora ? L("hud.in_agora", "EN ÁGORA") :
                     player.IsDetained ? L("hud.detained_status", "DETENIDA · ") + player.DetentionRoundsLeft : GetEnumLabel("hud.controller.value.", player.Controller.ToString()),
                     9, false, MutedColor));
+                var bonusTitle = CommonspolyCharacterText.BonusTitle(player);
+                var bonusSummary = CommonspolyCharacterText.BonusShortLabel(player);
+                if (!string.IsNullOrWhiteSpace(bonusTitle))
+                    identity.Add(MakeLabel(bonusTitle + " · " + bonusSummary, 9, false, MutedColor));
                 row.Add(identity);
                 row.Add(MakeLabel(L("hud.metric.wellbeing.short", "B") + " " + player.Wellness + "   " + L("hud.metric.legitimacy.short", "L") + " " + player.Legitimacy +
                     "   " + L("hud.metric.reputation.short", "R") + " " + player.NeighborhoodReputation, 10, true, TextColor));
