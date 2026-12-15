@@ -92,11 +92,17 @@ namespace Commonspoly.Presentation
             root.style.paddingTop = 24;
             root.style.paddingBottom = 24;
 
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            scroll.style.width = new Length(100, LengthUnit.Percent);
+            scroll.style.alignItems = Align.Center;
+            root.Add(scroll);
+
             var content = new VisualElement();
             content.style.width = new Length(100, LengthUnit.Percent);
             content.style.maxWidth = 760;
             content.style.alignItems = Align.Stretch;
-            root.Add(content);
+            scroll.Add(content);
 
             var language = new DropdownField(
                 L("menu.language", "Idioma"), new List<string>(new[] { "Español", "English" }),
