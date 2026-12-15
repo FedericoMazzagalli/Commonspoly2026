@@ -582,12 +582,15 @@ namespace Commonspoly.Presentation
 
         private void OnBridgeActionRejected(string actionId, string reason)
         {
-            SetStatus(CommonspolyLocalization.Format("lobby.status.action_rejected", "Acción rechazada · {0}: {1}", actionId ?? string.Empty, reason ?? "ERROR_DESCONOCIDO"));
+            // Keep technical details for diagnostics, never expose codes or IDs in player copy.
+            LobbyError?.Invoke((actionId ?? string.Empty) + ": " + (reason ?? "UNKNOWN"));
+            SetStatus(CommonspolyLocalization.Get("lobby.error.action_rejected",
+                "La acción no pudo completarse. Revisá el estado de la sala e intentá nuevamente."));
         }
 
         private void ReportError(string message)
         {
-            SetStatus(CommonspolyLocalization.Format("lobby.status.error", "Error: {0}", message));
+            SetStatus(CommonspolyNetworkErrorText.ToPlayerMessage(message));
             LobbyError?.Invoke(message);
         }
 
