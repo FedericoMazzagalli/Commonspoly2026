@@ -121,6 +121,21 @@ namespace Commonspoly.Presentation
                     : CommonspolyLocalization.Get(bonusKey, string.Empty);
             }
 
+            if (messageKey == "game.tile.common_resource" && arguments.Length > 0)
+            {
+                int tileId;
+                if (int.TryParse(Convert.ToString(arguments[0], CultureInfo.InvariantCulture),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out tileId))
+                    arguments[0] = CommonspolyBoardText.NameById(tileId);
+            }
+
+            if (messageKey == "game.tile.resource_decision" && arguments.Length > 0)
+            {
+                var stateId = Convert.ToString(arguments[0], CultureInfo.InvariantCulture);
+                arguments[0] = CommonspolyLocalization.Get(
+                    "hud.good_state." + (stateId ?? string.Empty).ToLowerInvariant(), stateId);
+            }
+
             if (messageKey == "game.agora.insurrection" && arguments.Length > 1)
             {
                 var categoryId = Convert.ToString(arguments[1], CultureInfo.InvariantCulture);
