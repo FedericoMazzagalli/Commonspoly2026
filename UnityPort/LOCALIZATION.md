@@ -222,3 +222,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - Raw diagnostic details remain available through the existing `LobbyError` event for logging and troubleshooting.
 - Action-rejection status copy is localized and does not expose action IDs or backend reason codes.
 - Editor regression tests cover representative Spanish and English mappings and verify that unknown backend details are not shown to players. They are committed source tests and have not yet been executed in Unity Editor.
+
+
+## Dynamic HUD enum and character identity coverage
+
+- A new Editor regression test checks every runtime HUD label key used for game modes, difficulty levels, rulesets, results, player controllers, good categories and phase states in both Spanish and English.
+- The same test asserts that the eight official character IDs and proper names remain stable and are not translated as enum labels.
+- This guards the dynamic HUD lookup path (`GetEnumLabel`) against exposing raw enum identifiers when new states are introduced. The test is committed but still requires execution in Unity Editor.
