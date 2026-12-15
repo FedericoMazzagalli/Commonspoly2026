@@ -41,6 +41,8 @@ namespace Commonspoly.Presentation
         private readonly List<string> _eventHistory = new List<string>();
         private GameState _historySnapshot;
         private bool _historyVisible;
+        private bool _tutorialVisible;
+        private int _tutorialPage;
         private const int MaxHistoryEntries = 100;
 
         public bool IsAvailable => _root != null;
@@ -137,6 +139,7 @@ namespace Commonspoly.Presentation
             {
                 BuildGameOver(state);
                 if (_historyVisible) BuildHistoryOverlay();
+                if (_tutorialVisible) BuildTutorialOverlay();
                 BuildCameraHint();
                 CacheNavigableButtons();
                 return;
@@ -164,6 +167,7 @@ namespace Commonspoly.Presentation
             BuildCameraHint();
             if (_pauseMenuVisible) BuildPauseOverlay();
             if (_historyVisible) BuildHistoryOverlay();
+            if (_tutorialVisible) BuildTutorialOverlay();
             CacheNavigableButtons();
         }
 
@@ -324,6 +328,10 @@ namespace Commonspoly.Presentation
             historyButton.name = "CommonspolyHistoryButton";
             historyButton.style.minHeight = 34;
             header.Add(historyButton);
+            var tutorialButton = MakeButton("AYUDA", ToggleTutorial, false);
+            tutorialButton.name = "CommonspolyTutorialButton";
+            tutorialButton.style.minHeight = 34;
+            header.Add(tutorialButton);
 
             if (state.Mode != GameMode.OnlineMultiplayer && state.Phase != GamePhase.GameOver)
             {
@@ -427,6 +435,82 @@ namespace Commonspoly.Presentation
                 case GoodState.Common: return "COMÚN";
                 default: return state.ToString().ToUpperInvariant();
             }
+        }
+
+        private static readonly string[] TutorialTitles =
+        {
+            "OBJETIVO COLECTIVO",
+            "BIENESTAR Y LEGITIMIDAD",
+            "LOS BIENES COMUNES",
+            "TURNO Y MOVIMIENTO",
+            "CARTAS Y ACONTECIMIENTOS",
+            "ÁGORA Y DECISIONES COLECTIVAS",
+            "AYUDA DURANTE LA PARTIDA"
+        };
+
+        private static readonly string[] TutorialBodies =
+        {
+            "Commonspoly es un juego cooperativo. La comunidad debe organizarse para ampliar y sostener los bienes comunes, fortalecer el bienestar y construir legitimidad. La partida se desarrolla durante un máximo de 20 rondas. Las condiciones exactas de victoria o derrota dependen del reglamento seleccionado.",
+            "BIENESTAR representa la capacidad material para afrontar decisiones y situaciones. LEGITIMIDAD expresa el reconocimiento y la fuerza colectiva. Observá los indicadores de cada participante y los objetivos compartidos: una decisión puede beneficiar a una persona y afectar al conjunto.",
+            "Los bienes pueden ser PRIVADOS, PÚBLICOS o COMUNES. Las acciones de juego pueden transformar su estado. La comunalización amplía la gestión compartida; algunas cartas o decisiones pueden poner bienes comunes en riesgo. Consultá el tablero y el historial para seguir cada transformación.",
+            "En tu turno, usá LANZAR DADO para moverte por el tablero. Al llegar a una casilla, leé la información y resolvé la decisión que aparezca. Algunas acciones son obligatorias y otras opcionales. En partidas locales, respetá el orden de participantes; en modo individual, la IA controla los demás personajes.",
+            "Las cartas de situación y globales introducen efectos y decisiones. También pueden aparecer crisis y acontecimientos climáticos con duración limitada. Revisá sus avisos en el tablero y el panel de acontecimientos activos. El HISTORIAL conserva los cambios observados durante esta partida.",
+            "El Ágora reúne decisiones de alcance colectivo. Según la situación, podrás votar, impulsar una insurrección o decidir cómo actuar. Las consultas vecinales y las acciones solidarias requieren mirar el estado de la comunidad, no solamente los recursos propios.",
+            "Usá HISTORIAL para revisar acontecimientos anteriores. La pestaña COMUNIDAD muestra participantes, recursos e indicadores; DECISIONES reúne las acciones disponibles. Teclado: TAB para recorrer, ENTER o ESPACIO para activar, ESC para pausa. Con mando: cruceta para recorrer, A para activar y START para pausa."
+        };
+
+        private void ToggleTutorial()
+        {
+            _tutorialVisible = !_tutorialVisible;
+            if (_tutorialVisible) _historyVisible = false;
+            Render();
+        }
+
+        private void ChangeTutorialPage(int delta)
+        {
+            _tutorialPage = Mathf.Clamp(_tutorialPage + delta, 0, TutorialTitles.Length - 1);
+            Render();
+        }
+
+        private void BuildTutorialOverlay()
+        {
+            var page = Mathf.Clamp(_tutorialPage, 0, TutorialTitles.Length - 1);
+            var overlay = new VisualElement { name = "CommonspolyTutorialOverlay" };
+            overlay.style.position = Position.Absolute;
+            overlay.style.left = new Length(_compactLayout ? 5 : 22, LengthUnit.Percent);
+            overlay.style.right = new Length(_compactLayout ? 5 : 22, LengthUnit.Percent);
+            overlay.style.top = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
+            overlay.style.bottom = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
+            overlay.style.backgroundColor = PanelColor;
+            overlay.style.paddingLeft = 20;
+            overlay.style.paddingRight = 20;
+            overlay.style.paddingTop = 18;
+            overlay.style.paddingBottom = 16;
+            overlay.style.borderTopWidth = 2;
+            overlay.style.borderBottomWidth = 2;
+            overlay.style.borderLeftWidth = 2;
+            overlay.style.borderRightWidth = 2;
+            overlay.style.borderTopColor = AccentColor;
+            overlay.style.borderBottomColor = AccentColor;
+            overlay.style.borderLeftColor = AccentColor;
+            overlay.style.borderRightColor = AccentColor;
+            overlay.Add(MakeLabel("GUÍA DE JUEGO · " + (page + 1) + " / " + TutorialTitles.Length,
+                10, true, MutedColor));
+            overlay.Add(MakeLabel(TutorialTitles[page], 20, true, AccentColor));
+            var body = MakeLabel(TutorialBodies[page], 13, false, TextColor);
+            body.style.marginTop = 12;
+            body.style.flexGrow = 1;
+            overlay.Add(body);
+            var navigation = new VisualElement();
+            navigation.style.flexDirection = FlexDirection.Row;
+            navigation.style.justifyContent = Justify.SpaceBetween;
+            navigation.style.alignItems = Align.Center;
+            navigation.Add(MakeButton("← ANTERIOR", () => ChangeTutorialPage(-1), false, page > 0));
+            navigation.Add(MakeButton("SIGUIENTE →", () => ChangeTutorialPage(1), true,
+                page < TutorialTitles.Length - 1));
+            overlay.Add(navigation);
+            overlay.Add(MakeButton("CERRAR AYUDA", ToggleTutorial, false));
+            _root.Add(overlay);
         }
 
         private void ToggleHistory()
