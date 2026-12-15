@@ -122,6 +122,39 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void EnglishCardPresentation_HasExpectedCoverageForGlobalAndSituationCards()
+        {
+            Assert.AreEqual(44, CommonspolyCardText.TranslationCount);
+            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("g_clima", "title"));
+            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("g_clima", "description"));
+            Assert.AreEqual(2, CommonspolyCardText.EnglishFieldCount("g_clima"));
+            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("sit_apoyo_mutuo", "title"));
+            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("sit_apoyo_mutuo", "description"));
+            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("sit_apoyo_mutuo", "impact"));
+            Assert.AreEqual(3, CommonspolyCardText.EnglishFieldCount("sit_apoyo_mutuo"));
+            Assert.IsFalse(CommonspolyCardText.HasEnglishTranslation("missing_card", "title"));
+        }
+
+        [Test]
+        public void EnvironmentalUiFormat_UsesLocaleCatalogAndCulture()
+        {
+            CommonspolyLocalization.RegisterCatalog("en-GB", new Dictionary<string, string>
+            {
+                { "qa.environment.summary", "Affected: {0} · remaining: {1:N0}" }
+            });
+            CommonspolyLocalization.SetLocale("en-GB", false);
+
+            var formatted = CommonspolyEnvironmentalText.UiFormat(
+                "qa.environment.summary",
+                "Afectados: {0} · restantes: {1:N0}",
+                "Affected: {0} · remaining: {1:N0}",
+                "goods", 1250);
+
+            Assert.That(formatted, Does.Contain("Affected: goods"));
+            Assert.That(formatted, Does.Contain("1,250"));
+        }
+
+        [Test]
         public void SetLocale_PersistsWhenRequestedAndCanBeUsedWithoutPersistence()
         {
             CommonspolyLocalization.SetLocale("en", true);
