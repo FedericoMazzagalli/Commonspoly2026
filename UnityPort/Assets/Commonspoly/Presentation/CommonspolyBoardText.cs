@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 
 namespace Commonspoly.Presentation
@@ -139,6 +140,14 @@ namespace Commonspoly.Presentation
                            EnglishNames.TryGetValue(tile.Code ?? string.Empty, out english)
                 ? english : tile.DisplayName;
             return CommonspolyLocalization.Get("board." + tile.Code + ".name", fallback);
+        }
+
+        public static string NameById(int tileId)
+        {
+            var tile = BoardTileCatalog.CreateInitialTiles().Find(candidate => candidate.Id == tileId);
+            return tile == null
+                ? tileId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : Name(tile);
         }
 
         public static string Description(BoardTile tile)
