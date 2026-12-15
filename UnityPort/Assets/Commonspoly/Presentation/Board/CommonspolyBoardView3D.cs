@@ -192,25 +192,15 @@ namespace Commonspoly.Presentation.Board
                 var halfWidth = Mathf.Max(0.1f, tile.Width) * 0.5f;
                 var halfDepth = Mathf.Max(0.1f, tile.Depth) * 0.5f;
                 var rotation = Quaternion.Euler(0f, tile.Rotation, 0f);
-                var corners = new[]
-                {
-                    new Vector3(-halfWidth, 0f, -halfDepth),
-                    new Vector3(-halfWidth, 0f, halfDepth),
-                    new Vector3(halfWidth, 0f, -halfDepth),
-                    new Vector3(halfWidth, 0f, halfDepth)
-                };
-
-                foreach (var corner in corners)
-                {
-                    var world = transform.TransformPoint(
-                        new Vector3(tile.X, 0f, tile.Z) + rotation * corner);
-                    minX = Mathf.Min(minX, world.x);
-                    maxX = Mathf.Max(maxX, world.x);
-                    minY = Mathf.Min(minY, world.y);
-                    maxY = Mathf.Max(maxY, world.y);
-                    minZ = Mathf.Min(minZ, world.z);
-                    maxZ = Mathf.Max(maxZ, world.z);
-                }
+                var tileCenter = new Vector3(tile.X, 0f, tile.Z);
+                IncludeCameraBoundsPoint(tileCenter + rotation * new Vector3(-halfWidth, 0f, -halfDepth),
+                    ref minX, ref maxX, ref minY, ref maxY, ref minZ, ref maxZ);
+                IncludeCameraBoundsPoint(tileCenter + rotation * new Vector3(-halfWidth, 0f, halfDepth),
+                    ref minX, ref maxX, ref minY, ref maxY, ref minZ, ref maxZ);
+                IncludeCameraBoundsPoint(tileCenter + rotation * new Vector3(halfWidth, 0f, -halfDepth),
+                    ref minX, ref maxX, ref minY, ref maxY, ref minZ, ref maxZ);
+                IncludeCameraBoundsPoint(tileCenter + rotation * new Vector3(halfWidth, 0f, halfDepth),
+                    ref minX, ref maxX, ref minY, ref maxY, ref minZ, ref maxZ);
             }
 
             var bounds = new Bounds(
@@ -222,6 +212,21 @@ namespace Commonspoly.Presentation.Board
             if (mainCamera == null) return;
             var controller = mainCamera.GetComponent<CommonspolyCameraController>();
             if (controller != null) controller.SetBoardBounds(bounds);
+        }
+
+        private void IncludeCameraBoundsPoint(
+            Vector3 localPoint,
+            ref float minX, ref float maxX,
+            ref float minY, ref float maxY,
+            ref float minZ, ref float maxZ)
+        {
+            var world = transform.TransformPoint(localPoint);
+            minX = Mathf.Min(minX, world.x);
+            maxX = Mathf.Max(maxX, world.x);
+            minY = Mathf.Min(minY, world.y);
+            maxY = Mathf.Max(maxY, world.y);
+            minZ = Mathf.Min(minZ, world.z);
+            maxZ = Mathf.Max(maxZ, world.z);
         }
 
         private void UpdateCameraPlayerFollow(GameState state)
