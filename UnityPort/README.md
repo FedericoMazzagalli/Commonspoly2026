@@ -7,6 +7,10 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 **Base Unity importable + motor C# parcial + prototipo de tablero 3D.** No es todavía una versión final ni está certificada para distribución.
 
 ### Incluido
+
+- Pantalla principal UI Toolkit con elección de partida individual, multijugador local (2–8 participantes) y acceso online condicionado a Firebase.
+- Configuración de modalidad y dificultad que cruza la carga de escena mediante una solicitud validada de un solo uso; la sesión de juego la consume al inicializarse.
+- Generador de escena principal y perfil de compilación `menu` que incluye el menú, la escena de juego y el lobby como destinos del ejecutable.
 - Estructura Unity con versión fijada en `6000.3.30f1`.
 - Universal Render Pipeline 17.3.0 declarado como dependencia del proyecto.
 - Núcleo de dominio C# separado de UnityEngine.
@@ -66,7 +70,7 @@ Estas pruebas están incorporadas al repositorio, pero todavía no se han ejecut
 
 ## Compilaciones reproducibles por plataforma
 
-El comando CommonspolyBuildCommand compila la escena seleccionada. Perfiles abiertos:
+El comando CommonspolyBuildCommand compila la escena seleccionada. Para entregar el juego con pantalla inicial, usar `-commonspolyScene menu`; el ejecutable incluye el menú, el prototipo y el lobby para permitir navegación entre escenas. Perfiles abiertos:
 
 | Target | Escena | Salida predeterminada |
 |---|---|---|
@@ -76,7 +80,7 @@ El comando CommonspolyBuildCommand compila la escena seleccionada. Perfiles abie
 | WebGL (webgl) | prototype | Builds/WebGL/ |
 | Android ARM64 (android) | prototype | Builds/Android/Commonspoly.apk |
 
-También acepta la escena online, pero ese perfil exige importar Firebase App/Auth/Firestore, configurar el proyecto y definir COMMONSPOLY_FIREBASE_UNITY. Android usa ARM64, IL2CPP, API mínima 26 y target API automático; WebGL usa Brotli con fallback de descompresión. Son opciones iniciales, no resultados de benchmark.
+También acepta la escena online, pero ese perfil exige importar Firebase App/Auth/Firestore, configurar el proyecto y definir COMMONSPOLY_FIREBASE_UNITY. En una compilación sin ese símbolo, la opción online del menú aparece deshabilitada en lugar de simular una conexión. Android usa ARM64, IL2CPP, API mínima 26 y target API automático; WebGL usa Brotli con fallback de descompresión. Son opciones iniciales, no resultados de benchmark.
 
 Ejemplo de compilación Linux (ejecutar cada plataforma en una sesión Unity independiente):
 
@@ -87,7 +91,7 @@ Unity -batchmode -nographics -quit -projectPath "$PWD/UnityPort" \
   -commonspolyTarget linux64 -commonspolyScene prototype -logFile -
 ```
 
-Para Windows, WebGL o Android sustituir linux64 por win64, webgl o android. El parámetro opcional -commonspolyOutput reemplaza la salida; conservar .exe, .x86_64 o .apk para ejecutables, mientras que WebGL requiere una carpeta. Instalar Unity Build Support antes de ejecutar. La escena seleccionada se genera automáticamente si aún no existe.
+Para Windows, WebGL o Android sustituir linux64 por win64, webgl o android. El parámetro opcional -commonspolyOutput reemplaza la salida; conservar .exe, .x86_64 o .apk para ejecutables, mientras que WebGL requiere una carpeta. Para una entrega con menú, cambiar `-commonspolyScene prototype` por `-commonspolyScene menu`. Instalar Unity Build Support antes de ejecutar. La escena seleccionada se genera automáticamente si aún no existe.
 
 La sesión del Editor debe arrancar con -buildTarget correcto. El script no cambia de plataforma a mitad de sesión porque Unity fija los símbolos integrados del target durante el inicio/recompilación del Editor. Switch, PlayStation y Xbox siguen excluidas de estos comandos abiertos: necesitan acceso de desarrollador, módulos privados, SDK/kits y certificación del fabricante.
 
@@ -107,7 +111,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **330 casos NUnit declarados**, incluidos los 9 casos parametrizados, la cobertura de networking, ciclo de vida de salas y esquema Firestore, y tres casos del registro de escenas para builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
+La suite contiene actualmente **341 casos NUnit declarados**, incluidos los 9 casos parametrizados, la cobertura de networking, ciclo de vida de salas y esquema Firestore, y tres casos del registro de escenas para builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
 
 ## Multijugador online — base de integración
 
