@@ -1132,12 +1132,12 @@ namespace Commonspoly.Presentation
             return label;
         }
 
-        private static Button MakeButton(string text, Action callback, bool primary)
+        private Button MakeButton(string text, Action callback, bool primary)
         {
             return MakeButton(text, callback, primary, true);
         }
 
-        private static Button MakeButton(string text, Action callback, bool primary, bool enabled)
+        private Button MakeButton(string text, Action callback, bool primary, bool enabled)
         {
             var button = new Button(callback) { text = text };
             button.name = "CommonspolyAction_" + _nextTabIndex;
@@ -1169,10 +1169,10 @@ namespace Commonspoly.Presentation
             button.style.paddingRight = 10;
             button.style.whiteSpace = WhiteSpace.Normal;
             button.style.unityFontStyleAndWeight = primary ? FontStyle.Bold : FontStyle.Normal;
-            button.style.backgroundColor = HighContrast
+            button.style.backgroundColor = CommonspolyAccessibility.HighContrast
                 ? (primary ? new Color(1f, 0.88f, 0.20f, 1f) : Color.black)
                 : (primary ? AccentColor : new Color(0.12f, 0.17f, 0.18f, 1f));
-            button.style.color = HighContrast
+            button.style.color = CommonspolyAccessibility.HighContrast
                 ? (primary ? Color.black : Color.white)
                 : (primary ? new Color(0.025f, 0.08f, 0.07f) : TextColor);
             button.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
