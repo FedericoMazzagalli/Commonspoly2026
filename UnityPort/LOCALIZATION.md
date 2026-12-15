@@ -107,3 +107,10 @@ The localization resolver and extensible catalog registration are in place. Only
 - The top-bar mode, difficulty and ruleset values use locale-key lookups, preserving the enum text as a safe fallback until a reviewed translation is supplied.
 - Active crisis/weather summaries and current weather intensity use locale-aware formatting, including number formatting through the selected culture.
 - English starter strings were added for these labels and summary templates. This is a partial HUD migration; remaining participant-specific dynamic phrases, result details, camera hints and other rule copy still require catalog coverage.
+
+
+## History entries and desktop control hints
+
+- Match start, round start/progression, good-state transformation and new-round history headings now resolve through localization keys.
+- The desktop keyboard, controller and camera guidance is now catalog-driven instead of embedded directly in the HUD.
+- Spanish and English starter entries are included. The game result enum/details and other dynamic participant-specific descriptions still need complete translation coverage.
