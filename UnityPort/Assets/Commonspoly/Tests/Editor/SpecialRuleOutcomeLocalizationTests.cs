@@ -8,6 +8,12 @@ namespace Commonspoly.Tests
 {
     public sealed class SpecialRuleOutcomeLocalizationTests
     {
+        [SetUp]
+        public void SetSpanishLocale()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+        }
+
         private static GameState NewState()
         {
             return new BasicGameRules().CreateNewGame(new NewGameConfig
@@ -88,8 +94,8 @@ namespace Commonspoly.Tests
         {
             var state = NewState();
             var tile = state.Tiles.First(t =>
-                (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
-                t.State == GoodState.Common);
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry);
+            tile.State = GoodState.Common;
             state.ActivePlayer.Position = tile.Id;
             state.Phase = GamePhase.TileActionDecision;
 
@@ -139,6 +145,7 @@ namespace Commonspoly.Tests
             {
                 player.InAgora = true;
                 player.Position = 100;
+                player.Legitimacy = 10;
             }
 
             var assembly = AgoraRules.ResolveArrival(state);
@@ -153,6 +160,22 @@ namespace Commonspoly.Tests
             var rendered = CommonspolySessionStatusText.Localize(vote.MessageKey, vote.MessageArguments, vote.Message);
             StringAssert.Contains("Health", rendered);
             StringAssert.Contains("Neighborhood Reputation", rendered);
+        }
+
+        [Test]
+        public void StayingInAgoraReturnsStructuredParticipantAndRoundArguments()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.PlayerTurnReady;
+            state.ActivePlayer.InAgora = true;
+            state.ActivePlayer.Position = 100;
+            var playerName = state.ActivePlayer.Name;
+
+            var result = GameTurnCoordinator.StayInAgora(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.agora.stay", result.MessageKey);
+            CollectionAssert.AreEqual(new[] { playerName, "1" }, result.MessageArguments);
         }
 
         [Test]
