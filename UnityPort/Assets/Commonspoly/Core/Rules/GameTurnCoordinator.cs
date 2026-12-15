@@ -127,7 +127,8 @@ namespace Commonspoly.Core.Rules
             var result = AgoraRules.ResolveArrival(source);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult StayInAgora(GameState source)
@@ -135,7 +136,8 @@ namespace Commonspoly.Core.Rules
             var result = AgoraRules.StayInAgora(source);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveResourceDecision(GameState source, bool unlock)
@@ -207,7 +209,8 @@ namespace Commonspoly.Core.Rules
             var result = AgoraRules.ExecuteInsurrection(source, category);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveInTurnRescue(GameState source, string rescuerId, string victimId)
@@ -215,7 +218,8 @@ namespace Commonspoly.Core.Rules
             var result = TurnCycleRules.ResolveInTurnRescue(source, rescuerId, victimId);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveDetentionRescue(GameState source, string rescuerId, string victimId)
@@ -223,7 +227,8 @@ namespace Commonspoly.Core.Rules
             var result = TurnCycleRules.ResolveDetentionRescue(source, rescuerId, victimId);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult SkipDetentionRescue(GameState source)
@@ -231,7 +236,8 @@ namespace Commonspoly.Core.Rules
             var result = TurnCycleRules.SkipDetentionRescue(source);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult FinishRoundAndDrawGlobalCard(GameState source)
@@ -239,7 +245,8 @@ namespace Commonspoly.Core.Rules
             var result = TurnCycleRules.FinishSpeculatorTurnAndStartNextRound(source);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         public static TurnFlowResult AcknowledgeGlobalCard(GameState source)
