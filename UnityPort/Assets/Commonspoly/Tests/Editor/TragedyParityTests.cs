@@ -1,6 +1,7 @@
 using System.Linq;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
+using Commonspoly.Presentation;
 using NUnit.Framework;
 
 namespace Commonspoly.Tests
@@ -71,6 +72,25 @@ namespace Commonspoly.Tests
                 "Inalienable commons must never be privatized.");
             Assert.AreEqual(GoodState.Common, state.Tiles.Single(t => t.Id == 1).State,
                 "The source state must remain unchanged.");
+        }
+
+        [Test]
+        public void TragedyVote_ReturnsStructuredOutcomeThroughTurnCoordinator()
+        {
+            var state = StateAtTragedy();
+            SetTransformableGoods(state, GoodState.Private);
+            foreach (var id in new[] { 1, 2, 5 })
+                state.Tiles.Single(t => t.Id == id).State = GoodState.Common;
+
+            var result = GameTurnCoordinator.ResolveTragedyVote(state, new[] { 1, 2, 5 });
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tragedy.privatized", result.MessageKey);
+            Assert.AreEqual("3", result.MessageArguments[0]);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("The Tragedy of the Commons privatized 3 selected goods.",
+                CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message));
         }
 
         [Test]
