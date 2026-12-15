@@ -51,8 +51,10 @@ namespace Commonspoly.Presentation
         {
             if (value == null) return string.Empty;
             var key = "weather.impact." + value.Kind.ToString().ToLowerInvariant();
+            var english = CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase);
             var fallback = value.Kind == DynamicWeatherEventKind.SolarBloom
-                ? "favorable conditions" : "environmental disruption";
+                ? (english ? "favorable conditions" : "condiciones favorables")
+                : (english ? "environmental disruption" : "alteración ambiental");
             return CommonspolyLocalization.Get(key, fallback);
         }
 
