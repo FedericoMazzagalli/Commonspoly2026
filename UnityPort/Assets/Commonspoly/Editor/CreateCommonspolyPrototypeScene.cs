@@ -1,5 +1,4 @@
 #if UNITY_EDITOR
-using System.IO;
 using Commonspoly.Presentation;
 using Commonspoly.Presentation.Board;
 using UnityEditor;
@@ -86,10 +85,7 @@ namespace Commonspoly.Editor
             RenderSettings.ambientLight = new Color(0.30f, 0.33f, 0.36f);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(ScenePath, true)
-            };
+            CommonspolyBuildSettingsUtility.AddOrEnableScene(ScenePath);
             Selection.activeGameObject = root;
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
