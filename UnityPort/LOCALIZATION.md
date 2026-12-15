@@ -1,0 +1,50 @@
+# Commonspoly localization and language coverage
+
+## Product requirement
+
+Commonspoly is designed for international use. Do not hard-code the product to a fixed list of four languages. The localization layer accepts BCP-47-style locale identifiers, including regional variants and script variants (examples: `es-AR`, `es-MX`, `pt-BR`, `pt-PT`, `zh-Hans`, `zh-Hant`, `sr-Latn`, `sr-Cyrl`).
+
+The target is to make the game translatable into any language for which a reviewed translation pack and suitable font/layout support can be supplied. This does **not** mean every language is already translated.
+
+## Runtime localization API
+
+`CommonspolyLocalization` is the shared presentation-layer registry:
+
+- `Get(key, fallback)` resolves the active locale, then its parent language (for example `pt-BR` -> `pt`), then Spanish, then the supplied fallback/key.
+- `SetLocale(locale)` changes the language and persists the selection in PlayerPrefs.
+- `RegisterCatalog(locale, entries)` lets the base game, community packs or future DLC register additional translations without changing the resolver.
+- `CurrentLocale`, `CultureInfoForCurrentLocale()` and `IsRightToLeft` expose locale metadata.
+- The initial locale is read from the saved preference or detected from the operating system.
+
+Built-in starter strings are supplied for Spanish and English. Other languages are valid locale choices and can be added as independent catalogs; missing strings intentionally fall back rather than displaying blank labels.
+
+## Language coverage plan
+
+The translation pipeline should be open to, at minimum:
+
+- Spanish variants (Argentina, Spain, Mexico and other regional variants)
+- English variants
+- Portuguese (Brazil and Portugal)
+- French, German, Italian, Dutch and other European languages
+- Russian, Ukrainian and other Slavic languages
+- Arabic, Hebrew, Persian and Urdu (right-to-left)
+- Simplified and Traditional Chinese, Japanese and Korean
+- Hindi, Bengali, Thai, Vietnamese, Indonesian, Malay and Filipino
+- Catalan, Basque, Galician, Afrikaans, Swahili and additional community languages
+- Indigenous and minority languages, including languages selected by the communities who speak them
+
+This is an extensible target list, not a claim that translations or fonts are already complete. Indigenous-language translations must be supplied or validated by fluent speakers and the relevant communities; do not invent translations.
+
+## Requirements before declaring a locale supported
+
+1. Complete coverage of menus, HUD, tutorials, accessibility settings, rules text, card names/descriptions, errors, online lobby and platform prompts.
+2. Native review of terminology, especially cooperative economics, commons, collective decisions and culturally specific references.
+3. Correct pluralization, number/date formatting and text expansion handling.
+4. Font assets with the required glyph coverage, fallback fonts, diacritics and combining marks.
+5. Layout validation for long strings, CJK line breaking and right-to-left scripts. RTL support requires mirrored layout and bidirectional text handling; a locale flag alone is not sufficient.
+6. Keyboard, controller and touch navigation labels localized consistently.
+7. A locale QA pass on desktop, handheld, mobile and WebGL builds.
+
+## Current implementation boundary
+
+The localization resolver and extensible catalog registration are in place. Only the starter interface vocabulary is currently cataloged; the existing HUD and tutorial have not yet been fully migrated to localization keys. No additional language should be advertised as fully translated until its catalog and QA checklist are complete.
