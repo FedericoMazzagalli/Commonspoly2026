@@ -156,8 +156,10 @@ The localization resolver and extensible catalog registration are in place. The 
 
 ## Runtime accessibility controls
 
-- The in-game HUD exposes persistent text-size decrease/increase controls. The scale is clamped from 85% to 150%, applied to HUD labels and buttons, and saved with PlayerPrefs.
-- A persistent high-contrast toggle changes HUD text to white, panels/cards to black and action buttons to high-contrast black/yellow combinations. Focus indication remains a distinct yellow outline.
-- The controls are available during regular play and are labeled with Spanish/English tooltips. The selected settings are restored from PlayerPrefs when the HUD is rebuilt.
-- These are initial HUD-level accessibility options, not a complete accessibility system. Menu-wide scaling, configurable font families, color-blind palettes, full screen-reader semantics, subtitle controls, and mirrored RTL layout remain future work.
-- Keyboard/controller focus traversal is already present in the HUD; it still needs end-to-end validation with actual devices and platform builds.
+- `CommonspolyAccessibility` centralizes persistent text-scale (85%–150%) and high-contrast preferences in PlayerPrefs so they are shared across scenes.
+- The main menu exposes controls to change text scale and high contrast. The HUD exposes the same controls during play; the online lobby, labels, buttons and input selectors consume the saved preferences.
+- High contrast changes the menu/lobby/HUD surfaces to black, text to white, and primary buttons to a yellow/black combination. HUD and lobby panels/cards use the same preference.
+- Menu and lobby buttons now expose visible yellow focus outlines; HUD buttons retain their focus indicator and keyboard/controller traversal. The pause icon has a localized tooltip.
+- Text scaling is applied to labels, buttons and key selectors/input fields; it does not yet scale every 3D board label or every platform-native overlay.
+- These are initial UI accessibility options, not a complete accessibility system. Configurable font families, color-blind palettes, full screen-reader semantics, subtitle controls, complete touch target review and mirrored RTL layout remain future work.
+- Keyboard/controller focus behavior still needs end-to-end validation with actual devices and platform builds.
