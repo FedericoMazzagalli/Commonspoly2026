@@ -21,6 +21,8 @@ namespace Commonspoly.Core.Rules
         public bool Success;
         public string ErrorCode;
         public string Message;
+        public string MessageKey;
+        public string[] MessageArguments;
         public GameState State;
         public LandingResolutionKind Kind;
         public int? TileId;
@@ -202,7 +204,12 @@ namespace Commonspoly.Core.Rules
                 Success = true,
                 State = next,
                 Kind = LandingResolutionKind.TurnCanAdvance,
-                Message = "La Tragedia privatizó " + changed + " bienes seleccionados."
+                Message = "La Tragedia privatizó " + changed + " bienes seleccionados.",
+                MessageKey = "game.tragedy.privatized",
+                MessageArguments = new[]
+                {
+                    changed.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }
             };
         }
 
@@ -294,7 +301,16 @@ namespace Commonspoly.Core.Rules
                 LegitimacyReward = amount * 2,
                 ReputationDelta = reputationGain,
                 Message = donor.Name + " donó " + amount + " Bienestar a " + recipient.Name +
-                    " en Crowdfunding (+" + (amount * 2) + " Legitimidad, +" + reputationGain + " Reputación Vecinal)."
+                    " en Crowdfunding (+" + (amount * 2) + " Legitimidad, +" + reputationGain + " Reputación Vecinal).",
+                MessageKey = "game.crowdfunding.donation",
+                MessageArguments = new[]
+                {
+                    donor.Name,
+                    amount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    recipient.Name,
+                    (amount * 2).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    reputationGain.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }
             };
         }
 
