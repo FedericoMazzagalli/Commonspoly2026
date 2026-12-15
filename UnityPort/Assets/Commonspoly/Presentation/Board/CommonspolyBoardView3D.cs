@@ -683,11 +683,8 @@ namespace Commonspoly.Presentation.Board
                     : tile.State == GoodState.Public
                         ? new Color(0.38f, 0.72f, 1f)
                         : new Color(1f, 0.56f, 0.24f);
-                var message = tile.State == GoodState.Common
-                    ? "COMUNALIZADO"
-                    : tile.State == GoodState.Public
-                        ? "BIEN PÚBLICO"
-                        : "PRIVATIZADO";
+                var message = GetGoodStateLabel(previousTile.State) + " → " +
+                    GetGoodStateLabel(tile.State) + "\n" + tile.DisplayName;
 
                 var position = new Vector3(
                     tile.X, boardHeight + 0.34f, tile.Z);
@@ -695,6 +692,17 @@ namespace Commonspoly.Presentation.Board
                 SpawnBoardPulse(
                     new Vector3(tile.X, boardHeight * 0.5f + 0.025f, tile.Z),
                     color, Mathf.Max(tile.Width, tile.Depth) * 0.42f);
+            }
+        }
+
+        private static string GetGoodStateLabel(GoodState state)
+        {
+            switch (state)
+            {
+                case GoodState.Private: return "PRIVADO";
+                case GoodState.Public: return "PÚBLICO";
+                case GoodState.Common: return "COMÚN";
+                default: return state.ToString().ToUpperInvariant();
             }
         }
 
@@ -719,8 +727,8 @@ namespace Commonspoly.Presentation.Board
             text.text = message;
             text.anchor = TextAnchor.MiddleCenter;
             text.alignment = TextAlignment.Center;
-            text.fontSize = 38;
-            text.characterSize = 0.052f;
+            text.fontSize = 32;
+            text.characterSize = 0.048f;
             text.fontStyle = FontStyle.Bold;
             text.color = color;
             text.richText = false;
