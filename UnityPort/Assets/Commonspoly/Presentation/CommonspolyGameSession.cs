@@ -1119,7 +1119,7 @@ namespace Commonspoly.Presentation
         public string StatusMessageKey => _statusMessageKey;
         public string[] StatusMessageArguments => _statusMessageArguments;
 
-        private void SetStatus(string message);
+        private void SetStatus(string message)
         {
             _status = message ?? string.Empty;
             _statusMessageKey = null;
