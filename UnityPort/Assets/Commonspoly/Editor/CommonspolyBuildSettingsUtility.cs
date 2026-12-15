@@ -11,6 +11,33 @@ namespace Commonspoly.Editor
     /// </summary>
     public static class CommonspolyBuildSettingsUtility
     {
+        /// <summary>Moves the selected scene to the first startup position without dropping other scenes.</summary>
+        public static void SetFirstScene(string scenePath)
+        {
+            AddOrEnableScene(scenePath);
+            string normalizedPath = scenePath.Replace('\\', '/');
+            var scenes = new List<EditorBuildSettingsScene>(
+                EditorBuildSettings.scenes ?? new EditorBuildSettingsScene[0]);
+
+            int selectedIndex = -1;
+            for (int i = 0; i < scenes.Count; i++)
+            {
+                if (string.Equals(scenes[i].path, normalizedPath, StringComparison.Ordinal))
+                {
+                    selectedIndex = i;
+                    break;
+                }
+            }
+
+            if (selectedIndex <= 0)
+                return;
+
+            EditorBuildSettingsScene startupScene = scenes[selectedIndex];
+            scenes.RemoveAt(selectedIndex);
+            scenes.Insert(0, startupScene);
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+
         public static void AddOrEnableScene(string scenePath)
         {
             if (string.IsNullOrWhiteSpace(scenePath))
