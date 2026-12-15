@@ -301,7 +301,7 @@ namespace Commonspoly.Presentation
             header.style.paddingRight = 14;
             header.style.paddingTop = 8;
             header.style.paddingBottom = 7;
-            header.style.backgroundColor = PanelColor;
+            header.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             header.style.borderBottomWidth = 2;
             header.style.borderBottomColor = AccentColor;
             header.style.flexDirection = FlexDirection.Row;
@@ -370,6 +370,7 @@ namespace Commonspoly.Presentation
             if (state.Mode != GameMode.OnlineMultiplayer && state.Phase != GamePhase.GameOver)
             {
                 var pauseButton = MakeButton("Ⅱ", TogglePauseMenu, false);
+                pauseButton.tooltip = L("hud.pause", "Pausar partida");
                 pauseButton.name = "CommonspolyPauseButton";
                 pauseButton.style.width = 42;
                 pauseButton.style.minHeight = 34;
@@ -534,7 +535,7 @@ namespace Commonspoly.Presentation
             overlay.style.right = new Length(_compactLayout ? 5 : 22, LengthUnit.Percent);
             overlay.style.top = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
             overlay.style.bottom = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
-            overlay.style.backgroundColor = PanelColor;
+            overlay.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             overlay.style.paddingLeft = 20;
             overlay.style.paddingRight = 20;
             overlay.style.paddingTop = 18;
@@ -580,7 +581,7 @@ namespace Commonspoly.Presentation
             overlay.style.right = new Length(_compactLayout ? 5 : 24, LengthUnit.Percent);
             overlay.style.top = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
             overlay.style.bottom = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
-            overlay.style.backgroundColor = PanelColor;
+            overlay.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             overlay.style.paddingLeft = 18;
             overlay.style.paddingRight = 18;
             overlay.style.paddingTop = 16;
@@ -631,7 +632,7 @@ namespace Commonspoly.Presentation
             overlay.style.right = new Length(18, LengthUnit.Percent);
             overlay.style.top = new Length(22, LengthUnit.Percent);
             overlay.style.bottom = new Length(22, LengthUnit.Percent);
-            overlay.style.backgroundColor = PanelColor;
+            overlay.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             overlay.style.paddingLeft = 24;
             overlay.style.paddingRight = 24;
             overlay.style.paddingTop = 22;
@@ -1005,7 +1006,7 @@ namespace Commonspoly.Presentation
             overlay.style.right = new Length(20, LengthUnit.Percent);
             overlay.style.top = new Length(25, LengthUnit.Percent);
             overlay.style.bottom = new Length(25, LengthUnit.Percent);
-            overlay.style.backgroundColor = PanelColor;
+            overlay.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             overlay.style.paddingLeft = 24;
             overlay.style.paddingRight = 24;
             overlay.style.paddingTop = 24;
