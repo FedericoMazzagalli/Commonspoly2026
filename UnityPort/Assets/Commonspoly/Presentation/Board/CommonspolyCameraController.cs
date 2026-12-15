@@ -1,4 +1,5 @@
-using UnityEngine;\nusing UnityEngine.EventSystems;
+using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Commonspoly.Presentation.Board
 {
