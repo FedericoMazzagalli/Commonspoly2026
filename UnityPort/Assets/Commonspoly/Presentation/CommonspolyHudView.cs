@@ -357,18 +357,15 @@ namespace Commonspoly.Presentation
 
             var smallerTextButton = MakeButton("A−", DecreaseTextScale, false);
             smallerTextButton.tooltip = L("ui.text_size.decrease", "Reducir tamaño del texto");
-            smallerTextButton.accessibilityLabel = smallerTextButton.tooltip;
             smallerTextButton.style.minWidth = 34;
             header.Add(smallerTextButton);
             var largerTextButton = MakeButton("A+", IncreaseTextScale, false);
             largerTextButton.tooltip = L("ui.text_size.increase", "Aumentar tamaño del texto");
-            largerTextButton.accessibilityLabel = largerTextButton.tooltip;
             largerTextButton.style.minWidth = 34;
             header.Add(largerTextButton);
             var contrastButton = MakeButton(HighContrast ? "HC ✓" : "HC", ToggleHighContrast, false);
             contrastButton.tooltip = L("ui.high_contrast", "Alto contraste") +
                 (HighContrast ? " · " + L("ui.enabled", "activado") : " · " + L("ui.disabled", "desactivado"));
-            contrastButton.accessibilityLabel = contrastButton.tooltip;
             contrastButton.style.minWidth = 42;
             header.Add(contrastButton);
 
