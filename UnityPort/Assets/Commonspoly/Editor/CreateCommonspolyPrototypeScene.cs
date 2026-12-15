@@ -97,10 +97,10 @@ namespace Commonspoly.Editor
             AssetDatabase.Refresh();
             if (showDialog)
             {
-            EditorUtility.DisplayDialog(
-                "Commonspoly",
-                "Se creó Assets/Scenes/CommonspolyPrototype.unity. Abre la escena y pulsa Play para generar el tablero 3D.",
-                "Aceptar");
+                EditorUtility.DisplayDialog(
+                    "Commonspoly",
+                    "Se creó Assets/Scenes/CommonspolyPrototype.unity. Abre la escena y pulsa Play para generar el tablero 3D.",
+                    "Aceptar");
             }
         }
     }
