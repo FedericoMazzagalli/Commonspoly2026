@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using UnityEngine.EventSystems;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using UnityEngine;
@@ -20,10 +22,40 @@ namespace Commonspoly.Presentation.Board
         [SerializeField] private bool generateColliders;
 
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
+        private readonly Dictionary<Collider, BoardTile> _tileByCollider = new Dictionary<Collider, BoardTile>();
+        private BoardTile _selectedTile;
+
+        public event Action<BoardTile> TileSelected;
+        public BoardTile SelectedTile => _selectedTile;
         private Transform _tileRoot;
         private Transform _tokenRoot;
         private Transform _speculatorRoot;
         private GameState _lastState;
+
+        private void Update()
+        {
+            if (!Input.GetMouseButtonDown(0)) return;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+            var camera = Camera.main;
+            if (camera == null) return;
+            var ray = camera.ScreenPointToRay(Input.mousePosition);
+            if (!Physics.Raycast(ray, out var hit, 500f)) return;
+            if (_tileByCollider.TryGetValue(hit.collider, out var tile)) SelectTile(tile);
+        }
+
+        public void SelectTile(BoardTile tile)
+        {
+            if (tile == null) return;
+            _selectedTile = tile;
+            RefreshSelectionHighlight();
+            TileSelected?.Invoke(tile);
+        }
+
+        public void ClearTileSelection()
+        {
+            _selectedTile = null;
+            RefreshSelectionHighlight();
+        }
 
         public void Render(GameState state)
         {
@@ -33,11 +65,18 @@ namespace Commonspoly.Presentation.Board
             ClearChildren(_tileRoot);
             ClearChildren(_tokenRoot);
             ClearChildren(_speculatorRoot);
+            _tileByCollider.Clear();
 
             foreach (var tile in state.Tiles)
                 CreateTile(tile);
 
+            if (_selectedTile != null)
+            {
+                var selectedId = _selectedTile.Id;
+                _selectedTile = state.Tiles.Find(t => t.Id == selectedId);
+            }
             CreateActiveTileHighlight(state);
+            RefreshSelectionHighlight();
 
             if (state.Players != null)
                 for (var i = 0; i < state.Players.Count; i++)
@@ -81,6 +120,10 @@ namespace Commonspoly.Presentation.Board
             tileRoot.transform.SetParent(_tileRoot, false);
             tileRoot.transform.localPosition = new Vector3(tile.X, 0f, tile.Z);
             tileRoot.transform.localRotation = Quaternion.Euler(0f, tile.Rotation, 0f);
+            var tileCollider = tileRoot.AddComponent<BoxCollider>();
+            tileCollider.center = new Vector3(0f, boardHeight * 0.035f, 0f);
+            tileCollider.size = new Vector3(tileWidth, Mathf.Max(0.12f, boardHeight), tileDepth);
+            _tileByCollider[tileCollider] = tile;
 
             // A dark, slightly oversized lower slab creates a visible edge around each tile.
             CreateTokenPart(tileRoot.transform, PrimitiveType.Cube, "Tile_Edge",
@@ -124,6 +167,32 @@ namespace Commonspoly.Presentation.Board
             text.fontSize = 48;
             text.characterSize = 0.12f;
             text.color = new Color(0.08f, 0.1f, 0.13f);
+        }
+
+        private void RefreshSelectionHighlight()
+        {
+            if (_tileRoot == null) return;
+            var existing = _tileRoot.Find("Selected Tile Highlight");
+            if (existing != null)
+            {
+                if (Application.isPlaying) Destroy(existing.gameObject);
+                else DestroyImmediate(existing.gameObject);
+            }
+            if (_selectedTile == null) return;
+
+            var tile = _selectedTile;
+            var highlight = new GameObject("Selected Tile Highlight");
+            highlight.transform.SetParent(_tileRoot, false);
+            highlight.transform.localPosition = new Vector3(tile.X, boardHeight * 0.5f + 0.075f, tile.Z);
+            highlight.transform.localRotation = Quaternion.Euler(0f, tile.Rotation, 0f);
+            var width = Mathf.Max(0.2f, tile.Width);
+            var depth = Mathf.Max(0.2f, tile.Depth);
+            const float border = 0.045f;
+            var material = GetMaterial("selected_tile_highlight", new Color(1f, 0.82f, 0.20f));
+            CreateHighlightSegment(highlight.transform, "Selected_Front", new Vector3(0f, 0f, depth * 0.5f), new Vector3(width + border, border, border), material);
+            CreateHighlightSegment(highlight.transform, "Selected_Back", new Vector3(0f, 0f, -depth * 0.5f), new Vector3(width + border, border, border), material);
+            CreateHighlightSegment(highlight.transform, "Selected_Left", new Vector3(-width * 0.5f, 0f, 0f), new Vector3(border, border, depth + border), material);
+            CreateHighlightSegment(highlight.transform, "Selected_Right", new Vector3(width * 0.5f, 0f, 0f), new Vector3(border, border, depth + border), material);
         }
 
         private void CreateActiveTileHighlight(GameState state)
