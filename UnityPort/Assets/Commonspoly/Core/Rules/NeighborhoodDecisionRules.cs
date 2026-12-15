@@ -9,6 +9,8 @@ namespace Commonspoly.Core.Rules
         public bool Success;
         public string ErrorCode;
         public string Message;
+        public string MessageKey;
+        public string[] MessageArguments;
         public GameState State;
         public double VoteWeight;
         public int TrustPercent;
@@ -117,6 +119,17 @@ namespace Commonspoly.Core.Rules
                     nextTrust.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "/" +
                     requiredTrust.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ")." +
                     (quorum ? " ¡Quórum alcanzado! Se consolidó un nuevo Bien Común." : string.Empty),
+                MessageKey = quorum ? "game.neighborhood.vote.quorum" : "game.neighborhood.vote",
+                MessageArguments = new[]
+                {
+                    voter.Name,
+                    profile.TierId,
+                    profile.TrustPercent.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    profile.VoteWeight.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                    legitimacyEarned.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    nextTrust.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+                    requiredTrust.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+                },
                 State = next,
                 VoteWeight = profile.VoteWeight,
                 TrustPercent = profile.TrustPercent,
