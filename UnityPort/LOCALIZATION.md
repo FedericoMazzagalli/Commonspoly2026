@@ -84,3 +84,12 @@ The localization resolver and extensible catalog registration are in place. Only
 - Severity, lifecycle, affected-goods/tiles labels, active-state plaques and event-history categories now pass through `CommonspolyEnvironmentalText.Ui`.
 - English fallbacks are supplied for these presentation labels; Spanish remains the source fallback. Translation packs can override keys such as `environment.crisis.critical`, `environment.weather.hazard`, `environment.tiles`, `environment.goods`, and `history.weather.started`.
 - This migration changes display strings only. Severity evaluation, event duration, affected targets and event lifecycle are unchanged.
+
+
+## Community panel and player-decision localization
+
+- The HUD community panel now resolves participant labels, player indicators, resource-state totals, commoning progress and neighborhood quorum through localization keys.
+- The decision center now localizes action titles, explanatory copy and primary action labels for global cards, neighborhood votes, resource commoning, bureaucracy, crowdfunding, Tragedy of the Commons, Agora decisions and solidarity rescues.
+- Decision headings and the tile-decision phase also use the catalog.
+- English starter entries are included; Spanish source strings remain the fallback. Other locale packs can override each `hud.*` and `action.*` key independently.
+- No action callback, eligibility condition, resource amount, turn sequence or gameplay rule was changed.
