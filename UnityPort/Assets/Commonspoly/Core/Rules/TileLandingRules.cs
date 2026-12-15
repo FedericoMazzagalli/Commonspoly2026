@@ -244,7 +244,15 @@ namespace Commonspoly.Core.Rules
                 NewTileState = GoodState.Public,
                 WellnessCost = cost,
                 ReputationDelta = 2,
-                Message = player.Name + " transformó " + tile.DisplayName + " en bien público por " + cost + " Bienestar."
+                Message = player.Name + " transformó " + tile.DisplayName + " en bien público por " + cost + " Bienestar.",
+                MessageKey = "game.resource.publicized",
+                MessageArguments = new[]
+                {
+                    player.Name,
+                    tile.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    cost.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    string.Empty
+                }
             };
         }
 
