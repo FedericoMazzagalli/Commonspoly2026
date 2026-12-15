@@ -160,6 +160,8 @@ The localization resolver and extensible catalog registration are in place. The 
 - The main menu exposes controls to change text scale and high contrast. The HUD exposes the same controls during play; the online lobby, labels, buttons and input selectors consume the saved preferences.
 - High contrast changes the menu/lobby/HUD surfaces to black, text to white, and primary buttons to a yellow/black combination. HUD and lobby panels/cards use the same preference.
 - Menu and lobby buttons now expose visible yellow focus outlines; HUD buttons retain their focus indicator and keyboard/controller traversal. The pause icon has a localized tooltip.
+- The main menu now uses a vertical scroll container on compact screens. The lobby already uses a vertical scroll view; all three UI screens retain visible focus treatment on actionable buttons.
 - Text scaling is applied to labels, buttons and key selectors/input fields; it does not yet scale every 3D board label or every platform-native overlay.
 - These are initial UI accessibility options, not a complete accessibility system. Configurable font families, color-blind palettes, full screen-reader semantics, subtitle controls, complete touch target review and mirrored RTL layout remain future work.
 - Keyboard/controller focus behavior still needs end-to-end validation with actual devices and platform builds.
+- Editor tests were added for text-scale increments, 85%/150% clamping and high-contrast preference toggling. They are committed but have not yet been executed in the Unity Editor.
