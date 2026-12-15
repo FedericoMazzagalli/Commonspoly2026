@@ -39,6 +39,12 @@ namespace Commonspoly.Editor
         [MenuItem("Commonspoly/Prototype/Create 3D Board Scene")]
         public static void CreateScene()
         {
+            CreateScene(true);
+        }
+
+        /// <summary>Creates the scene without a modal dialog when called from batch builds.</summary>
+        public static void CreateScene(bool showDialog)
+        {
             if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
                 AssetDatabase.CreateFolder("Assets", "Scenes");
 
@@ -89,10 +95,13 @@ namespace Commonspoly.Editor
             Selection.activeGameObject = root;
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            if (showDialog)
+            {
             EditorUtility.DisplayDialog(
                 "Commonspoly",
                 "Se creó Assets/Scenes/CommonspolyPrototype.unity. Abre la escena y pulsa Play para generar el tablero 3D.",
                 "Aceptar");
+            }
         }
     }
 }
