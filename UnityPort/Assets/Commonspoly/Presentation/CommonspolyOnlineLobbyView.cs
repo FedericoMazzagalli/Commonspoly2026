@@ -174,8 +174,10 @@ namespace Commonspoly.Presentation
             account.Add(MakeLabel(L("lobby.account", "CUENTA"), 15, true, new Color(0.95f, 0.72f, 0.22f)));
             _emailField = new TextField(L("lobby.email", "Correo electrónico"));
             _emailField.value = string.Empty;
+            _emailField.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             account.Add(_emailField);
             _passwordField = new TextField(L("lobby.password", "Contraseña")) { isPasswordField = true };
+            _passwordField.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             account.Add(_passwordField);
             account.Add(MakeLabel(L("lobby.verified", "Se requiere una cuenta con correo verificado."), 11, false,
                 new Color(0.68f, 0.75f, 0.78f)));
@@ -183,6 +185,7 @@ namespace Commonspoly.Presentation
             account.Add(MakeLabel(L("lobby.participant", "TU PARTICIPANTE"), 15, true, new Color(0.95f, 0.72f, 0.22f)));
             _aliasField = new TextField(L("lobby.alias", "Alias"));
             _aliasField.value = "Participante";
+            _aliasField.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             account.Add(_aliasField);
 
             _characterField = new DropdownField(L("lobby.character", "Personaje"), new List<string>(CharacterNames), 0);
@@ -206,12 +209,14 @@ namespace Commonspoly.Presentation
                         SetStatus(L("lobby.status.character", "Selección de personaje enviada; esperando confirmación de la sala."));
                 }
             });
+            _characterField.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             account.Add(_characterField);
 
             _difficultyField = new DropdownField(L("lobby.difficulty", "Dificultad"),
                 new List<string> { L("menu.difficulty.value.transition", "En transición"), L("menu.difficulty.value.commonland", "Comúnlandia"), L("menu.difficulty.value.madmax", "Mad Max") }, 0);
             _difficultyField.index = defaultDifficulty == "COMUNLANDIA" ? 1 :
                 defaultDifficulty == "MAD_MAX" ? 2 : 0;
+            _difficultyField.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             account.Add(_difficultyField);
             _publicToggle = new Toggle(L("lobby.public", "Publicar sala en el listado")) { value = createPublicRooms };
             account.Add(_publicToggle);
@@ -250,6 +255,7 @@ namespace Commonspoly.Presentation
             joinPanel.Add(MakeLabel(L("lobby.join.title", "UNIRSE CON CÓDIGO"), 14, true, Color.white));
             _roomCodeField = new TextField(L("lobby.code", "Código de 6 caracteres"));
             _roomCodeField.maxLength = 6;
+            _roomCodeField.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             joinPanel.Add(_roomCodeField);
             _joinButton = MakeButton(L("lobby.join", "UNIRME"), JoinByCode, false);
             joinPanel.Add(_joinButton);
