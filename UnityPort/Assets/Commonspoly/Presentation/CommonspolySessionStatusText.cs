@@ -91,7 +91,11 @@ namespace Commonspoly.Presentation
                     fallbackTemplate = "Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno. Dado: {0} · destino: {1}.";
                     break;
                 default:
-                    return Localize(fallbackMessage);
+                    if (messageKey.StartsWith("game.card.effect.", StringComparison.Ordinal))
+                        fallbackTemplate = fallbackMessage ?? string.Empty;
+                    else
+                        return Localize(fallbackMessage);
+                    break;
             }
 
             var template = CommonspolyLocalization.Get(messageKey, fallbackTemplate);
