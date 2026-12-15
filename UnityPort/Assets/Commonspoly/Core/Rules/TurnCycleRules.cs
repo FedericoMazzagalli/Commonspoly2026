@@ -24,13 +24,16 @@ namespace Commonspoly.Core.Rules
                 next.ActivePlayerIndex = nextIndex;
                 next.CurrentDiceRoll = null;
                 next.Phase = GamePhase.PlayerTurnReady;
-                return RuleResult.Ok("Turno del siguiente participante.", next);
+                return RuleResult.Ok(
+                    "Turno del siguiente participante.", next, "game.turn.next_player",
+                    next.ActivePlayer.Name);
             }
 
             var speculators = SpeculatorTurnRules.Execute(eventState);
             if (!speculators.Success)
                 return RuleResult.Fail(speculators.ErrorCode, speculators.Message, source);
-            return RuleResult.Ok(speculators.Message, speculators.State);
+            return RuleResult.Ok(speculators.Message, speculators.State,
+                speculators.MessageKey, speculators.MessageArguments);
         }
 
         private static GameState AdvanceDynamicEvents(GameState source)
@@ -99,7 +102,8 @@ namespace Commonspoly.Core.Rules
             next.Phase = GamePhase.RoundTransition;
             return RuleResult.Ok(
                 rescuer.Name + " pagó " + totalCost + " Bienestar y rescató a " + victim.Name + " (+4 Reputación Vecinal).",
-                next);
+                next, "game.rescue.detention", rescuer.Name,
+                totalCost.ToString(System.Globalization.CultureInfo.InvariantCulture), victim.Name);
         }
 
 
@@ -133,7 +137,8 @@ namespace Commonspoly.Core.Rules
             return RuleResult.Ok(
                 rescuer.Name + " rescató a " + victim.Name + " pagando " + totalCost +
                 " Bienestar (+4 Reputación Vecinal). El turno del rescatador continúa.",
-                next);
+                next, "game.rescue.in_turn", rescuer.Name, victim.Name,
+                totalCost.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         public static RuleResult SkipDetentionRescue(GameState source)
@@ -144,7 +149,8 @@ namespace Commonspoly.Core.Rules
             var next = source.DeepClone();
             next.PendingDetentionRescue = false;
             next.Phase = GamePhase.RoundTransition;
-            return RuleResult.Ok("Se continúa sin rescatar a la persona detenida.", next);
+            return RuleResult.Ok("Se continúa sin rescatar a la persona detenida.", next,
+                "game.rescue.skipped");
         }
 
         public static RuleResult FinishSpeculatorTurnAndStartNextRound(GameState source)
@@ -168,7 +174,9 @@ namespace Commonspoly.Core.Rules
             var globalCard = CardRuntimeRules.DrawGlobalCard(next);
             if (!globalCard.Success)
                 return RuleResult.Fail(globalCard.ErrorCode, globalCard.Message, source);
-            return RuleResult.Ok("Comienza la ronda " + nextRound + " con una Carta Global.", globalCard.State);
+            return RuleResult.Ok("Comienza la ronda " + nextRound + " con una Carta Global.",
+                globalCard.State, "game.turn.round_started",
+                nextRound.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
     }
 }
