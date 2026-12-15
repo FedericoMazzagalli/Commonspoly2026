@@ -72,6 +72,24 @@ namespace Commonspoly.Presentation
                 case "game.resource.pass_registered":
                     fallbackTemplate = "Decisión de pasar registrada.";
                     break;
+                case "game.crowdfunding.donation":
+                    fallbackTemplate = "{0} donó {1} Bienestar a {2} en Crowdfunding (+{3} Legitimidad, +{4} Reputación Vecinal).";
+                    break;
+                case "game.tragedy.privatized":
+                    fallbackTemplate = "La Tragedia privatizó {0} bienes seleccionados.";
+                    break;
+                case "game.neighborhood.vote":
+                    fallbackTemplate = "{0} ({1} · confianza {2}%, peso {3}x) votó in-situ (+2 Bienestar, +{4} Legitimidad, +2 Reputación Vecinal · quórum {5}/{6}).";
+                    break;
+                case "game.neighborhood.vote.quorum":
+                    fallbackTemplate = "{0} ({1} · confianza {2}%, peso {3}x) votó in-situ (+2 Bienestar, +{4} Legitimidad, +2 Reputación Vecinal · quórum {5}/{6}). ¡Quórum alcanzado! Se consolidó un nuevo Bien Común.";
+                    break;
+                case "game.movement.roll.entered_agora":
+                    fallbackTemplate = "El participante entró al Ágora Central; falta resolver la asamblea. Dado: {0} · destino: {1}.";
+                    break;
+                case "game.movement.roll.resolved":
+                    fallbackTemplate = "Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno. Dado: {0} · destino: {1}.";
+                    break;
                 default:
                     return Localize(fallbackMessage);
             }
@@ -97,6 +115,13 @@ namespace Commonspoly.Presentation
                 arguments[3] = string.IsNullOrEmpty(bonusKey)
                     ? string.Empty
                     : CommonspolyLocalization.Get(bonusKey, string.Empty);
+            }
+
+            if ((messageKey == "game.neighborhood.vote" ||
+                 messageKey == "game.neighborhood.vote.quorum") && arguments.Length > 1)
+            {
+                var tierId = Convert.ToString(arguments[1], CultureInfo.InvariantCulture);
+                arguments[1] = CommonspolyLocalization.Get("reputation.tier." + tierId, tierId);
             }
 
             try
