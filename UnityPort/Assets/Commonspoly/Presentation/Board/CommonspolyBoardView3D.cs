@@ -633,18 +633,18 @@ namespace Commonspoly.Presentation.Board
 
             var labels = new List<TextMesh>();
             AddCardRevealText(card.transform, labels, "KICKER",
-                (kicker ?? string.Empty).ToUpperInvariant(), new Vector3(-2.12f, 0.78f, -0.075f),
+                (kicker ?? string.Empty).ToUpperInvariant(), new Vector3(-2.12f, 0.78f, 0.075f),
                 28, 0.045f, new Color(0.70f, 0.91f, 1f));
             AddCardRevealText(card.transform, labels, "TITLE",
-                LimitCardText(title, 42), new Vector3(-2.12f, 0.34f, -0.075f),
+                LimitCardText(title, 42), new Vector3(-2.12f, 0.34f, 0.075f),
                 48, 0.060f, Color.white);
             AddCardRevealText(card.transform, labels, "DESCRIPTION",
-                LimitCardText(description, 118), new Vector3(-2.12f, -0.12f, -0.075f),
+                LimitCardText(description, 118), new Vector3(-2.12f, -0.12f, 0.075f),
                 28, 0.043f, new Color(0.91f, 0.94f, 0.96f));
             if (!string.IsNullOrWhiteSpace(impact))
                 AddCardRevealText(card.transform, labels, "IMPACT",
                     "IMPACTO: " + LimitCardText(impact, 76),
-                    new Vector3(-2.12f, -0.72f, -0.075f), 24, 0.038f,
+                    new Vector3(-2.12f, -0.72f, 0.075f), 24, 0.038f,
                     new Color(1f, 0.83f, 0.42f));
 
             var animation = card.AddComponent<CommonspolyCardRevealEffect>();
