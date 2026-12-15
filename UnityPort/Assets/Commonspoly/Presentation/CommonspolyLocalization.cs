@@ -596,6 +596,17 @@ namespace Commonspoly.Presentation
                 { "session.status.bonus.cultural", " (+1 Legitimidad: Agitación Cultural)" },
                 { "session.status.bonus.ancestral", " (+1 Legitimidad: Sabiduría Ancestral)" },
                 { "session.status.bonus.ecofeminist", " (+1 Bienestar: Economía Ecofeminista)" },
+            
+                { "game.agora.assembly_started", "¡Insurrección colectiva! La comunidad se reúne en el Ágora para elegir qué categoría comunalizar." },
+                { "game.agora.stay", "{0} mantiene la asamblea en el Ágora (-1 Bienestar, +1 Reputación Vecinal, ronda {1})." },
+                { "game.agora.insurrection", "¡Voto colectivo triunfante! Se comunalizaron {0} bienes de la categoría {1}. Toda la comunidad salió del Ágora con +3 Reputación Vecinal." },
+                { "game.speculators.turn.rescue_pending", "Turno de especuladores finalizado con {0} acciones; hay que decidir si rescatar a la persona detenida." },
+                { "game.speculators.turn.round_ready", "Turno de especuladores finalizado con {0} acciones; la ronda puede avanzar." },
+                { "game.turn.next_player", "Turno de {0}." },
+                { "game.turn.round_started", "Comienza la ronda {0} con una Carta Global." },
+                { "game.rescue.detention", "{0} pagó {1} Bienestar y rescató a {2} (+4 Reputación Vecinal)." },
+                { "game.rescue.in_turn", "{0} rescató a {1} pagando {2} Bienestar (+4 Reputación Vecinal). El turno del rescatador continúa." },
+                { "game.rescue.skipped", "Se continúa sin rescatar a la persona detenida." }
             });
             RegisterCatalog("en", new Dictionary<string, string>
             {
@@ -1038,6 +1049,17 @@ namespace Commonspoly.Presentation
                 { "game.card.effect.sit_defensa_costa.default", "{0} defends the common coastline (+1 Wellbeing, +2 Legitimacy)." },
                 { "game.card.effect.sit_medicina_integrativa.default", "{0} receives collective psychosocial support (+3 Wellbeing)." },
                 { "game.card.effect.sit_consulta_ciudadana.default", "{0} leads the participatory consultation (+3 Legitimacy)." }
+            ,
+                { "game.agora.assembly_started", "Collective uprising! The community gathers in the Agora to choose which category to turn into commons." },
+                { "game.agora.stay", "{0} keeps the Agora assembly going (-1 Wellbeing, +1 Neighborhood Reputation, round {1})." },
+                { "game.agora.insurrection", "Collective vote successful! {0} goods in the {1} category became Common. Everyone left the Agora with +3 Neighborhood Reputation." },
+                { "game.speculators.turn.rescue_pending", "Speculator turn ended with {0} actions; the group must decide whether to rescue the detained participant." },
+                { "game.speculators.turn.round_ready", "Speculator turn ended with {0} actions; the round can advance." },
+                { "game.turn.next_player", "It is {0}'s turn." },
+                { "game.turn.round_started", "Round {0} begins with a Global Card." },
+                { "game.rescue.detention", "{0} spent {1} Wellbeing to rescue {2} (+4 Neighborhood Reputation)." },
+                { "game.rescue.in_turn", "{0} rescued {1} for {2} Wellbeing (+4 Neighborhood Reputation). The rescuer's turn continues." },
+                { "game.rescue.skipped", "The group continues without rescuing the detained participant." }
             });
         }
     }
