@@ -45,7 +45,9 @@ namespace Commonspoly.Core.Rules
                 return new LandingResolution
                 {
                     Success = true, State = source.DeepClone(), Kind = LandingResolutionKind.NoLandingTile,
-                    Message = "No se encontró una casilla para la posición actual."
+                    Message = "No se encontró una casilla para la posición actual.",
+                    MessageKey = "game.tile.no_landing",
+                    MessageArguments = new string[0]
                 };
 
             var next = source.DeepClone();
@@ -72,40 +74,46 @@ namespace Commonspoly.Core.Rules
                         player.Wellness += startBonus;
                         player.Legitimacy += 1;
                         return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                            "Descansa en SALIDA (+" + startBonus + " Bienestar, +1 Legitimidad).");
+                            "Descansa en SALIDA (+" + startBonus + " Bienestar, +1 Legitimidad).",
+                            "game.tile.start",
+                            startBonus.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
                     case SpecialTileType.Bureaucracy:
                         return Decision(next, tile.Id, LandingResolutionKind.NeedsBureaucracyDecision,
-                            "Debe resolverse la decisión de Burocracia.");
+                            "Debe resolverse la decisión de Burocracia.", "game.tile.bureaucracy_decision");
 
                     case SpecialTileType.Crowdfunding:
                         return Decision(next, tile.Id, LandingResolutionKind.NeedsCrowdfundingDecision,
-                            "Debe resolverse la decisión de Crowdfunding.");
+                            "Debe resolverse la decisión de Crowdfunding.", "game.tile.crowdfunding_decision");
 
                     case SpecialTileType.Assembly:
                         player.Wellness = Math.Max(1, player.Wellness - 2);
                         player.Legitimacy += 2;
                         ReputationRules.ApplyDelta(player, 2, "Participación en Asamblea barrial", next.Round);
                         return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                            "Participó en la Asamblea barrial (-2 Bienestar, +2 Legitimidad, +2 Reputación Vecinal).");
+                            "Participó en la Asamblea barrial (-2 Bienestar, +2 Legitimidad, +2 Reputación Vecinal).",
+                            "game.tile.assembly");
 
                     case SpecialTileType.Bank:
                         player.Wellness = Math.Max(1, player.Wellness - 6);
                         ReputationRules.ApplyDelta(player, -2, "Operación con Banca privada especulativa", next.Round);
                         return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                            "¡Cayó en el Banco privado! Pierde 6 Bienestar y -2 Reputación Vecinal.");
+                            "¡Cayó en el Banco privado! Pierde 6 Bienestar y -2 Reputación Vecinal.",
+                            "game.tile.bank");
 
                     case SpecialTileType.Casino:
                         player.Legitimacy = Math.Max(0, player.Legitimacy - 6);
                         ReputationRules.ApplyDelta(player, -2, "Apuesta individual en Casino", next.Round);
                         return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                            "¡Cayó en el Casino! Pierde 6 Legitimidad y -2 Reputación Vecinal.");
+                            "¡Cayó en el Casino! Pierde 6 Legitimidad y -2 Reputación Vecinal.",
+                            "game.tile.casino");
 
                     case SpecialTileType.DetentionCenter:
                         player.IsDetained = true;
                         player.DetentionRoundsLeft = 1;
                         return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                            "Retenido en el Centro de Detención durante 1 ronda.");
+                            "Retenido en el Centro de Detención durante 1 ronda.",
+                            "game.tile.detention");
 
                     case SpecialTileType.TragedyOfCommons:
                         var candidates = next.Tiles
@@ -113,12 +121,15 @@ namespace Commonspoly.Core.Rules
                             .Select(t => t.Id).ToList();
                         if (candidates.Count == 0)
                             return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                                "Tragedia de los Comunes: no había bienes comunes que sacrificar.");
+                                "Tragedia de los Comunes: no había bienes comunes que sacrificar.",
+                                "game.tile.tragedy.empty");
                         return new LandingResolution
                         {
                             Success = true, State = next, Kind = LandingResolutionKind.NeedsTragedyDecision,
                             TileId = tile.Id, TragedyCandidateTileIds = candidates,
-                            Message = "La asamblea debe consensuar hasta tres bienes comunes para privatizar."
+                            Message = "La asamblea debe consensuar hasta tres bienes comunes para privatizar.",
+                            MessageKey = "game.tile.tragedy.decision",
+                            MessageArguments = new string[0]
                         };
 
                     default:
@@ -132,7 +143,8 @@ namespace Commonspoly.Core.Rules
                 player.Wellness += 2;
                 player.Legitimacy += 2;
                 return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                    "Visita el espacio común inalienable (+2 Bienestar, +2 Legitimidad).");
+                    "Visita el espacio común inalienable (+2 Bienestar, +2 Legitimidad).",
+                    "game.tile.inalienable");
             }
 
             if (tile.Category == TileCategory.Resource || tile.Category == TileCategory.AgoraEntry)
@@ -144,15 +156,20 @@ namespace Commonspoly.Core.Rules
                     player.Legitimacy += reward.Legitimacy;
                     return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
                         "Disfruta del bien común \"" + tile.DisplayName + "\" (+" +
-                        reward.Wellness + " Bienestar, +" + reward.Legitimacy + " Legitimidad).");
+                        reward.Wellness + " Bienestar, +" + reward.Legitimacy + " Legitimidad).",
+                        "game.tile.common_resource",
+                        tile.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        reward.Wellness.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        reward.Legitimacy.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 }
                 return Decision(next, tile.Id, LandingResolutionKind.NeedsResourceDecision,
                     "El bien está " + (tile.State == GoodState.Private ? "Privado" : "Público") +
-                    ": el participante puede desbloquearlo o pasar.");
+                    ": el participante puede desbloquearlo o pasar.",
+                    "game.tile.resource_decision", tile.State.ToString());
             }
 
             return Auto(next, tile.Id, LandingResolutionKind.TurnCanAdvance,
-                "La casilla no requiere una decisión adicional.");
+                "La casilla no requiere una decisión adicional.", "game.tile.default");
         }
 
         public static LandingResolution ResolveTragedy(GameState source, IReadOnlyCollection<int> selectedTileIds)
@@ -314,11 +331,23 @@ namespace Commonspoly.Core.Rules
             };
         }
 
-        private static LandingResolution Auto(GameState state, int tileId, LandingResolutionKind kind, string message)
-            => new LandingResolution { Success = true, State = state, TileId = tileId, Kind = kind, Message = message };
+        private static LandingResolution Auto(
+            GameState state, int tileId, LandingResolutionKind kind, string message,
+            string messageKey = null, params string[] messageArguments)
+            => new LandingResolution
+            {
+                Success = true, State = state, TileId = tileId, Kind = kind, Message = message,
+                MessageKey = messageKey, MessageArguments = messageArguments
+            };
 
-        private static LandingResolution Decision(GameState state, int tileId, LandingResolutionKind kind, string message)
-            => new LandingResolution { Success = true, State = state, TileId = tileId, Kind = kind, Message = message };
+        private static LandingResolution Decision(
+            GameState state, int tileId, LandingResolutionKind kind, string message,
+            string messageKey = null, params string[] messageArguments)
+            => new LandingResolution
+            {
+                Success = true, State = state, TileId = tileId, Kind = kind, Message = message,
+                MessageKey = messageKey, MessageArguments = messageArguments
+            };
 
         private static LandingResolution Fail(string code, string message, GameState state)
             => new LandingResolution { Success = false, ErrorCode = code, Message = message, State = state };
