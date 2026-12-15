@@ -31,7 +31,16 @@ namespace Commonspoly.Presentation
 
         public static string ResolveScenePath(GameMode mode)
         {
-            return mode == GameMode.OnlineMultiplayer ? OnlineScenePath : GameplayScenePath;
+            switch (mode)
+            {
+                case GameMode.Solo:
+                case GameMode.LocalMultiplayer:
+                    return GameplayScenePath;
+                case GameMode.OnlineMultiplayer:
+                    return OnlineScenePath;
+                default:
+                    return null;
+            }
         }
 
         private void Awake()
