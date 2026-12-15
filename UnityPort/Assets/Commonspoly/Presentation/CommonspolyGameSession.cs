@@ -304,8 +304,9 @@ namespace Commonspoly.Presentation
                 return;
             }
 
-            SetStatus(result.Message + " Dado: " + result.Movement.DiceValue +
-                      " · destino: " + result.Movement.ToPosition + ".");
+            SetStructuredStatus(result.Message + " Dado: " + result.Movement.DiceValue +
+                " · destino: " + result.Movement.ToPosition + ".",
+                result.MessageKey, result.MessageArguments);
 
             if (_board != null)
                 _board.PlayDiceRoll(result.Movement.DiceValue);
@@ -467,7 +468,7 @@ namespace Commonspoly.Presentation
                 return;
             }
             State = vote.State;
-            SetStatus(vote.Message);
+            SetStructuredStatus(vote.Message, vote.MessageKey, vote.MessageArguments);
             _pendingChoice = PendingChoice.None;
             if (State.Phase == GamePhase.GameOver)
             {
@@ -1027,7 +1028,7 @@ namespace Commonspoly.Presentation
             }
 
             State = vote.State;
-            SetStatus(vote.Message);
+            SetStructuredStatus(vote.Message, vote.MessageKey, vote.MessageArguments);
             _pendingChoice = PendingChoice.None;
             if (State.Phase == GamePhase.GameOver)
                 RefreshView();
