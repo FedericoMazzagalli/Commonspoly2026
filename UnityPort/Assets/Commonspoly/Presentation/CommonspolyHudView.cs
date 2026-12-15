@@ -848,6 +848,7 @@ namespace Commonspoly.Presentation
                     var tileId = tile.Id;
                     content.Add(MakeButton(CommonspolyBoardText.Name(tile) + " · #" + tile.Id,
                         () => _session.UiResolveBureaucracy(tileId), false));
+                    content.Add(MakeLabel(CommonspolyBoardText.Description(tile), 9, false, MutedColor));
                 }
                 content.Add(MakeButton("PASAR", _session.UiPassOptionalDecision, false));
             }
@@ -890,6 +891,7 @@ namespace Commonspoly.Presentation
                     var selected = _session.IsTragedyTargetSelected(tileId);
                     content.Add(MakeButton((selected ? "✓  " : "＋  ") + CommonspolyBoardText.Name(tile),
                         () => _session.UiToggleTragedyTarget(tileId, !selected), selected));
+                    content.Add(MakeLabel(CommonspolyBoardText.Description(tile), 9, false, MutedColor));
                 }
                 content.Add(MakeButton("CONFIRMAR PRIVATIZACIÓN COLECTIVA",
                     _session.UiConfirmTragedy, true,
