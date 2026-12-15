@@ -198,6 +198,26 @@ namespace Commonspoly.Presentation
                 { "ui.next", "Siguiente" },
                 { "ui.help", "Ayuda" },
                 { "ui.history", "Historial" }
+,
+                { "menu.subtitle", "JUGAR EN COMUNIDAD" },
+                { "menu.setup", "CONFIGURACIÓN DE PARTIDA" },
+                { "menu.players", "Participantes locales" },
+                { "menu.players.tooltip", "Cantidad de personajes que participan en la partida local." },
+                { "menu.difficulty", "Dificultad" },
+                { "menu.choose_mode", "ELEGÍ CÓMO JUGAR" },
+                { "menu.solo", "JUGAR SOLO" },
+                { "menu.solo.description", "Una persona juega junto a participantes controlados por la IA." },
+                { "menu.local", "MULTIJUGADOR LOCAL" },
+                { "menu.local.description", "De 2 a 8 participantes en el mismo dispositivo, por turnos." },
+                { "menu.online", "MULTIJUGADOR ONLINE" },
+                { "menu.online.firebase", "Vestíbulo online · requiere proyecto Firebase configurado y cuentas verificadas." },
+                { "menu.online.unavailable", "Online todavía no disponible en esta compilación: falta integrar Firebase App, Auth y Firestore." },
+                { "menu.status", "Elegí una modalidad para comenzar." },
+                { "menu.start.solo", "Preparando partida individual…" },
+                { "menu.start.local", "Preparando partida local para {0} participantes…" },
+                { "menu.start.online", "Abriendo el vestíbulo online…" },
+                { "menu.error", "No se pudo iniciar: " },
+                { "menu.language", "Idioma" }
             });
             RegisterCatalog("en", new Dictionary<string, string>
             {
@@ -213,6 +233,26 @@ namespace Commonspoly.Presentation
                 { "ui.next", "Next" },
                 { "ui.help", "Help" },
                 { "ui.history", "History" }
+,
+                { "menu.subtitle", "PLAY TOGETHER" },
+                { "menu.setup", "MATCH SETTINGS" },
+                { "menu.players", "Local participants" },
+                { "menu.players.tooltip", "Number of characters taking part in the local match." },
+                { "menu.difficulty", "Difficulty" },
+                { "menu.choose_mode", "CHOOSE HOW TO PLAY" },
+                { "menu.solo", "PLAY SOLO" },
+                { "menu.solo.description", "One person plays alongside AI-controlled participants." },
+                { "menu.local", "LOCAL MULTIPLAYER" },
+                { "menu.local.description", "2 to 8 participants on the same device, taking turns." },
+                { "menu.online", "ONLINE MULTIPLAYER" },
+                { "menu.online.firebase", "Online lobby · requires a configured Firebase project and verified accounts." },
+                { "menu.online.unavailable", "Online is not available in this build: Firebase App, Auth and Firestore integration is still required." },
+                { "menu.status", "Choose a mode to begin." },
+                { "menu.start.solo", "Preparing solo match…" },
+                { "menu.start.local", "Preparing local match for {0} participants…" },
+                { "menu.start.online", "Opening online lobby…" },
+                { "menu.error", "Could not start: " },
+                { "menu.language", "Language" }
             });
         }
     }
