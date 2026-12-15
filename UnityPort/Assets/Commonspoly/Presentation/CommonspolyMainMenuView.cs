@@ -58,9 +58,25 @@ namespace Commonspoly.Presentation
 
         private void OnEnable()
         {
+            CommonspolyLocalization.LocaleChanged += OnLocaleChanged;
             if (_document == null) _document = GetComponent<UIDocument>();
             if (_document != null && _document.rootVisualElement.childCount == 0)
                 BuildInterface();
+        }
+
+        private void OnDisable()
+        {
+            CommonspolyLocalization.LocaleChanged -= OnLocaleChanged;
+        }
+
+        private void OnLocaleChanged()
+        {
+            BuildInterface();
+        }
+
+        private static string L(string key, string fallback)
+        {
+            return CommonspolyLocalization.Get(key, fallback);
         }
 
         private void BuildInterface()
@@ -83,60 +99,70 @@ namespace Commonspoly.Presentation
             content.style.alignItems = Align.Stretch;
             root.Add(content);
 
+            var language = new DropdownField(
+                L("menu.language", "Idioma"), new List<string>(new[] { "Español", "English" }),
+                CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+            language.style.marginBottom = 10;
+            language.RegisterValueChangedCallback(change =>
+            {
+                CommonspolyLocalization.SetLocale(change.newValue == "English" ? "en" : "es");
+            });
+            content.Add(language);
+
             var title = MakeLabel("COMMONSPOLY", 42, true, new Color(0.95f, 0.72f, 0.22f));
             title.style.unityTextAlign = TextAnchor.MiddleCenter;
             title.style.marginBottom = 4;
             content.Add(title);
 
-            var subtitle = MakeLabel("JUGAR EN COMUNIDAD", 15, true, Color.white);
+            var subtitle = MakeLabel(L("menu.subtitle", "JUGAR EN COMUNIDAD"), 15, true, Color.white);
             subtitle.style.unityTextAlign = TextAnchor.MiddleCenter;
             subtitle.style.marginBottom = 22;
             content.Add(subtitle);
 
             var setup = MakePanel();
-            setup.Add(MakeLabel("CONFIGURACIÓN DE PARTIDA", 14, true,
+            setup.Add(MakeLabel(L("menu.setup", "CONFIGURACIÓN DE PARTIDA"), 14, true,
                 new Color(0.95f, 0.72f, 0.22f)));
             _playerCount = new DropdownField(
-                "Participantes locales", new List<string>(PlayerCountChoices), 2);
-            _playerCount.tooltip = "Cantidad de personajes que participan en la partida local.";
+                L("menu.players", "Participantes locales"), new List<string>(PlayerCountChoices), 2);
+            _playerCount.tooltip = L("menu.players.tooltip", "Cantidad de personajes que participan en la partida local.");
             setup.Add(_playerCount);
             _difficulty = new DropdownField(
-                "Dificultad", new List<string>(DifficultyChoices), 0);
+                L("menu.difficulty", "Dificultad"), new List<string>(DifficultyChoices), 0);
             setup.Add(_difficulty);
             content.Add(setup);
 
             var modes = MakePanel();
-            modes.Add(MakeLabel("ELEGÍ CÓMO JUGAR", 14, true,
+            modes.Add(MakeLabel(L("menu.choose_mode", "ELEGÍ CÓMO JUGAR"), 14, true,
                 new Color(0.95f, 0.72f, 0.22f)));
-            _soloButton = MakeButton("JUGAR SOLO", StartSolo, true);
+            _soloButton = MakeButton(L("menu.solo", "JUGAR SOLO"), StartSolo, true);
             modes.Add(_soloButton);
             modes.Add(MakeLabel(
-                "Una persona juega junto a participantes controlados por la IA.",
+                L("menu.solo.description", "Una persona juega junto a participantes controlados por la IA."),
                 12, false, new Color(0.68f, 0.75f, 0.78f)));
 
-            _localButton = MakeButton("MULTIJUGADOR LOCAL", StartLocal, false);
+            _localButton = MakeButton(L("menu.local", "MULTIJUGADOR LOCAL"), StartLocal, false);
             modes.Add(_localButton);
             modes.Add(MakeLabel(
-                "De 2 a 8 participantes en el mismo dispositivo, por turnos.",
+                L("menu.local.description", "De 2 a 8 participantes en el mismo dispositivo, por turnos."),
                 12, false, new Color(0.68f, 0.75f, 0.78f)));
 
-            _onlineButton = MakeButton("MULTIJUGADOR ONLINE", OpenOnline, false);
+            _onlineButton = MakeButton(L("menu.online", "MULTIJUGADOR ONLINE"), OpenOnline, false);
 #if !COMMONSPOLY_FIREBASE_UNITY
             _onlineButton.SetEnabled(false);
 #endif
             modes.Add(_onlineButton);
 #if COMMONSPOLY_FIREBASE_UNITY
             modes.Add(MakeLabel(
-                "Vestíbulo online · requiere proyecto Firebase configurado y cuentas verificadas.",
+                L("menu.online.firebase", "Vestíbulo online · requiere proyecto Firebase configurado y cuentas verificadas."),
                 12, false, new Color(0.68f, 0.75f, 0.78f)));
 #else
             modes.Add(MakeLabel(
-                "Online todavía no disponible en esta compilación: falta integrar Firebase App, Auth y Firestore.",
+                L("menu.online.unavailable", "Online todavía no disponible en esta compilación: falta integrar Firebase App, Auth y Firestore."),
                 12, false, new Color(0.88f, 0.72f, 0.50f)));
 #endif
             content.Add(modes);
 
-            _status = MakeLabel("Elegí una modalidad para comenzar.", 13, true,
+            _status = MakeLabel(L("menu.status", "Elegí una modalidad para comenzar."), 13, true,
                 new Color(0.55f, 0.86f, 0.67f));
             _status.style.marginTop = 12;
             _status.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -176,8 +202,8 @@ namespace Commonspoly.Presentation
             }
 
             _status.text = mode == GameMode.Solo
-                ? "Preparando partida individual…"
-                : "Preparando partida local para " + players + " participantes…";
+                ? L("menu.start.solo", "Preparando partida individual…")
+                : CommonspolyLocalization.Format("menu.start.local", "Preparando partida local para {0} participantes…", players);
             ModeSelected?.Invoke(mode);
             SceneManager.LoadScene(sceneBuildIndex);
         }
@@ -192,7 +218,7 @@ namespace Commonspoly.Presentation
                 RejectLaunch("ONLINE_SCENE_NOT_IN_BUILD_SETTINGS");
                 return;
             }
-            _status.text = "Abriendo el vestíbulo online…";
+            _status.text = L("menu.start.online", "Abriendo el vestíbulo online…");
             ModeSelected?.Invoke(GameMode.OnlineMultiplayer);
             SceneManager.LoadScene(sceneBuildIndex);
 #else
@@ -204,7 +230,7 @@ namespace Commonspoly.Presentation
         {
             string safeReason = string.IsNullOrWhiteSpace(reason)
                 ? "GAME_LAUNCH_REJECTED" : reason;
-            if (_status != null) _status.text = "No se pudo iniciar: " + safeReason;
+            if (_status != null) _status.text = L("menu.error", "No se pudo iniciar: ") + safeReason;
             LaunchRejected?.Invoke(safeReason);
         }
 
