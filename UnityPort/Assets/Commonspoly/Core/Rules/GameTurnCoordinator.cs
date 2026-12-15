@@ -83,13 +83,16 @@ namespace Commonspoly.Core.Rules
                 var advanced = TurnCycleRules.AdvancePlayer(landing.State);
                 if (!advanced.Success)
                     return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
-                return FromState(advanced.State, landing.Message, movement.Movement, landing);
+                return FromState(advanced.State, landing.Message, movement.Movement, landing,
+                    landing.MessageKey, landing.MessageArguments);
             }
 
             return new TurnFlowResult
             {
                 Success = true,
                 Message = landing.Message,
+                MessageKey = landing.MessageKey,
+                MessageArguments = landing.MessageArguments,
                 State = landing.State,
                 Stage = StageForLanding(landing.Kind),
                 Movement = movement.Movement,
@@ -109,13 +112,16 @@ namespace Commonspoly.Core.Rules
                 var advanced = TurnCycleRules.AdvancePlayer(landing.State);
                 if (!advanced.Success)
                     return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
-                return FromState(advanced.State, landing.Message, null, landing);
+                return FromState(advanced.State, landing.Message, null, landing,
+                    landing.MessageKey, landing.MessageArguments);
             }
 
             return new TurnFlowResult
             {
                 Success = true,
                 Message = landing.Message,
+                MessageKey = landing.MessageKey,
+                MessageArguments = landing.MessageArguments,
                 State = landing.State,
                 Stage = StageForLanding(landing.Kind),
                 Landing = landing
