@@ -47,11 +47,6 @@ namespace Commonspoly.Presentation
                 BuildInterface();
         }
 
-        private void OnDestroy()
-        {
-            CommonspolyGameLaunchConfiguration.Clear();
-        }
-
         private void BuildInterface()
         {
             if (_document == null) return;
@@ -79,7 +74,6 @@ namespace Commonspoly.Presentation
 
             var subtitle = MakeLabel("JUGAR EN COMUNIDAD", 15, true, Color.white);
             subtitle.style.unityTextAlign = TextAnchor.MiddleCenter;
-            subtitle.style.letterSpacing = 2;
             subtitle.style.marginBottom = 22;
             content.Add(subtitle);
 
