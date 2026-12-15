@@ -180,7 +180,8 @@ namespace Commonspoly.Core.Rules
                     return AdvanceAfterDecision(source, result.Message);
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
             }
-            return AdvanceAfterDecision(result.State, result.Message);
+            return AdvanceAfterDecision(result.State, result.Message,
+                result.MessageKey, result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveTragedyVote(GameState source, IReadOnlyCollection<int> selectedTileIds)
@@ -188,7 +189,8 @@ namespace Commonspoly.Core.Rules
             var result = TileLandingRules.ResolveTragedy(source, selectedTileIds);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return AdvanceAfterDecision(result.State, result.Message);
+            return AdvanceAfterDecision(result.State, result.Message,
+                result.MessageKey, result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveSituationCard(GameState source)
