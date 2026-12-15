@@ -217,6 +217,25 @@ namespace Commonspoly.Presentation
                 { "menu.start.online", "Abriendo el vestíbulo online…" },
                 { "menu.error", "No se pudo iniciar: " },
                 { "menu.language", "Idioma" }
+,
+                { "hud.round", "RONDA" },
+                { "hud.mode", "MODO" },
+                { "hud.difficulty", "DIFICULTAD" },
+                { "hud.rules", "REGLAS" },
+                { "hud.current_turn", "TURNO ACTUAL" },
+                { "hud.history", "HISTORIAL" },
+                { "hud.help", "AYUDA" },
+                { "hud.guide", "GUÍA DE JUEGO" },
+                { "hud.previous", "← ANTERIOR" },
+                { "hud.next", "SIGUIENTE →" },
+                { "hud.history.title", "HISTORIAL DE ACONTECIMIENTOS" },
+                { "hud.history.description", "Registro de esta partida · hasta {0} entradas recientes." },
+                { "hud.history.empty", "Todavía no se registraron acontecimientos." },
+                { "hud.history.close", "CERRAR HISTORIAL" },
+                { "hud.pause.title", "PARTIDA EN PAUSA" },
+                { "hud.pause.description", "La partida y las decisiones locales están detenidas." },
+                { "hud.resume", "CONTINUAR" },
+                { "hud.main_menu", "VOLVER AL MENÚ PRINCIPAL" }
             });
             RegisterCatalog("en", new Dictionary<string, string>
             {
@@ -251,6 +270,25 @@ namespace Commonspoly.Presentation
                 { "menu.start.online", "Opening online lobby…" },
                 { "menu.error", "Could not start: " },
                 { "menu.language", "Language" }
+,
+                { "hud.round", "ROUND" },
+                { "hud.mode", "MODE" },
+                { "hud.difficulty", "DIFFICULTY" },
+                { "hud.rules", "RULES" },
+                { "hud.current_turn", "CURRENT TURN" },
+                { "hud.history", "HISTORY" },
+                { "hud.help", "HELP" },
+                { "hud.guide", "GAME GUIDE" },
+                { "hud.previous", "← PREVIOUS" },
+                { "hud.next", "NEXT →" },
+                { "hud.history.title", "EVENT HISTORY" },
+                { "hud.history.description", "This match log · up to {0} recent entries." },
+                { "hud.history.empty", "No events have been recorded yet." },
+                { "hud.history.close", "CLOSE HISTORY" },
+                { "hud.pause.title", "GAME PAUSED" },
+                { "hud.pause.description", "The match and local decisions are paused." },
+                { "hud.resume", "RESUME" },
+                { "hud.main_menu", "RETURN TO MAIN MENU" }
             });
         }
     }
