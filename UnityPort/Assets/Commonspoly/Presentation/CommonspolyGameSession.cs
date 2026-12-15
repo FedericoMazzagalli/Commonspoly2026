@@ -1165,7 +1165,7 @@ namespace Commonspoly.Presentation
                 SetStatus(paused ? "Partida pausada localmente." : "Partida reanudada.");
         }
 
-        public void UiSetStatus(string message);
+        public void UiSetStatus(string message)
         {
             SetStatus(message ?? string.Empty);
             RefreshView();
