@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using Commonspoly.Core.Data;
+using Commonspoly.Core.Domain;
 using Commonspoly.Presentation;
 using NUnit.Framework;
 using UnityEngine;
@@ -45,6 +46,46 @@ namespace Commonspoly.Tests
             CommonspolyLocalization.SetLocale("en", false);
             Assert.AreEqual("The room is full.", CommonspolyNetworkErrorText.ToPlayerMessage("ROOM_FULL"));
             Assert.AreEqual("The operation could not be completed. Check your connection and try again.", CommonspolyNetworkErrorText.ToPlayerMessage("UNRECOGNIZED_BACKEND_SECRET"));
+        }
+        [Test]
+        public void HudEnumCatalogs_CoverEveryValueUsedByTheRuntimePresentation()
+        {
+            var keys = new[]
+            {
+                "hud.mode.value.Solo", "hud.mode.value.LocalMultiplayer", "hud.mode.value.OnlineMultiplayer",
+                "hud.difficulty.value.MadMax", "hud.difficulty.value.InTransition", "hud.difficulty.value.Comunlandia",
+                "hud.rules.value.Official", "hud.rules.value.Expanded",
+                "hud.result.value.None", "hud.result.value.Victory", "hud.result.value.Draw", "hud.result.value.Defeat",
+                "hud.controller.value.Human", "hud.controller.value.Bot",
+                "hud.good_type.value.Health", "hud.good_type.value.Urban", "hud.good_type.value.Knowledge", "hud.good_type.value.Environment",
+                "hud.phase.value.Title", "hud.phase.value.Setup", "hud.phase.value.DiceRolling",
+                "hud.phase.value.MoveAnimating", "hud.phase.value.AgoraCouncil", "hud.phase.value.SpeculatorTurn",
+                "hud.phase.player_turn", "hud.phase.tile_decision", "hud.phase.global_card",
+                "hud.phase.round_transition", "hud.phase.game_over"
+            };
+
+            foreach (var locale in new[] { "es", "en" })
+            {
+                CommonspolyLocalization.SetLocale(locale, false);
+                foreach (var key in keys)
+                {
+                    var value = CommonspolyLocalization.Get(key, null);
+                    Assert.IsFalse(string.IsNullOrWhiteSpace(value),
+                        "Missing " + locale + " runtime HUD enum/phase translation: " + key);
+                    Assert.AreNotEqual(key, value,
+                        "Runtime HUD enum/phase key leaked into " + locale + " UI: " + key);
+                }
+            }
+
+            // These are canonical character names, not translatable enum labels.
+            var roster = OfficialCharacterCatalog.CreateCharacters();
+            Assert.AreEqual(OfficialCharacterCatalog.ExpectedCharacterCount, roster.Count);
+            CollectionAssert.AreEqual(
+                new[] { "carolina", "chelsea", "matsuko", "moha", "prafulla", "temple", "whina", "yayo" },
+                roster.ConvertAll(player => player.Id));
+            CollectionAssert.AreEqual(
+                new[] { "Carolina", "Chelsea", "Matsuko", "Moha", "Prafulla", "Temple", "Whina", "Yayo" },
+                roster.ConvertAll(player => player.Name));
         }
         [Test]
         public void BuiltInCatalogs_ContainCoreMenuHudAndAccessibilityKeys()
