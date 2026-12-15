@@ -286,6 +286,27 @@ namespace Commonspoly.Presentation
                 { "lobby.disconnected", "Desconectado · iniciá sesión para continuar." },
                 { "lobby.connect_prompt", "Conectá tu cuenta para entrar al vestíbulo." },
                 { "ui.close_help", "CERRAR AYUDA" }
+,
+                { "lobby.status.character", "Selección de personaje enviada; esperando confirmación de la sala." },
+                { "lobby.status.transport_missing", "Falta configurar el transporte autenticado." },
+                { "lobby.status.authenticating", "Autenticando y verificando el correo…" },
+                { "lobby.status.login_required", "Primero iniciá sesión con una cuenta verificada." },
+                { "lobby.status.session_missing", "La sesión de red no fue inicializada." },
+                { "lobby.status.create_sent", "Solicitud de creación enviada. Esperando confirmación de Firestore…" },
+                { "lobby.status.configure_transport", "Configurá primero el transporte." },
+                { "lobby.status.auth_session_missing", "La sesión autenticada no está preparada." },
+                { "lobby.status.searching", "Buscando sala y verificando tu invitación…" },
+                { "lobby.status.refreshing", "Actualizando salas públicas…" },
+                { "lobby.status.bridge_missing", "Falta asignar CommonspolyNetworkGameBridge en la escena." },
+                { "lobby.status.launch_sent", "Solicitud de inicio enviada. Esperando confirmación autoritativa…" },
+                { "lobby.status.left", "Saliste de la sala." },
+                { "lobby.status.started", "Partida iniciada · presioná Escape para volver al vestíbulo." },
+                { "lobby.status.in_game", "Partida en curso · Escape oculta este panel." },
+                { "lobby.status.connecting", "Conectando…" },
+                { "lobby.status.connected", "Conectado · cuenta autenticada." },
+                { "lobby.status.reconnecting", "Reconectando…" },
+                { "lobby.status.failed", "Falló la conexión o autenticación." },
+                { "lobby.status.disconnected", "Desconectado." }
             });
             RegisterCatalog("en", new Dictionary<string, string>
             {
@@ -378,6 +399,27 @@ namespace Commonspoly.Presentation
                 { "lobby.disconnected", "Disconnected · sign in to continue." },
                 { "lobby.connect_prompt", "Connect your account to enter the lobby." },
                 { "ui.close_help", "CLOSE HELP" }
+,
+                { "lobby.status.character", "Character selection sent; waiting for room confirmation." },
+                { "lobby.status.transport_missing", "Authenticated transport is not configured." },
+                { "lobby.status.authenticating", "Authenticating and verifying email…" },
+                { "lobby.status.login_required", "Sign in with a verified account first." },
+                { "lobby.status.session_missing", "The network session has not been initialized." },
+                { "lobby.status.create_sent", "Room creation request sent. Waiting for Firestore confirmation…" },
+                { "lobby.status.configure_transport", "Configure the transport first." },
+                { "lobby.status.auth_session_missing", "The authenticated session is not ready." },
+                { "lobby.status.searching", "Finding room and validating your invitation…" },
+                { "lobby.status.refreshing", "Refreshing public rooms…" },
+                { "lobby.status.bridge_missing", "CommonspolyNetworkGameBridge is not assigned in the scene." },
+                { "lobby.status.launch_sent", "Start request sent. Waiting for authoritative confirmation…" },
+                { "lobby.status.left", "You left the room." },
+                { "lobby.status.started", "Match started · press Escape to return to the lobby." },
+                { "lobby.status.in_game", "Match in progress · Escape hides this panel." },
+                { "lobby.status.connecting", "Connecting…" },
+                { "lobby.status.connected", "Connected · account authenticated." },
+                { "lobby.status.reconnecting", "Reconnecting…" },
+                { "lobby.status.failed", "Connection or authentication failed." },
+                { "lobby.status.disconnected", "Disconnected." }
             });
         }
     }
