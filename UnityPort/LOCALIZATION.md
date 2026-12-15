@@ -129,3 +129,10 @@ The localization resolver and extensible catalog registration are in place. Only
 - The HUD now generates localized end-of-match explanations from the authoritative result category and current board state, covering collective victory, social draw and defeat with the remaining private-goods count. This avoids displaying the Core's Spanish-authored detail sentence when English is selected.
 - Compact participant indicators now use locale keys for wellbeing, legitimacy and reputation abbreviations.
 - Difficulty and ruleset enum values now have Spanish and English catalog entries. Gameplay result evaluation, counts, rulesets and difficulty behavior are unchanged.
+
+
+## Localized environmental message templates
+
+- Crisis and weather history details now use parameterized templates for event names and remaining turns rather than concatenating translated fragments.
+- Active crisis/weather plaques and affected-tile/good summaries use complete message templates, allowing translators to reorder words and values for their language.
+- Templates are formatted with the selected locale culture. These changes affect presentation only; event state, remaining-turn counters and affected targets are unchanged.
