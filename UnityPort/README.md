@@ -235,3 +235,12 @@ El anfitrión sucesor puede enumerar acciones aún no procesadas de épocas ante
 ## Diagnóstico de recibos online
 
 El panel de diagnóstico se compila únicamente en Unity Editor o builds con `Development Build`. Desde el invitado permite enviar `StayAgora` cuando el personaje está fuera del Ágora, para comprobar un rechazo autoritativo real de Firestore. Ver `Docs/ONLINE_TWO_CLIENT_FIREBASE_SMOKE_TEST.md`.
+
+## Pausa de partida y retorno al menú
+
+- El HUD de partidas locales incluye un control de pausa y permite abrir/cerrar el panel con **Escape**.
+- Mientras la pausa está activa, `CommonspolyGameSession.Update()` no procesa turnos automáticos ni decisiones de la IA. No se cambia `Time.timeScale`, por lo que no se congelan globalmente los componentes de presentación ni los servicios de red.
+- El panel permite reanudar o regresar a `Assets/Scenes/CommonspolyMainMenu.unity`. El retorno valida primero que la escena esté incluida y habilitada en Build Settings; si falta, muestra un mensaje en el HUD en vez de intentar una carga inválida.
+- La pantalla de partida finalizada también ofrece volver al menú.
+- La pausa local no se ofrece en modo online: detener únicamente la simulación de un cliente no sería una pausa autoritativa compartida. La coordinación de pausas online requiere una regla de sala explícita y acuerdo del anfitrión/backend.
+- Pendiente de verificación: abrir el proyecto en Unity 6.3, comprobar la interacción visual/teclado/gamepad y ejecutar EditMode tests. La compilación y las pruebas de runtime no se han ejecutado en este entorno.
