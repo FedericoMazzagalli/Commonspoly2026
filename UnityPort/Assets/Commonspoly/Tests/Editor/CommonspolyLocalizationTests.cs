@@ -132,6 +132,17 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void SetLocale_PersistsAlreadyActiveLocaleWhenRequested()
+        {
+            PlayerPrefs.DeleteKey(PreferenceKey);
+            var activeLocale = CommonspolyLocalization.CurrentLocale;
+
+            CommonspolyLocalization.SetLocale(activeLocale, true);
+
+            Assert.AreEqual(activeLocale, PlayerPrefs.GetString(PreferenceKey));
+        }
+
+        [Test]
         public void Format_UsesCurrentLocaleCulture()
         {
             CommonspolyLocalization.RegisterCatalog("fr-FR", new Dictionary<string, string>
