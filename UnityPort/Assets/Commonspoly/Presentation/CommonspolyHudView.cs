@@ -849,7 +849,8 @@ namespace Commonspoly.Presentation
             var content = GetScrollContent(panel);
             content.Add(MakeLabel(L("hud.decision_center", "CENTRO DE DECISIONES"), 17, true, AccentColor));
             content.Add(MakeLabel(GetDecisionHeading(state), 15, true, TextColor));
-            var localizedStatus = CommonspolySessionStatusText.Localize(_session.StatusMessage);
+            var localizedStatus = CommonspolySessionStatusText.Localize(
+                _session.StatusMessageKey, _session.StatusMessageArguments, _session.StatusMessage);
             content.Add(MakeCardWithText(localizedStatus));
             var choice = _session.PendingChoiceName;
 
