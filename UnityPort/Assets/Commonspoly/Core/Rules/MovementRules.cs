@@ -156,6 +156,14 @@ namespace Commonspoly.Core.Rules
                 Message = enteredAgora
                     ? "El participante entró al Ágora Central; falta resolver la asamblea."
                     : "Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno.",
+                MessageKey = enteredAgora
+                    ? "game.movement.roll.entered_agora"
+                    : "game.movement.roll.resolved",
+                MessageArguments = new[]
+                {
+                    diceValue.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    targetPosition.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                },
                 State = state,
                 Movement = move
             };
