@@ -716,7 +716,7 @@ namespace Commonspoly.Presentation
             {
                 var activeCard = MakeCard();
                 activeCard.Add(MakeLabel(L("hud.active_player", "PERSONA ACTIVA"), 10, true, AccentColor));
-                activeCard.Add(MakeLabel(active.Name + " · " + active.Controller, 15, true, TextColor));
+                activeCard.Add(MakeLabel(active.Name + " · " + GetEnumLabel("hud.controller.value.", active.Controller.ToString()), 15, true, TextColor));
                 activeCard.Add(MakeLabel(L("hud.tile", "Casilla ") + active.Position +
                     (active.InAgora ? " · " + L("hud.agora", "Ágora") : string.Empty) +
                     (active.IsDetained ? " · " + L("hud.detained", "Detenida ") + active.DetentionRoundsLeft : string.Empty),
@@ -746,7 +746,7 @@ namespace Commonspoly.Presentation
                 identity.Add(MakeLabel((isActive ? "▶ " : string.Empty) + player.Name,
                     12, isActive, isActive ? AccentColor : TextColor));
                 identity.Add(MakeLabel(player.InAgora ? L("hud.in_agora", "EN ÁGORA") :
-                    player.IsDetained ? L("hud.detained_status", "DETENIDA · ") + player.DetentionRoundsLeft : player.Controller.ToString(),
+                    player.IsDetained ? L("hud.detained_status", "DETENIDA · ") + player.DetentionRoundsLeft : GetEnumLabel("hud.controller.value.", player.Controller.ToString()),
                     9, false, MutedColor));
                 row.Add(identity);
                 row.Add(MakeLabel("B " + player.Wellness + "   L " + player.Legitimacy +
@@ -904,7 +904,7 @@ namespace Commonspoly.Presentation
                 foreach (GoodType category in Enum.GetValues(typeof(GoodType)))
                 {
                     var selectedCategory = category;
-                    content.Add(MakeButton(category.ToString(),
+                    content.Add(MakeButton(GetEnumLabel("hud.good_type.value.", category.ToString()),
                         () => _session.UiResolveAgoraVote(selectedCategory), false));
                 }
             }
@@ -1000,7 +1000,7 @@ namespace Commonspoly.Presentation
             overlay.style.justifyContent = Justify.Center;
             overlay.Add(MakeLabel("COMMONSPOLY", 24, true, AccentColor));
             overlay.Add(MakeLabel(L("hud.game_over", "PARTIDA FINALIZADA"), 14, true, TextColor));
-            overlay.Add(MakeLabel(state.Result.ToString(), 22, true, TextColor));
+            overlay.Add(MakeLabel(GetEnumLabel("hud.result.value.", state.Result.ToString()), 22, true, TextColor));
             overlay.Add(MakeLabel(state.ResultDetails ?? string.Empty, 12, false, MutedColor));
             overlay.Add(MakeButton(L("hud.main_menu", "VOLVER AL MENÚ PRINCIPAL"), ReturnToMainMenu, true));
             _root.Add(overlay);
@@ -1172,7 +1172,7 @@ namespace Commonspoly.Presentation
                 case GamePhase.GlobalCard: return L("hud.phase.global_card", "CARTA GLOBAL");
                 case GamePhase.RoundTransition: return L("hud.phase.round_transition", "CIERRE DE RONDA");
                 case GamePhase.GameOver: return L("hud.phase.game_over", "PARTIDA FINALIZADA");
-                default: return phase.ToString().ToUpperInvariant();
+                default: return GetEnumLabel("hud.phase.value.", phase.ToString()).ToUpperInvariant();
             }
         }
 
@@ -1190,7 +1190,7 @@ namespace Commonspoly.Presentation
                 case "AgoraVote": return L("hud.decision.agora", "Decisión asamblearia");
                 case "Rescue": return L("hud.decision.rescue", "Liberación solidaria");
                 default: return state.Phase == GamePhase.PlayerTurnReady
-                    ? L("hud.decision.prepare_move", "Preparar movimiento") : state.Phase.ToString();
+                    ? L("hud.decision.prepare_move", "Preparar movimiento") : GetEnumLabel("hud.phase.value.", state.Phase.ToString());
             }
         }
 
