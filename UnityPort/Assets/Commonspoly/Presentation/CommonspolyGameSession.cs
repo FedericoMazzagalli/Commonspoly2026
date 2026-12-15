@@ -34,6 +34,7 @@ namespace Commonspoly.Presentation
         [SerializeField, Range(0.2f, 1f)] private float weatherIntensity = 0.85f;
 
         public GameState State { get; private set; }
+        public bool IsPaused { get; private set; }
         public event Action<GameState> StateChanged;
 
         public string NetworkActiveModal
@@ -110,7 +111,7 @@ namespace Commonspoly.Presentation
 
         private void Update()
         {
-            if (State == null || State.Phase == GamePhase.GameOver ||
+            if (State == null || State.Phase == GamePhase.GameOver || IsPaused ||
                 _onlineReplica || _networkLaunchPending) return;
 
             if (State.PendingAgoraVote)
@@ -1128,6 +1129,20 @@ namespace Commonspoly.Presentation
         public bool IsTragedyTargetSelected(int tileId)
         {
             return _tragedySelection.Contains(tileId);
+        }
+
+        public void UiSetPaused(bool paused)
+        {
+            if (State == null || State.Phase == GamePhase.GameOver) return;
+            IsPaused = paused;
+            if (_networkBridge != null)
+                _status = paused ? "Partida pausada localmente." : "Partida reanudada.";
+        }
+
+        public void UiSetStatus(string message)
+        {
+            _status = message ?? string.Empty;
+            RefreshView();
         }
 
         public void UiRollActivePlayer()
