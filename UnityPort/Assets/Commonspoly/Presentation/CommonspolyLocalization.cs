@@ -70,11 +70,23 @@ namespace Commonspoly.Presentation
 
             var normalized = NormalizeLocale(locale);
             if (string.Equals(_locale, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                // A caller may confirm the already-active locale after startup.
+                // Persist it even when no LocaleChanged event is necessary.
+                if (persist)
+                {
+                    PlayerPrefs.SetString(PreferenceKey, _locale);
+                    PlayerPrefs.Save();
+                }
                 return;
+            }
 
             _locale = normalized;
             if (persist)
+            {
                 PlayerPrefs.SetString(PreferenceKey, _locale);
+                PlayerPrefs.Save();
+            }
             LocaleChanged?.Invoke();
         }
 
