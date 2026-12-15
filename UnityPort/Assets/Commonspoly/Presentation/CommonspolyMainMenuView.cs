@@ -84,7 +84,7 @@ namespace Commonspoly.Presentation
             VisualElement root = _document.rootVisualElement;
             root.Clear();
             root.style.flexGrow = 1;
-            root.style.backgroundColor = new Color(0.035f, 0.055f, 0.065f);
+            root.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : new Color(0.035f, 0.055f, 0.065f);
             root.style.justifyContent = Justify.Center;
             root.style.alignItems = Align.Center;
             root.style.paddingLeft = 24;
@@ -107,6 +107,26 @@ namespace Commonspoly.Presentation
                 CommonspolyLocalization.SetLocale(change.newValue == "English" ? "en" : "es");
             });
             content.Add(language);
+
+            var accessibility = new VisualElement();
+            accessibility.style.flexDirection = FlexDirection.Row;
+            accessibility.style.flexWrap = Wrap.Wrap;
+            accessibility.style.alignItems = Align.Center;
+            accessibility.style.marginBottom = 12;
+            accessibility.Add(MakeLabel(L("ui.accessibility", "Accesibilidad"), 13, true, Color.white));
+            var smaller = MakeButton("A−", () => { CommonspolyAccessibility.AdjustTextScale(-0.1f); BuildInterface(); }, false);
+            smaller.tooltip = L("ui.text_size.decrease", "Reducir tamaño del texto");
+            smaller.style.minWidth = 48;
+            accessibility.Add(smaller);
+            var larger = MakeButton("A+", () => { CommonspolyAccessibility.AdjustTextScale(0.1f); BuildInterface(); }, false);
+            larger.tooltip = L("ui.text_size.increase", "Aumentar tamaño del texto");
+            larger.style.minWidth = 48;
+            accessibility.Add(larger);
+            var contrast = MakeButton(CommonspolyAccessibility.HighContrast ? "HC ✓" : "HC",
+                () => { CommonspolyAccessibility.ToggleHighContrast(); BuildInterface(); }, false);
+            contrast.tooltip = L("ui.high_contrast", "Alto contraste");
+            accessibility.Add(contrast);
+            content.Add(accessibility);
 
             var title = MakeLabel("COMMONSPOLY", 42, true, new Color(0.95f, 0.72f, 0.22f));
             title.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -248,7 +268,7 @@ namespace Commonspoly.Presentation
             panel.style.paddingTop = 16;
             panel.style.paddingBottom = 16;
             panel.style.marginBottom = 12;
-            panel.style.backgroundColor = new Color(0.085f, 0.12f, 0.13f);
+            panel.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : new Color(0.085f, 0.12f, 0.13f);
             panel.style.borderTopLeftRadius = 10;
             panel.style.borderTopRightRadius = 10;
             panel.style.borderBottomLeftRadius = 10;
@@ -259,8 +279,8 @@ namespace Commonspoly.Presentation
         private static Label MakeLabel(string value, int size, bool bold, Color color)
         {
             var label = new Label(value);
-            label.style.fontSize = size;
-            label.style.color = color;
+            label.style.fontSize = Mathf.RoundToInt(size * CommonspolyAccessibility.TextScale);
+            label.style.color = CommonspolyAccessibility.HighContrast ? Color.white : color;
             label.style.marginBottom = 6;
             label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
             return label;
@@ -270,14 +290,16 @@ namespace Commonspoly.Presentation
         {
             var button = new Button(callback) { text = title };
             button.style.minHeight = 48;
+            button.focusable = true;
             button.style.marginTop = 8;
             button.style.marginBottom = 8;
             button.style.paddingLeft = 16;
             button.style.paddingRight = 16;
-            button.style.backgroundColor = primary
-                ? new Color(0.72f, 0.48f, 0.12f)
-                : new Color(0.17f, 0.25f, 0.27f);
-            button.style.color = Color.white;
+            button.style.backgroundColor = CommonspolyAccessibility.HighContrast
+                ? (primary ? new Color(1f, 0.88f, 0.20f, 1f) : Color.black)
+                : (primary ? new Color(0.72f, 0.48f, 0.12f) : new Color(0.17f, 0.25f, 0.27f));
+            button.style.color = CommonspolyAccessibility.HighContrast && primary ? Color.black : Color.white;
+            button.style.fontSize = Mathf.RoundToInt(14 * CommonspolyAccessibility.TextScale);
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
             return button;
         }
