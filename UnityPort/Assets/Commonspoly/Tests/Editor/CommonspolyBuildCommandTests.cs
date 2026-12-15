@@ -79,6 +79,33 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ScenePathFor_ResolvesMainMenu()
+        {
+            Assert.AreEqual("Assets/Scenes/CommonspolyMainMenu.unity",
+                CommonspolyBuildCommand.ScenePathFor("menu"));
+        }
+
+        [Test]
+        public void BuildScenePathsFor_MainMenuIncludesEveryNavigationDestination()
+        {
+            CollectionAssert.AreEqual(new[]
+            {
+                "Assets/Scenes/CommonspolyMainMenu.unity",
+                "Assets/Scenes/CommonspolyPrototype.unity",
+                "Assets/Scenes/CommonspolyOnline.unity"
+            }, CommonspolyBuildCommand.BuildScenePathsFor("menu"));
+        }
+
+        [Test]
+        public void BuildScenePathsFor_DirectPrototypeBuildIncludesOnlyPrototype()
+        {
+            CollectionAssert.AreEqual(new[]
+            {
+                "Assets/Scenes/CommonspolyPrototype.unity"
+            }, CommonspolyBuildCommand.BuildScenePathsFor("prototype"));
+        }
+
+        [Test]
         public void ScenePathFor_RejectsUnknownProfile()
         {
             Assert.IsNull(CommonspolyBuildCommand.ScenePathFor("fantasy"));
