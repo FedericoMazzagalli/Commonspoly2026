@@ -143,3 +143,12 @@ The localization resolver and extensible catalog registration are in place. Only
 - The online lobby now routes public-room empty states, join actions, room-code labels, readiness changes, connection outcomes and action errors through localization keys.
 - Main menu and online lobby difficulty choices now display localized labels in Spanish and English while preserving the same internal difficulty enum values.
 - English difficulty labels are presentation-only; the selected mode continues to map to the original game rules.
+
+
+## Card translation coverage checks
+
+- The reviewed English card copy currently covers all 44 base card IDs.
+- The 20 global cards expose two presentation fields each (title, description); the 24 situation cards expose three (title, description, impact).
+- CommonspolyCardText.HasEnglishTranslation(cardId, field) and EnglishFieldCount(cardId) provide deterministic coverage checks for future editor validation and translation-pack QA.
+- The HUD requests only fields displayed for each card type. These helpers do not change card effects, triggers, IDs, or numeric values.
+- Accessibility labels currently have translation keys in the built-in catalogs; configurable text scaling and high-contrast rendering remain separate implementation work and are not claimed as complete.
