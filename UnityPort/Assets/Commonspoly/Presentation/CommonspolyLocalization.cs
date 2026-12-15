@@ -166,11 +166,6 @@ namespace Commonspoly.Presentation
                 case SystemLanguage.Thai: return "th";
                 case SystemLanguage.Vietnamese: return "vi";
                 case SystemLanguage.Indonesian: return "id";
-                case SystemLanguage.Malay: return "ms";
-                case SystemLanguage.Hindi: return "hi";
-                case SystemLanguage.Bengali: return "bn";
-                case SystemLanguage.Persian: return "fa";
-                case SystemLanguage.Urdu: return "ur";
                 case SystemLanguage.SerboCroatian: return "sr";
                 case SystemLanguage.Romanian: return "ro";
                 case SystemLanguage.Bulgarian: return "bg";
@@ -178,14 +173,11 @@ namespace Commonspoly.Presentation
                 case SystemLanguage.Slovenian: return "sl";
                 case SystemLanguage.Catalan: return "ca";
                 case SystemLanguage.Basque: return "eu";
-                case SystemLanguage.Galician: return "gl";
                 case SystemLanguage.Icelandic: return "is";
                 case SystemLanguage.Lithuanian: return "lt";
                 case SystemLanguage.Latvian: return "lv";
                 case SystemLanguage.Estonian: return "et";
                 case SystemLanguage.Afrikaans: return "af";
-                case SystemLanguage.Swahili: return "sw";
-                case SystemLanguage.Filipino: return "fil";
                 default: return DefaultLocale;
             }
         }
