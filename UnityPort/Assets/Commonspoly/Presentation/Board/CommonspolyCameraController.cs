@@ -25,6 +25,7 @@ namespace Commonspoly.Presentation.Board
 
         private Camera _camera;
         private Vector3 _focusPoint;
+        private Vector3 _defaultFocusPoint;
         private float _yaw;
         private float _pitch;
         private float _distance;
@@ -32,6 +33,9 @@ namespace Commonspoly.Presentation.Board
         private float _defaultPitch;
         private float _defaultDistance;
         private float _defaultOrthographicSize;
+        private Bounds _boardBounds;
+        private bool _hasBoardBounds;
+        private bool _hasInitialBoardFrame;
         private bool _initialized;
 
         private void Awake()
@@ -54,6 +58,7 @@ namespace Commonspoly.Presentation.Board
             _defaultPitch = _pitch;
             _defaultDistance = _distance;
             _defaultOrthographicSize = _camera.orthographicSize;
+            _defaultFocusPoint = _focusPoint;
             _initialized = true;
         }
 
@@ -84,6 +89,7 @@ namespace Commonspoly.Presentation.Board
             }
 
             PanWithKeyboard();
+            ClampFocusPointToBoard();
         }
 
         private void HandleTouchInput()
@@ -217,7 +223,59 @@ namespace Commonspoly.Presentation.Board
             _pitch = _defaultPitch;
             _distance = _defaultDistance;
             _camera.orthographicSize = _defaultOrthographicSize;
-            _focusPoint = Vector3.zero;
+            _focusPoint = _hasBoardBounds ? _boardBounds.center : _defaultFocusPoint;
+            ClampFocusPointToBoard();
+        }
+
+        /// <summary>Sets the playable board area and optionally frames it on first use.</summary>
+        public void SetBoardBounds(Bounds bounds, bool frameOnFirstUse = true)
+        {
+            _boardBounds = bounds;
+            _hasBoardBounds = true;
+            if (!frameOnFirstUse || _hasInitialBoardFrame) return;
+
+            _focusPoint = bounds.center;
+            var aspect = Mathf.Max(0.1f, _camera.aspect);
+            var halfWidth = Mathf.Max(1f, bounds.extents.x);
+            var halfDepth = Mathf.Max(1f, bounds.extents.z);
+            if (_camera.orthographic)
+            {
+                _camera.orthographicSize = Mathf.Clamp(
+                    Mathf.Max(halfDepth, halfWidth / aspect) * 1.18f,
+                    minOrthographicSize, maxOrthographicSize);
+                _defaultOrthographicSize = _camera.orthographicSize;
+            }
+            else
+            {
+                var radius = Mathf.Max(halfWidth, halfDepth);
+                var halfFov = Mathf.Max(1f, _camera.fieldOfView * 0.5f) * Mathf.Deg2Rad;
+                _distance = Mathf.Clamp(radius / Mathf.Tan(halfFov) * 1.25f,
+                    minPerspectiveDistance, maxPerspectiveDistance);
+                _defaultDistance = _distance;
+            }
+
+            _defaultYaw = _yaw;
+            _defaultPitch = _pitch;
+            _defaultFocusPoint = _focusPoint;
+            _hasInitialBoardFrame = true;
+            ClampFocusPointToBoard();
+        }
+
+        /// <summary>Moves the camera focus toward a world-space point on the board.</summary>
+        public void FocusOn(Vector3 worldPosition)
+        {
+            _focusPoint = worldPosition;
+            ClampFocusPointToBoard();
+        }
+
+        private void ClampFocusPointToBoard()
+        {
+            if (!_hasBoardBounds) return;
+            var margin = Mathf.Max(2f, Mathf.Max(_boardBounds.extents.x, _boardBounds.extents.z) * 0.25f);
+            _focusPoint.x = Mathf.Clamp(_focusPoint.x,
+                _boardBounds.min.x - margin, _boardBounds.max.x + margin);
+            _focusPoint.z = Mathf.Clamp(_focusPoint.z,
+                _boardBounds.min.z - margin, _boardBounds.max.z + margin);
         }
     }
 }
