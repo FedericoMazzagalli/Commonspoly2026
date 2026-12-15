@@ -198,7 +198,8 @@ namespace Commonspoly.Core.Rules
             var result = CardRuntimeRules.ApplyCurrentSituationCard(source);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return AdvanceAfterDecision(result.State, result.Message);
+            return AdvanceAfterDecision(result.State, result.Message,
+                result.MessageKey, result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveAgoraVote(GameState source, GoodType category)
@@ -246,7 +247,8 @@ namespace Commonspoly.Core.Rules
             var result = CardRuntimeRules.AcknowledgeGlobalCard(source);
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
-            return FromState(result.State, result.Message);
+            return FromState(result.State, result.Message,
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
         }
 
         private static TurnFlowResult AdvanceAfterDecision(
