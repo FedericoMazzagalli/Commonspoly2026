@@ -112,6 +112,15 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void MainMenu_RejectsScenePathNotRegisteredInBuildSettings()
+        {
+            int buildIndex;
+            Assert.IsFalse(CommonspolyMainMenuView.TryResolveBuildIndex(
+                "Assets/Scenes/NotRegistered.unity", out buildIndex));
+            Assert.AreEqual(-1, buildIndex);
+        }
+
+        [Test]
         public void MainMenu_RejectsUnknownGameModeSceneRoute()
         {
             Assert.IsNull(CommonspolyMainMenuView.ResolveScenePath((GameMode)999));
