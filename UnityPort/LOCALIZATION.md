@@ -165,3 +165,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - These are initial UI accessibility options, not a complete accessibility system. Configurable font families, color-blind palettes, full screen-reader semantics, subtitle controls, complete touch target review and mirrored RTL layout remain future work.
 - Keyboard/controller focus behavior still needs end-to-end validation with actual devices and platform builds.
 - Editor tests were added for text-scale increments, 85%/150% clamping and high-contrast preference toggling. They are committed but have not yet been executed in the Unity Editor.
+
+
+## Localization resolver regression tests
+
+- `CommonspolyLocalizationTests` adds Unity Editor regression coverage for built-in Spanish/English starter keys, exact-locale and parent-locale lookup, Spanish default fallback, caller fallback/key fallback, underscore-to-hyphen locale normalization, right-to-left metadata, optional preference persistence, and locale-aware parameter formatting.
+- The tests register isolated `qa` and `fr-FR` catalogs at runtime; they do not edit built-in translations or gameplay data.
+- These are committed test cases, not a passing test report. They still require execution in the Unity Editor/Test Runner on the declared Unity version.
