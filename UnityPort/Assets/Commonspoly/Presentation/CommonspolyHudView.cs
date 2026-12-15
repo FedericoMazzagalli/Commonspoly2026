@@ -352,7 +352,7 @@ namespace Commonspoly.Presentation
             largerTextButton.tooltip = L("ui.text_size.increase", "Aumentar tamaño del texto");
             largerTextButton.style.minWidth = 34;
             header.Add(largerTextButton);
-            var contrastButton = MakeButton(CommonspolyAccessibility.CommonspolyAccessibility.CommonspolyAccessibility.HighContrast ? "HC ✓" : "HC", ToggleHighContrast, false);
+            var contrastButton = MakeButton(CommonspolyAccessibility.HighContrast ? "HC ✓" : "HC", ToggleHighContrast, false);
             contrastButton.tooltip = L("ui.high_contrast", "Alto contraste") +
                 (CommonspolyAccessibility.HighContrast ? " · " + L("ui.enabled", "activado") : " · " + L("ui.disabled", "desactivado"));
             contrastButton.style.minWidth = 42;
