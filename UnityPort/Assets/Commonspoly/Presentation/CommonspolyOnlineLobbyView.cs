@@ -372,7 +372,7 @@ namespace Commonspoly.Presentation
             _roomList.Clear();
             if (rooms == null || rooms.Count == 0)
             {
-                _roomList.Add(MakeLabel("No hay salas públicas disponibles en este momento.", 12, false, Color.white));
+                _roomList.Add(MakeLabel(L("lobby.rooms.empty", "No hay salas públicas disponibles en este momento."), 12, false, Color.white));
                 return;
             }
 
@@ -386,7 +386,7 @@ namespace Commonspoly.Presentation
                 row.style.paddingBottom = 8;
                 row.Add(MakeLabel(room.RoomCode + " · " + room.Members.Count + "/" + room.MaxPlayers +
                     " · " + room.Difficulty, 12, true, Color.white));
-                var join = MakeButton("ENTRAR", () =>
+                var join = MakeButton(L("lobby.room.join", "ENTRAR"), () =>
                 {
                     try
                     {
@@ -399,7 +399,7 @@ namespace Commonspoly.Presentation
                             ReportError(rejection ?? "PUBLIC_ROOM_JOIN_REJECTED");
                             return;
                         }
-                        SetStatus("Ingresando a " + room.RoomCode + "…");
+                        SetStatus(CommonspolyLocalization.Format("lobby.status.joining_room", "Ingresando a {0}…", room.RoomCode));
                     }
                     catch (Exception ex) { ReportError(ex.Message); }
                 }, false);
@@ -422,7 +422,7 @@ namespace Commonspoly.Presentation
                     ReportError(rejection ?? "MEMBER_SELECTION_REJECTED");
                     return;
                 }
-                SetStatus(_ready ? "Disponibilidad enviada." : "Disponibilidad retirada.");
+                SetStatus(_ready ? L("lobby.status.ready", "Disponibilidad enviada.") : L("lobby.status.not_ready", "Disponibilidad retirada."));
             }
             catch (Exception ex) { ReportError(ex.Message); }
         }
@@ -476,8 +476,8 @@ namespace Commonspoly.Presentation
                 }
                 RenderRoom(room);
                 SetStatus(room.Status == NetworkRoomStatus.Waiting
-                    ? "Sala conectada · esperando participantes."
-                    : "Partida finalizada.");
+                    ? L("lobby.status.waiting_players", "Sala conectada · esperando participantes.")
+                    : L("lobby.status.match_finished", "Partida finalizada."));
             }
             RoomDescriptorChanged?.Invoke(room);
             RefreshButtonStates();
@@ -500,7 +500,7 @@ namespace Commonspoly.Presentation
         private void RenderRoom(NetworkRoomDescriptor room)
         {
             if (room == null) return;
-            _roomCodeLabel.text = "CÓDIGO: " + room.RoomCode;
+            _roomCodeLabel.text = CommonspolyLocalization.Format("lobby.room_code", "CÓDIGO: {0}", room.RoomCode);
             _memberList.Clear();
             if (room.Members != null)
             {
@@ -576,13 +576,12 @@ namespace Commonspoly.Presentation
 
         private void OnBridgeActionRejected(string actionId, string reason)
         {
-            SetStatus("Acción rechazada · " + (actionId ?? string.Empty) + ": " +
-                (reason ?? "ERROR_DESCONOCIDO"));
+            SetStatus(CommonspolyLocalization.Format("lobby.status.action_rejected", "Acción rechazada · {0}: {1}", actionId ?? string.Empty, reason ?? "ERROR_DESCONOCIDO"));
         }
 
         private void ReportError(string message)
         {
-            SetStatus("Error: " + message);
+            SetStatus(CommonspolyLocalization.Format("lobby.status.error", "Error: {0}", message));
             LobbyError?.Invoke(message);
         }
 
