@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using Commonspoly.Core.Domain;
 
@@ -9,6 +10,8 @@ namespace Commonspoly.Core.Rules
         public bool Success;
         public string ErrorCode;
         public string Message;
+        public string MessageKey;
+        public string[] MessageArguments;
         public GameState State;
         public int? TileId;
         public GoodState? NewTileState;
@@ -129,23 +132,27 @@ namespace Commonspoly.Core.Rules
             player.Wellness = Math.Max(0, player.Wellness - cost.EffectiveCost);
 
             var bonusNote = string.Empty;
+            var bonusMessageKey = string.Empty;
             if (nextState == GoodState.Common)
             {
                 if (player.Id == "matsuko")
                 {
                     player.Legitimacy += 1;
                     bonusNote = " (+1 Legitimidad: Agitación Cultural)";
+                    bonusMessageKey = "session.status.bonus.cultural";
                 }
                 else if (player.Id == "whina" &&
                          (tile.GoodType == GoodType.Health || tile.GoodType == GoodType.Environment))
                 {
                     player.Legitimacy += 1;
                     bonusNote = " (+1 Legitimidad: Sabiduría Ancestral)";
+                    bonusMessageKey = "session.status.bonus.ancestral";
                 }
                 else if (player.Id == "yayo" && tile.GoodType == GoodType.Environment)
                 {
                     player.Wellness += 1;
                     bonusNote = " (+1 Bienestar: Economía Ecofeminista)";
+                    bonusMessageKey = "session.status.bonus.ecofeminist";
                 }
             }
 
@@ -171,6 +178,14 @@ namespace Commonspoly.Core.Rules
                 Message = player.Name + " transformó \"" + tile.DisplayName + "\" en " +
                     (nextState == GoodState.Common ? "Bien Común" : "Bien Público") +
                     " por " + cost.EffectiveCost + " Bienestar." + bonusNote,
+                MessageKey = nextState == GoodState.Common ? "game.resource.commonized" : "game.resource.publicized",
+                MessageArguments = new[]
+                {
+                    player.Name,
+                    tile.Id.ToString(CultureInfo.InvariantCulture),
+                    cost.EffectiveCost.ToString(CultureInfo.InvariantCulture),
+                    bonusMessageKey
+                },
                 State = next,
                 TileId = tile.Id,
                 NewTileState = nextState,
@@ -229,6 +244,8 @@ namespace Commonspoly.Core.Rules
             {
                 Success = true,
                 Message = "Decisión de pasar registrada.",
+                MessageKey = "game.resource.pass_registered",
+                MessageArguments = new string[0],
                 State = next,
                 TileId = tile == null ? (int?)null : tile.Id,
                 WellnessReward = wellnessReward,
