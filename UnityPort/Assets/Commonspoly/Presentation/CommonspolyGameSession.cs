@@ -73,13 +73,27 @@ namespace Commonspoly.Presentation
 
         private void Start()
         {
+            GameMode configuredMode = gameMode;
+            int configuredPlayerCount = playerCount;
+            int configuredHumanPlayerCount = -1;
+            DifficultyLevel configuredDifficulty = difficulty;
+            CommonspolyGameLaunchOptions launchOptions;
+            if (CommonspolyGameLaunchConfiguration.TryConsume(out launchOptions))
+            {
+                configuredMode = launchOptions.Mode;
+                configuredPlayerCount = launchOptions.PlayerCount;
+                configuredHumanPlayerCount = launchOptions.HumanPlayerCount;
+                configuredDifficulty = launchOptions.Difficulty;
+            }
+
             var config = new NewGameConfig
             {
                 Seed = randomSeed,
-                Mode = gameMode,
-                PlayerCount = playerCount,
+                Mode = configuredMode,
+                PlayerCount = configuredPlayerCount,
+                HumanPlayerCount = configuredHumanPlayerCount,
                 SpeculatorCount = speculatorCount,
-                Difficulty = difficulty,
+                Difficulty = configuredDifficulty,
                 Ruleset = ruleset
             };
 
