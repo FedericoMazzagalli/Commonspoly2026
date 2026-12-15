@@ -122,3 +122,10 @@ The localization resolver and extensible catalog registration are in place. Only
 - Participant control type distinguishes a human person from AI in the active-player and participant panels.
 - Good categories used in Agora decisions and remaining phase fallback labels now resolve through the locale catalog.
 - Spanish and English starter entries are provided. Dynamic result details remain authored by game rules and require a separate message-key/parameter migration; they are not assumed translated by this enum pass.
+
+
+## End-of-match details and participant indicators
+
+- The HUD now generates localized end-of-match explanations from the authoritative result category and current board state, covering collective victory, social draw and defeat with the remaining private-goods count. This avoids displaying the Core's Spanish-authored detail sentence when English is selected.
+- Compact participant indicators now use locale keys for wellbeing, legitimacy and reputation abbreviations.
+- Difficulty and ruleset enum values now have Spanish and English catalog entries. Gameplay result evaluation, counts, rulesets and difficulty behavior are unchanged.
