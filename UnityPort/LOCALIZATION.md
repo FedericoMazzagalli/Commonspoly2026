@@ -48,3 +48,9 @@ This is an extensible target list, not a claim that translations or fonts are al
 ## Current implementation boundary
 
 The localization resolver and extensible catalog registration are in place. Only the starter interface vocabulary is currently cataloged; the existing HUD and tutorial have not yet been fully migrated to localization keys. No additional language should be advertised as fully translated until its catalog and QA checklist are complete.
+
+## Board content localization status
+
+- Stable board tile codes are the translation identifiers; tile IDs, codes, rules and effects are not translated or modified.
+- English board display names are supplied for the full board catalog through `CommonspolyBoardText`. The resolver checks the active locale catalog first, so community and future language packs can add `board.<CODE>.name` entries without changing gameplay data.
+- Spanish remains the source fallback for locales without a reviewed translation. Board descriptions, card copy and rule/event prose are still pending full catalog migration; do not treat the board as fully localized yet.
