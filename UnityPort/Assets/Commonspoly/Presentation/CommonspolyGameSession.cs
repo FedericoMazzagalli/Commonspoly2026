@@ -303,6 +303,9 @@ namespace Commonspoly.Presentation
             _status = result.Message + " Dado: " + result.Movement.DiceValue +
                       " · destino: " + result.Movement.ToPosition + ".";
 
+            if (_board != null)
+                _board.PlayDiceRoll(result.Movement.DiceValue);
+
             if (result.Movement.EnteredAgora)
             {
                 ApplyTurnFlow(_rules.ResolveAgoraArrival(State));
