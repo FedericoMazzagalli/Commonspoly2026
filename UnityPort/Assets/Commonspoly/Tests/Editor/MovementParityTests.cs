@@ -1,5 +1,6 @@
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
+using Commonspoly.Presentation;
 using NUnit.Framework;
 
 namespace Commonspoly.Tests
@@ -34,6 +35,24 @@ namespace Commonspoly.Tests
             Assert.AreEqual(GamePhase.TileActionDecision, result.State.Phase);
             Assert.AreEqual(38, state.ActivePlayer.Position, "The source state must remain immutable.");
             Assert.AreEqual(before, state.ActivePlayer.Wellness);
+        }
+
+        [Test]
+        public void MovementOutcome_UsesStableKeyAndLocalizedDiceSummary()
+        {
+            var state = CreateState();
+            state.ActivePlayer.Position = 38;
+
+            var result = MovementRules.TryRollAndMove(state, 4);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.movement.roll.resolved", result.MessageKey);
+            CollectionAssert.AreEqual(new[] { "4", "2" }, result.MessageArguments);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual(
+                "Movement resolved; the tile effect and turn advancement are still pending. Die: 4 · destination: 2.",
+                CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message));
         }
 
         [Test]
