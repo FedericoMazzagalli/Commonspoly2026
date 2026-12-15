@@ -727,7 +727,7 @@ namespace Commonspoly.Presentation.Board
                     : crisis.AffectedGoodType.HasValue
                         ? CommonspolyEnvironmentalText.UiFormat("environment.affected_good", "Bien afectado: {0}.", "Affected good: {0}.", CommonspolyEnvironmentalText.Ui("good.type." + crisis.AffectedGoodType.Value, crisis.AffectedGoodType.Value, crisis.AffectedGoodType.Value))
                         : string.Empty;
-                var impact = severity + " · " + duration + " turnos restantes";
+                var impact = CommonspolyEnvironmentalText.UiFormat("environment.impact.remaining", "{0} · {1} turnos restantes", "{0} · {1} turns remaining", severity, duration);
                 if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
                 PlayCardReveal(CommonspolyEnvironmentalText.Ui("environment.collective_event", "ACONTECIMIENTO COLECTIVO", "COLLECTIVE EVENT"), CommonspolyEnvironmentalText.CrisisTitle(crisis),
                     CommonspolyEnvironmentalText.CrisisDescription(crisis), impact, true);
@@ -742,7 +742,7 @@ namespace Commonspoly.Presentation.Board
                 var remaining = Mathf.Max(0, crisis.TurnsRemaining);
                 var message = remaining == 1
                     ? CommonspolyEnvironmentalText.Ui("environment.crisis.last_turn", "ÚLTIMO TURNO DE CRISIS", "FINAL CRISIS TURN")
-                    : CommonspolyEnvironmentalText.Ui("environment.crisis.active", "CRISIS EN CURSO · ", "CRISIS ACTIVE · ") + remaining + CommonspolyEnvironmentalText.Ui("environment.turns", " TURNOS", " TURNS");
+                    : CommonspolyEnvironmentalText.UiFormat("environment.crisis.active", "CRISIS EN CURSO · {0} TURNOS", "CRISIS ACTIVE · {0} TURNS", remaining);
                 PlayEnvironmentalLifecycleCallout(message, CommonspolyEnvironmentalText.CrisisTitle(crisis),
                     CommonspolyEnvironmentalText.Ui("environment.crisis.active_description", "El efecto colectivo continúa activo.", "The collective effect remains active."), GetCrisisColor(crisis.Severity));
             }
@@ -768,7 +768,7 @@ namespace Commonspoly.Presentation.Board
                     : weather.Severity == DynamicWeatherSeverity.Beneficial
                         ? CommonspolyEnvironmentalText.Ui("environment.weather.beneficial", "FENÓMENO FAVORABLE", "BENEFICIAL WEATHER") : CommonspolyEnvironmentalText.Ui("environment.weather.notice", "AVISO METEOROLÓGICO", "WEATHER NOTICE");
                 var duration = Mathf.Max(0, weather.TurnsRemaining);
-                var impact = severity + " · " + duration + " turnos restantes";
+                var impact = CommonspolyEnvironmentalText.UiFormat("environment.impact.remaining", "{0} · {1} turnos restantes", "{0} · {1} turns remaining", severity, duration);
                 if (weather.AffectedTileNames != null && weather.AffectedTileNames.Count > 0)
                     impact += " · " + CommonspolyEnvironmentalText.UiFormat("environment.tiles", "Casillas: {0}", "Tiles: {0}", string.Join(", ", weather.AffectedTileNames.ToArray()));
                 else if (weather.AffectedGoodTypes != null && weather.AffectedGoodTypes.Count > 0)
@@ -788,7 +788,7 @@ namespace Commonspoly.Presentation.Board
                 var remaining = Mathf.Max(0, weather.TurnsRemaining);
                 var message = remaining == 1
                     ? CommonspolyEnvironmentalText.Ui("environment.weather.last_turn", "ÚLTIMO TURNO DE EVENTO CLIMÁTICO", "FINAL WEATHER EVENT TURN")
-                    : CommonspolyEnvironmentalText.Ui("environment.weather.active", "CLIMA EN CURSO · ", "WEATHER ACTIVE · ") + remaining + CommonspolyEnvironmentalText.Ui("environment.turns", " TURNOS", " TURNS");
+                    : CommonspolyEnvironmentalText.UiFormat("environment.weather.active", "CLIMA EN CURSO · {0} TURNOS", "WEATHER ACTIVE · {0} TURNS", remaining);
                 PlayEnvironmentalLifecycleCallout(message, CommonspolyEnvironmentalText.WeatherTitle(weather),
                     CommonspolyEnvironmentalText.Ui("environment.weather.active_description", "El efecto meteorológico continúa activo.", "The weather effect remains active."), GetWeatherColor(weather.Severity));
             }
