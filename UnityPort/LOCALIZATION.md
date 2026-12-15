@@ -136,3 +136,10 @@ The localization resolver and extensible catalog registration are in place. Only
 - Crisis and weather history details now use parameterized templates for event names and remaining turns rather than concatenating translated fragments.
 - Active crisis/weather plaques and affected-tile/good summaries use complete message templates, allowing translators to reorder words and values for their language.
 - Templates are formatted with the selected locale culture. These changes affect presentation only; event state, remaining-turn counters and affected targets are unchanged.
+
+
+## Online lobby and difficulty selector localization
+
+- The online lobby now routes public-room empty states, join actions, room-code labels, readiness changes, connection outcomes and action errors through localization keys.
+- Main menu and online lobby difficulty choices now display localized labels in Spanish and English while preserving the same internal difficulty enum values.
+- English difficulty labels are presentation-only; the selected mode continues to map to the original game rules.
