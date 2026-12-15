@@ -11,6 +11,8 @@ namespace Commonspoly.Core.Rules
         public bool Success;
         public string ErrorCode;
         public string Message;
+        public string MessageKey;
+        public string[] MessageArguments;
         public GameState State;
         public bool RequiresDetentionRescue;
         public List<SpeculatorActionRecord> Actions = new List<SpeculatorActionRecord>();
@@ -155,7 +157,13 @@ namespace Commonspoly.Core.Rules
                 Actions = actions,
                 Message = detentionOpened
                     ? "Turno de especuladores finalizado; se requiere decidir si rescatar a la persona detenida."
-                    : "Turno de especuladores finalizado; la ronda puede avanzar."
+                    : "Turno de especuladores finalizado; la ronda puede avanzar.",
+                MessageKey = detentionOpened
+                    ? "game.speculators.turn.rescue_pending" : "game.speculators.turn.round_ready",
+                MessageArguments = new[]
+                {
+                    actions.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }
             };
         }
 
