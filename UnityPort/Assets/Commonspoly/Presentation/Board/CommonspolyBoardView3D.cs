@@ -179,6 +179,7 @@ namespace Commonspoly.Presentation.Board
                     CreateSpeculatorToken(state, state.Speculators[i], i, previousState);
 
             CreateCenterDecoration(state.Tiles);
+            CreateEnvironmentalStatusPlaque(state);
             _lastState = state;
         }
 
@@ -1119,6 +1120,65 @@ namespace Commonspoly.Presentation.Board
             if (collider != null) Destroy(collider);
             platform.GetComponent<Renderer>().sharedMaterial =
                 GetMaterial("agora_platform", new Color(0.07f, 0.18f, 0.17f));
+        }
+
+        private void CreateEnvironmentalStatusPlaque(GameState state)
+        {
+            if (state == null) return;
+            var crisis = state.ActiveCrisis;
+            var weather = state.ActiveWeatherEvent;
+            if (crisis == null && weather == null) return;
+
+            var lines = new List<string>();
+            var statusColor = new Color(0.22f, 0.82f, 0.68f);
+            if (crisis != null)
+            {
+                var label = crisis.Severity == CrisisSeverity.Critical
+                    ? "CRISIS CRÍTICA"
+                    : crisis.Severity == CrisisSeverity.Opportunity
+                        ? "OPORTUNIDAD COLECTIVA" : "ALERTA COLECTIVA";
+                lines.Add(label + " · " + LimitCardText(crisis.Title, 30) +
+                    " · " + Mathf.Max(0, crisis.TurnsRemaining) + " turnos");
+                statusColor = GetCrisisColor(crisis.Severity);
+            }
+            if (weather != null)
+            {
+                var label = weather.Severity == DynamicWeatherSeverity.Hazard
+                    ? "CLIMA ADVERSO"
+                    : weather.Severity == DynamicWeatherSeverity.Beneficial
+                        ? "CLIMA FAVORABLE" : "AVISO CLIMÁTICO";
+                lines.Add(label + " · " + LimitCardText(weather.Title, 30) +
+                    " · " + Mathf.Max(0, weather.TurnsRemaining) + " turnos");
+                if (crisis == null) statusColor = GetWeatherColor(weather.Severity);
+            }
+
+            var plaque = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plaque.name = "Active Environmental Events";
+            plaque.transform.SetParent(_tileRoot, false);
+            plaque.transform.localPosition = new Vector3(0f, boardHeight + 0.58f, -0.05f);
+            plaque.transform.localScale = new Vector3(4.25f, 0.16f + lines.Count * 0.13f, 0.10f);
+            var collider = plaque.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var renderer = plaque.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetMaterial("environmental_status_plaque",
+                new Color(0.035f, 0.075f, 0.085f));
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            var textObject = new GameObject("Environmental Status Text");
+            textObject.transform.SetParent(plaque.transform, false);
+            textObject.transform.localPosition = new Vector3(-1.98f, 0f, -0.56f);
+            textObject.transform.localRotation = Quaternion.identity;
+            textObject.transform.localScale = Vector3.one * 0.10f;
+            var text = textObject.AddComponent<TextMesh>();
+            text.text = string.Join("\\n", lines.ToArray());
+            text.anchor = TextAnchor.MiddleLeft;
+            text.alignment = TextAlignment.Left;
+            text.fontSize = 40;
+            text.characterSize = 0.10f;
+            text.fontStyle = FontStyle.Bold;
+            text.color = statusColor;
+            text.richText = false;
         }
 
         private Material GetTileMaterial(BoardTile tile)
