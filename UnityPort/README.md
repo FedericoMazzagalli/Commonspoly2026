@@ -42,7 +42,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 5. En el menú del Editor, ejecutar **Commonspoly → Prototype → Create 3D Board Scene**. El generador crea también `Assets/Commonspoly/Settings/CommonspolyPanelSettings.asset` para la interfaz adaptable.
 6. Abrir `Assets/Scenes/CommonspolyPrototype.unity` si no queda abierta automáticamente y pulsar Play.
 
-El menú de prototipo genera la escena y registra la escena en Build Settings. El renderer usa geometría procedural temporal; no pretende ser el arte final.
+El menú de prototipo genera la escena y la agrega a Build Settings sin quitar otras escenas ya registradas. El generador online comparte la misma operación, así que podés tener ambas escenas disponibles para compilar. El renderer usa geometría procedural temporal; no pretende ser el arte final.
 
 ## Universal Render Pipeline
 
@@ -79,7 +79,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **317 casos NUnit declarados**, incluidos los 9 casos parametrizados y la cobertura de networking, ciclo de vida de salas y esquema Firestore. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
+La suite contiene actualmente **320 casos NUnit declarados**, incluidos los 9 casos parametrizados, la cobertura de networking, ciclo de vida de salas y esquema Firestore, y tres casos del registro de escenas para builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado.
 
 ## Multijugador online — base de integración
 
