@@ -47,6 +47,26 @@ namespace Commonspoly.Presentation
 
         public bool IsAvailable => _root != null;
 
+        private static string L(string key, string fallback)
+        {
+            return CommonspolyLocalization.Get(key, fallback);
+        }
+
+        private void OnEnable()
+        {
+            CommonspolyLocalization.LocaleChanged += OnLocaleChanged;
+        }
+
+        private void OnDisable()
+        {
+            CommonspolyLocalization.LocaleChanged -= OnLocaleChanged;
+        }
+
+        private void OnLocaleChanged()
+        {
+            if (_session != null) Render();
+        }
+
         public void Initialize(CommonspolyGameSession session)
         {
             _session = session;
@@ -298,12 +318,12 @@ namespace Commonspoly.Presentation
             metrics.style.flexDirection = FlexDirection.Row;
             metrics.style.flexGrow = 1;
             metrics.style.justifyContent = Justify.SpaceAround;
-            metrics.Add(MakeMetric("RONDA", state.Round + " / 20"));
+            metrics.Add(MakeMetric(L("hud.round", "RONDA"), state.Round + " / 20"));
             if (!_compactLayout)
             {
-                metrics.Add(MakeMetric("MODO", state.Mode.ToString()));
-                metrics.Add(MakeMetric("DIFICULTAD", state.Difficulty.ToString()));
-                metrics.Add(MakeMetric("REGLAS", state.Ruleset.ToString()));
+                metrics.Add(MakeMetric(L("hud.mode", "MODO"), state.Mode.ToString()));
+                metrics.Add(MakeMetric(L("hud.difficulty", "DIFICULTAD"), state.Difficulty.ToString()));
+                metrics.Add(MakeMetric(L("hud.rules", "REGLAS"), state.Ruleset.ToString()));
             }
             header.Add(metrics);
 
@@ -312,7 +332,7 @@ namespace Commonspoly.Presentation
                 var active = state.ActivePlayer == null ? "—" : state.ActivePlayer.Name;
                 var turn = new VisualElement();
                 turn.style.width = new Length(22, LengthUnit.Percent);
-                turn.Add(MakeLabel("TURNO ACTUAL", 10, true, MutedColor));
+                turn.Add(MakeLabel(L("hud.current_turn", "TURNO ACTUAL"), 10, true, MutedColor));
                 turn.Add(MakeLabel(active, 15, true, TextColor));
                 header.Add(turn);
             }
@@ -324,11 +344,11 @@ namespace Commonspoly.Presentation
             atmosphere.style.right = _compactLayout ? 14 : 180;
             header.Add(atmosphere);
 
-            var historyButton = MakeButton("HISTORIAL", ToggleHistory, false);
+            var historyButton = MakeButton(L("hud.history", "HISTORIAL"), ToggleHistory, false);
             historyButton.name = "CommonspolyHistoryButton";
             historyButton.style.minHeight = 34;
             header.Add(historyButton);
-            var tutorialButton = MakeButton("AYUDA", ToggleTutorial, false);
+            var tutorialButton = MakeButton(L("hud.help", "AYUDA"), ToggleTutorial, false);
             tutorialButton.name = "CommonspolyTutorialButton";
             tutorialButton.style.minHeight = 34;
             header.Add(tutorialButton);
@@ -494,7 +514,7 @@ namespace Commonspoly.Presentation
             overlay.style.borderBottomColor = AccentColor;
             overlay.style.borderLeftColor = AccentColor;
             overlay.style.borderRightColor = AccentColor;
-            overlay.Add(MakeLabel("GUÍA DE JUEGO · " + (page + 1) + " / " + TutorialTitles.Length,
+            overlay.Add(MakeLabel(L("hud.guide", "GUÍA DE JUEGO") + " · " + (page + 1) + " / " + TutorialTitles.Length,
                 10, true, MutedColor));
             overlay.Add(MakeLabel(TutorialTitles[page], 20, true, AccentColor));
             var body = MakeLabel(TutorialBodies[page], 13, false, TextColor);
@@ -505,8 +525,8 @@ namespace Commonspoly.Presentation
             navigation.style.flexDirection = FlexDirection.Row;
             navigation.style.justifyContent = Justify.SpaceBetween;
             navigation.style.alignItems = Align.Center;
-            navigation.Add(MakeButton("← ANTERIOR", () => ChangeTutorialPage(-1), false, page > 0));
-            navigation.Add(MakeButton("SIGUIENTE →", () => ChangeTutorialPage(1), true,
+            navigation.Add(MakeButton(L("hud.previous", "← ANTERIOR"), () => ChangeTutorialPage(-1), false, page > 0));
+            navigation.Add(MakeButton(L("hud.next", "SIGUIENTE →"), () => ChangeTutorialPage(1), true,
                 page < TutorialTitles.Length - 1));
             overlay.Add(navigation);
             overlay.Add(MakeButton("CERRAR AYUDA", ToggleTutorial, false));
@@ -540,8 +560,8 @@ namespace Commonspoly.Presentation
             overlay.style.borderBottomColor = AccentColor;
             overlay.style.borderLeftColor = AccentColor;
             overlay.style.borderRightColor = AccentColor;
-            overlay.Add(MakeLabel("HISTORIAL DE ACONTECIMIENTOS", 18, true, AccentColor));
-            overlay.Add(MakeLabel("Registro de esta partida · hasta " + MaxHistoryEntries + " entradas recientes.",
+            overlay.Add(MakeLabel(L("hud.history.title", "HISTORIAL DE ACONTECIMIENTOS"), 18, true, AccentColor));
+            overlay.Add(MakeLabel(CommonspolyLocalization.Format("hud.history.description", "Registro de esta partida · hasta {0} entradas recientes.", MaxHistoryEntries),
                 10, false, MutedColor));
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.style.flexGrow = 1;
@@ -555,9 +575,9 @@ namespace Commonspoly.Presentation
                 scroll.Add(card);
             }
             if (_eventHistory.Count == 0)
-                scroll.Add(MakeLabel("Todavía no se registraron acontecimientos.", 12, false, MutedColor));
+                scroll.Add(MakeLabel(L("hud.history.empty", "Todavía no se registraron acontecimientos."), 12, false, MutedColor));
             overlay.Add(scroll);
-            overlay.Add(MakeButton("CERRAR HISTORIAL", ToggleHistory, true));
+            overlay.Add(MakeButton(L("hud.history.close", "CERRAR HISTORIAL"), ToggleHistory, true));
             _root.Add(overlay);
         }
 
@@ -593,10 +613,10 @@ namespace Commonspoly.Presentation
             overlay.style.borderRightColor = AccentColor;
             overlay.style.alignItems = Align.Center;
             overlay.style.justifyContent = Justify.Center;
-            overlay.Add(MakeLabel("PARTIDA EN PAUSA", 22, true, AccentColor));
-            overlay.Add(MakeLabel("La partida y las decisiones locales están detenidas.", 12, false, TextColor));
-            overlay.Add(MakeButton("CONTINUAR", TogglePauseMenu, true));
-            overlay.Add(MakeButton("VOLVER AL MENÚ PRINCIPAL", ReturnToMainMenu, false));
+            overlay.Add(MakeLabel(L("hud.pause.title", "PARTIDA EN PAUSA"), 22, true, AccentColor));
+            overlay.Add(MakeLabel(L("hud.pause.description", "La partida y las decisiones locales están detenidas."), 12, false, TextColor));
+            overlay.Add(MakeButton(L("hud.resume", "CONTINUAR"), TogglePauseMenu, true));
+            overlay.Add(MakeButton(L("hud.main_menu", "VOLVER AL MENÚ PRINCIPAL"), ReturnToMainMenu, false));
             _root.Add(overlay);
         }
 
@@ -956,7 +976,7 @@ namespace Commonspoly.Presentation
             overlay.Add(MakeLabel("PARTIDA FINALIZADA", 14, true, TextColor));
             overlay.Add(MakeLabel(state.Result.ToString(), 22, true, TextColor));
             overlay.Add(MakeLabel(state.ResultDetails ?? string.Empty, 12, false, MutedColor));
-            overlay.Add(MakeButton("VOLVER AL MENÚ PRINCIPAL", ReturnToMainMenu, true));
+            overlay.Add(MakeButton(L("hud.main_menu", "VOLVER AL MENÚ PRINCIPAL"), ReturnToMainMenu, true));
             _root.Add(overlay);
         }
 
