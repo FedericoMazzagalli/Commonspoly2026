@@ -138,19 +138,15 @@ namespace Commonspoly.Presentation.Board
             surface.transform.localScale = new Vector3(
                 tileWidth, boardHeight * 0.90f, tileDepth);
 
-            if (!generateColliders)
-            {
-                var collider = surface.GetComponent<Collider>();
-                if (collider != null) Destroy(collider);
-            }
-
             var surfaceCollider = surface.GetComponent<Collider>();
             if (surfaceCollider != null)
             {
                 if (generateColliders)
                     _tileByCollider[surfaceCollider] = tile;
-                else
+                else if (Application.isPlaying)
                     Destroy(surfaceCollider);
+                else
+                    DestroyImmediate(surfaceCollider);
             }
 
             var renderer = surface.GetComponent<Renderer>();
