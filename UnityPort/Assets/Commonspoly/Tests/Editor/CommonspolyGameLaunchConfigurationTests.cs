@@ -112,6 +112,12 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void MainMenu_RejectsUnknownGameModeSceneRoute()
+        {
+            Assert.IsNull(CommonspolyMainMenuView.ResolveScenePath((GameMode)999));
+        }
+
+        [Test]
         public void MainMenu_MapsSoloAndLocalToGameplayAndOnlineToLobby()
         {
             Assert.AreEqual(
