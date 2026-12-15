@@ -979,7 +979,7 @@ namespace Commonspoly.Presentation
             _mobileTabs.style.bottom = 10;
             _mobileTabs.style.height = 48;
             _mobileTabs.style.flexDirection = FlexDirection.Row;
-            _mobileTabs.style.backgroundColor = PanelColor;
+            _mobileTabs.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             _mobileTabs.style.paddingLeft = 4;
             _mobileTabs.style.paddingRight = 4;
             _mobileTabs.style.paddingTop = 4;
