@@ -6,6 +6,15 @@ namespace Commonspoly.Presentation
     /// <summary>Presentation-only translations for dynamic crisis and weather events.</summary>
     public static class CommonspolyEnvironmentalText
     {
+        /// <summary>Localizes short presentation labels while preserving catalog overrides.</summary>
+        public static string Ui(string key, string spanish, string english)
+        {
+            var localized = CommonspolyLocalization.Get(key, null);
+            if (!string.IsNullOrEmpty(localized) && localized != key) return localized;
+            return CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase)
+                ? english ?? spanish ?? string.Empty : spanish ?? string.Empty;
+        }
+
         public static string CrisisTitle(UnexpectedCrisisEvent value)
         {
             if (value == null) return string.Empty;
