@@ -15,6 +15,13 @@ namespace Commonspoly.Presentation
                 ? english ?? spanish ?? string.Empty : spanish ?? string.Empty;
         }
 
+        /// <summary>Formats a localized presentation template with the active locale culture.</summary>
+        public static string UiFormat(string key, string spanish, string english, params object[] values)
+        {
+            var template = Ui(key, spanish, english);
+            return string.Format(CommonspolyLocalization.CultureInfoForCurrentLocale(), template, values);
+        }
+
         public static string CrisisTitle(UnexpectedCrisisEvent value)
         {
             if (value == null) return string.Empty;
