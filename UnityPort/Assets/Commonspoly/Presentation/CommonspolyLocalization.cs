@@ -118,7 +118,11 @@ namespace Commonspoly.Presentation
         {
             if (string.IsNullOrWhiteSpace(cardId) || string.IsNullOrWhiteSpace(field))
                 return sourceText ?? string.Empty;
-            return Get("card." + cardId + "." + field, sourceText);
+            var catalogValue = Get("card." + cardId + "." + field, sourceText);
+            if (!string.Equals(catalogValue, sourceText, StringComparison.Ordinal))
+                return catalogValue;
+            return CommonspolyCardText.Get(cardId, field, sourceText,
+                CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase));
         }
 
         public static CultureInfo CultureInfoForCurrentLocale()
