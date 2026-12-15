@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
@@ -37,6 +38,10 @@ namespace Commonspoly.Presentation
         private int _gamepadSelection = -1;
         private Vector2 _lastGamepadDirection;
         private float _nextGamepadRepeatTime;
+        private readonly List<string> _eventHistory = new List<string>();
+        private GameState _historySnapshot;
+        private bool _historyVisible;
+        private const int MaxHistoryEntries = 100;
 
         public bool IsAvailable => _root != null;
 
@@ -117,6 +122,7 @@ namespace Commonspoly.Presentation
 
             var state = _session.State;
             if (state == null) return;
+            CaptureEventHistory(state);
 
             _compactLayout = Screen.width < 900 || Screen.width < Screen.height;
             _root.Clear();
@@ -130,6 +136,7 @@ namespace Commonspoly.Presentation
             if (state.Phase == GamePhase.GameOver)
             {
                 BuildGameOver(state);
+                if (_historyVisible) BuildHistoryOverlay();
                 BuildCameraHint();
                 CacheNavigableButtons();
                 return;
@@ -156,6 +163,7 @@ namespace Commonspoly.Presentation
 
             BuildCameraHint();
             if (_pauseMenuVisible) BuildPauseOverlay();
+            if (_historyVisible) BuildHistoryOverlay();
             CacheNavigableButtons();
         }
 
@@ -312,6 +320,11 @@ namespace Commonspoly.Presentation
             atmosphere.style.right = _compactLayout ? 14 : 180;
             header.Add(atmosphere);
 
+            var historyButton = MakeButton("HISTORIAL", ToggleHistory, false);
+            historyButton.name = "CommonspolyHistoryButton";
+            historyButton.style.minHeight = 34;
+            header.Add(historyButton);
+
             if (state.Mode != GameMode.OnlineMultiplayer && state.Phase != GamePhase.GameOver)
             {
                 var pauseButton = MakeButton("Ⅱ", TogglePauseMenu, false);
@@ -331,6 +344,137 @@ namespace Commonspoly.Presentation
             }
 
             _root.Add(header);
+        }
+
+        private void CaptureEventHistory(GameState state)
+        {
+            if (state == null) return;
+            if (_historySnapshot == null)
+            {
+                _historySnapshot = state.DeepClone();
+                AddHistoryEntry("PARTIDA INICIADA", "Comienza la ronda " + state.Round + ".");
+                return;
+            }
+
+            if (_historySnapshot.Tiles != null && state.Tiles != null)
+            {
+                foreach (var tile in state.Tiles)
+                {
+                    var previous = _historySnapshot.Tiles.FirstOrDefault(item => item.Id == tile.Id);
+                    if (previous == null || previous.State == tile.State) continue;
+                    AddHistoryEntry("TRANSFORMACIÓN DE BIEN",
+                        tile.DisplayName + " · " + GoodStateLabel(previous.State) + " → " + GoodStateLabel(tile.State) + ".");
+                }
+            }
+
+            var oldCrisis = _historySnapshot.ActiveCrisis;
+            var newCrisis = state.ActiveCrisis;
+            if (!SameEnvironmentalEvent(oldCrisis == null ? null : oldCrisis.Title,
+                    newCrisis == null ? null : newCrisis.Title))
+            {
+                if (oldCrisis != null)
+                    AddHistoryEntry("FIN DE CRISIS", oldCrisis.Title + " · acontecimiento finalizado o reemplazado.");
+                if (newCrisis != null)
+                    AddHistoryEntry("NUEVA CRISIS", newCrisis.Title + " · " + newCrisis.TurnsRemaining + " turnos restantes.");
+            }
+            else if (newCrisis != null && oldCrisis != null && newCrisis.TurnsRemaining != oldCrisis.TurnsRemaining)
+            {
+                AddHistoryEntry("ACTUALIZACIÓN DE CRISIS", newCrisis.Title + " · " + newCrisis.TurnsRemaining + " turnos restantes.");
+            }
+
+            var oldWeather = _historySnapshot.ActiveWeatherEvent;
+            var newWeather = state.ActiveWeatherEvent;
+            if (!SameEnvironmentalEvent(oldWeather == null ? null : oldWeather.Title,
+                    newWeather == null ? null : newWeather.Title))
+            {
+                if (oldWeather != null)
+                    AddHistoryEntry("FIN DE EVENTO CLIMÁTICO", oldWeather.Title + " · acontecimiento finalizado o reemplazado.");
+                if (newWeather != null)
+                    AddHistoryEntry("NUEVO EVENTO CLIMÁTICO", newWeather.Title + " · " + newWeather.TurnsRemaining + " turnos restantes.");
+            }
+            else if (newWeather != null && oldWeather != null && newWeather.TurnsRemaining != oldWeather.TurnsRemaining)
+            {
+                AddHistoryEntry("ACTUALIZACIÓN CLIMÁTICA", newWeather.Title + " · " + newWeather.TurnsRemaining + " turnos restantes.");
+            }
+
+            if (_historySnapshot.Round != state.Round)
+                AddHistoryEntry("NUEVA RONDA", "La partida avanza a la ronda " + state.Round + " / 20.");
+            if (_historySnapshot.Phase != GamePhase.GameOver && state.Phase == GamePhase.GameOver)
+                AddHistoryEntry("PARTIDA FINALIZADA", state.Result + " · " + (state.ResultDetails ?? string.Empty));
+
+            _historySnapshot = state.DeepClone();
+        }
+
+        private void AddHistoryEntry(string heading, string details)
+        {
+            _eventHistory.Insert(0, "R" + (_session != null && _session.State != null ? _session.State.Round : 1) +
+                " · " + heading + "\n" + details);
+            if (_eventHistory.Count > MaxHistoryEntries)
+                _eventHistory.RemoveRange(MaxHistoryEntries, _eventHistory.Count - MaxHistoryEntries);
+        }
+
+        private static bool SameEnvironmentalEvent(string left, string right)
+        {
+            return string.Equals(left ?? string.Empty, right ?? string.Empty, StringComparison.Ordinal);
+        }
+
+        private static string GoodStateLabel(GoodState state)
+        {
+            switch (state)
+            {
+                case GoodState.Private: return "PRIVADO";
+                case GoodState.Public: return "PÚBLICO";
+                case GoodState.Common: return "COMÚN";
+                default: return state.ToString().ToUpperInvariant();
+            }
+        }
+
+        private void ToggleHistory()
+        {
+            _historyVisible = !_historyVisible;
+            Render();
+        }
+
+        private void BuildHistoryOverlay()
+        {
+            var overlay = new VisualElement { name = "CommonspolyEventHistory" };
+            overlay.style.position = Position.Absolute;
+            overlay.style.left = new Length(_compactLayout ? 5 : 24, LengthUnit.Percent);
+            overlay.style.right = new Length(_compactLayout ? 5 : 24, LengthUnit.Percent);
+            overlay.style.top = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
+            overlay.style.bottom = new Length(_compactLayout ? 12 : 16, LengthUnit.Percent);
+            overlay.style.backgroundColor = PanelColor;
+            overlay.style.paddingLeft = 18;
+            overlay.style.paddingRight = 18;
+            overlay.style.paddingTop = 16;
+            overlay.style.paddingBottom = 16;
+            overlay.style.borderTopWidth = 2;
+            overlay.style.borderBottomWidth = 2;
+            overlay.style.borderLeftWidth = 2;
+            overlay.style.borderRightWidth = 2;
+            overlay.style.borderTopColor = AccentColor;
+            overlay.style.borderBottomColor = AccentColor;
+            overlay.style.borderLeftColor = AccentColor;
+            overlay.style.borderRightColor = AccentColor;
+            overlay.Add(MakeLabel("HISTORIAL DE ACONTECIMIENTOS", 18, true, AccentColor));
+            overlay.Add(MakeLabel("Registro de esta partida · hasta " + MaxHistoryEntries + " entradas recientes.",
+                10, false, MutedColor));
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.style.flexGrow = 1;
+            scroll.style.marginTop = 8;
+            foreach (var entry in _eventHistory)
+            {
+                var card = MakeCard();
+                foreach (var line in entry.Split('\n'))
+                    card.Add(MakeLabel(line, 11, line.StartsWith("R", StringComparison.Ordinal),
+                        line.StartsWith("R", StringComparison.Ordinal) ? AccentColor : TextColor));
+                scroll.Add(card);
+            }
+            if (_eventHistory.Count == 0)
+                scroll.Add(MakeLabel("Todavía no se registraron acontecimientos.", 12, false, MutedColor));
+            overlay.Add(scroll);
+            overlay.Add(MakeButton("CERRAR HISTORIAL", ToggleHistory, true));
+            _root.Add(overlay);
         }
 
         private void TogglePauseMenu()
