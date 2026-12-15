@@ -37,6 +37,7 @@ namespace Commonspoly.Presentation.Board
         private Transform _tileRoot;
         private Transform _tokenRoot;
         private Transform _speculatorRoot;
+        private Transform _effectRoot;
         private GameState _lastState;
 
         private void Update()
@@ -147,6 +148,7 @@ namespace Commonspoly.Presentation.Board
             foreach (var tile in state.Tiles)
                 CreateTile(tile);
 
+            RenderGoodStateChanges(state, previousState);
             UpdateCameraBoardBounds(state.Tiles);
             UpdateCameraPlayerFollow(state);
 
@@ -171,7 +173,7 @@ namespace Commonspoly.Presentation.Board
 
             if (state.Speculators != null)
                 for (var i = 0; i < state.Speculators.Count; i++)
-                    CreateSpeculatorToken(state, state.Speculators[i], i);
+                    CreateSpeculatorToken(state, state.Speculators[i], i, previousState);
 
             CreateCenterDecoration(state.Tiles);
             _lastState = state;
@@ -271,6 +273,12 @@ namespace Commonspoly.Presentation.Board
                 var root = new GameObject("Speculator Tokens");
                 root.transform.SetParent(transform, false);
                 _speculatorRoot = root.transform;
+            }
+            if (_effectRoot == null)
+            {
+                var root = new GameObject("Board Effects");
+                root.transform.SetParent(transform, false);
+                _effectRoot = root.transform;
             }
         }
 
@@ -444,6 +452,8 @@ namespace Commonspoly.Presentation.Board
                         startPosition = new Vector3(
                             previousTile.X, boardHeight * 0.5f + 0.015f, previousTile.Z) + offset;
                         shouldAnimate = true;
+                        SpawnBoardPulse(targetPosition, playerColorForEffect: ParseColor(player.Color, Color.cyan),
+                            radius: tokenRadius * 0.82f);
                     }
                 }
             }
@@ -493,7 +503,8 @@ namespace Commonspoly.Presentation.Board
             }
         }
 
-        private void CreateSpeculatorToken(GameState state, SpeculatorState speculator, int speculatorIndex)
+        private void CreateSpeculatorToken(
+            GameState state, SpeculatorState speculator, int speculatorIndex, GameState previousState)
         {
             var tile = state.Tiles.Find(t => t.Id == speculator.Position);
             if (tile == null) return;
@@ -501,6 +512,24 @@ namespace Commonspoly.Presentation.Board
             var angle = (speculatorIndex + 0.5f) * Mathf.PI * 2f /
                         Mathf.Max(1, state.Speculators.Count);
             var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.78f;
+            var targetPosition = new Vector3(
+                tile.X, boardHeight * 0.485f + 0.002f, tile.Z) + offset;
+            var startPosition = targetPosition;
+            var shouldAnimate = false;
+            if (previousState != null && previousState.Speculators != null)
+            {
+                var previousSpeculator = previousState.Speculators.Find(item => item.Id == speculator.Id);
+                if (previousSpeculator != null && previousSpeculator.Position != speculator.Position)
+                {
+                    var previousTile = previousState.Tiles.Find(item => item.Id == previousSpeculator.Position);
+                    if (previousTile != null)
+                    {
+                        startPosition = new Vector3(
+                            previousTile.X, boardHeight * 0.5f + 0.015f, previousTile.Z) + offset;
+                        shouldAnimate = true;
+                    }
+                }
+            }
 
             var fallback = speculatorIndex % 2 == 0
                 ? new Color(0.88f, 0.20f, 0.12f)
@@ -512,8 +541,7 @@ namespace Commonspoly.Presentation.Board
 
             var token = new GameObject("Speculator_" + speculator.Id);
             token.transform.SetParent(_speculatorRoot, false);
-            token.transform.localPosition = new Vector3(
-                tile.X, boardHeight * 0.485f + 0.002f, tile.Z) + offset;
+            token.transform.localPosition = startPosition;
 
             var visualRoot = new GameObject("Speculator_Visual").transform;
             visualRoot.SetParent(token.transform, false);
@@ -547,6 +575,51 @@ namespace Commonspoly.Presentation.Board
             CreateTokenPart(visualRoot, PrimitiveType.Cube, "Speculator_Shoulder_Right",
                 new Vector3(0.19f, 0.43f, 0f),
                 new Vector3(0.10f, 0.11f, 0.12f), accentMaterial, true);
+
+            if (shouldAnimate)
+            {
+                var motion = token.AddComponent<CommonspolyTokenMotion>();
+                motion.Play(targetPosition, tokenMoveDuration * 1.12f, tokenMoveArcHeight * 0.72f);
+                SpawnBoardPulse(targetPosition, visualColor, 0.48f);
+            }
+        }
+
+        private void RenderGoodStateChanges(GameState state, GameState previousState)
+        {
+            if (previousState == null || previousState.Tiles == null || state.Tiles == null) return;
+            foreach (var tile in state.Tiles)
+            {
+                var previousTile = previousState.Tiles.Find(candidate => candidate.Id == tile.Id);
+                if (previousTile == null || previousTile.State == tile.State) continue;
+
+                var color = tile.State == GoodState.Common
+                    ? new Color(0.18f, 0.92f, 0.66f)
+                    : tile.State == GoodState.Public
+                        ? new Color(0.38f, 0.72f, 1f)
+                        : new Color(1f, 0.56f, 0.24f);
+                SpawnBoardPulse(
+                    new Vector3(tile.X, boardHeight * 0.5f + 0.025f, tile.Z),
+                    color, Mathf.Max(tile.Width, tile.Depth) * 0.42f);
+            }
+        }
+
+        private void SpawnBoardPulse(Vector3 localPosition, Color color, float radius)
+        {
+            if (!Application.isPlaying || _effectRoot == null) return;
+            var pulse = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pulse.name = "Transient Board Pulse";
+            pulse.transform.SetParent(_effectRoot, false);
+            pulse.transform.localPosition = localPosition;
+            pulse.transform.localScale = new Vector3(0.12f, 0.012f, 0.12f);
+            var collider = pulse.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var renderer = pulse.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetMaterial(
+                "effect_pulse_" + ColorUtility.ToHtmlStringRGB(color), color);
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var animation = pulse.AddComponent<CommonspolyBoardPulseEffect>();
+            animation.Play(Mathf.Max(0.22f, radius * 0.30f), Mathf.Max(0.45f, radius * 2f));
         }
 
         private static void CreateTokenPart(
