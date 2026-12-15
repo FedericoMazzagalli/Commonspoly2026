@@ -209,7 +209,7 @@ namespace Commonspoly.Presentation
             account.Add(_characterField);
 
             _difficultyField = new DropdownField(L("lobby.difficulty", "Dificultad"),
-                new List<string> { "En transición", "Comúnlandia", "Mad Max" }, 0);
+                new List<string> { L("menu.difficulty.value.transition", "En transición"), L("menu.difficulty.value.commonland", "Comúnlandia"), L("menu.difficulty.value.madmax", "Mad Max") }, 0);
             _difficultyField.index = defaultDifficulty == "COMUNLANDIA" ? 1 :
                 defaultDifficulty == "MAD_MAX" ? 2 : 0;
             account.Add(_difficultyField);
@@ -592,7 +592,7 @@ namespace Commonspoly.Presentation
 
         private static string DifficultyValue(string label)
         {
-            if (label == "Comúnlandia") return "COMUNLANDIA";
+            if (label == "Comúnlandia" || label == "Commonland") return "COMUNLANDIA";
             if (label == "Mad Max") return "MAD_MAX";
             return "EN_TRANSICION";
         }
