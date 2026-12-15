@@ -397,32 +397,32 @@ namespace Commonspoly.Presentation
 
             var oldCrisis = _historySnapshot.ActiveCrisis;
             var newCrisis = state.ActiveCrisis;
-            if (!SameEnvironmentalEvent(oldCrisis == null ? null : oldCrisis.Title,
-                    newCrisis == null ? null : newCrisis.Title))
+            if (!SameEnvironmentalEvent(oldCrisis == null ? null : CommonspolyEnvironmentalText.CrisisTitle(oldCrisis),
+                    newCrisis == null ? null : CommonspolyEnvironmentalText.CrisisTitle(newCrisis)))
             {
                 if (oldCrisis != null)
-                    AddHistoryEntry("FIN DE CRISIS", oldCrisis.Title + " · acontecimiento finalizado o reemplazado.");
+                    AddHistoryEntry("FIN DE CRISIS", CommonspolyEnvironmentalText.CrisisTitle(oldCrisis) + " · acontecimiento finalizado o reemplazado.");
                 if (newCrisis != null)
-                    AddHistoryEntry("NUEVA CRISIS", newCrisis.Title + " · " + newCrisis.TurnsRemaining + " turnos restantes.");
+                    AddHistoryEntry("NUEVA CRISIS", CommonspolyEnvironmentalText.CrisisTitle(newCrisis) + " · " + newCrisis.TurnsRemaining + " turnos restantes.");
             }
             else if (newCrisis != null && oldCrisis != null && newCrisis.TurnsRemaining != oldCrisis.TurnsRemaining)
             {
-                AddHistoryEntry("ACTUALIZACIÓN DE CRISIS", newCrisis.Title + " · " + newCrisis.TurnsRemaining + " turnos restantes.");
+                AddHistoryEntry("ACTUALIZACIÓN DE CRISIS", CommonspolyEnvironmentalText.CrisisTitle(newCrisis) + " · " + newCrisis.TurnsRemaining + " turnos restantes.");
             }
 
             var oldWeather = _historySnapshot.ActiveWeatherEvent;
             var newWeather = state.ActiveWeatherEvent;
-            if (!SameEnvironmentalEvent(oldWeather == null ? null : oldWeather.Title,
-                    newWeather == null ? null : newWeather.Title))
+            if (!SameEnvironmentalEvent(oldWeather == null ? null : CommonspolyEnvironmentalText.WeatherTitle(oldWeather),
+                    newWeather == null ? null : CommonspolyEnvironmentalText.WeatherTitle(newWeather)))
             {
                 if (oldWeather != null)
-                    AddHistoryEntry("FIN DE EVENTO CLIMÁTICO", oldWeather.Title + " · acontecimiento finalizado o reemplazado.");
+                    AddHistoryEntry("FIN DE EVENTO CLIMÁTICO", CommonspolyEnvironmentalText.WeatherTitle(oldWeather) + " · acontecimiento finalizado o reemplazado.");
                 if (newWeather != null)
-                    AddHistoryEntry("NUEVO EVENTO CLIMÁTICO", newWeather.Title + " · " + newWeather.TurnsRemaining + " turnos restantes.");
+                    AddHistoryEntry("NUEVO EVENTO CLIMÁTICO", CommonspolyEnvironmentalText.WeatherTitle(newWeather) + " · " + newWeather.TurnsRemaining + " turnos restantes.");
             }
             else if (newWeather != null && oldWeather != null && newWeather.TurnsRemaining != oldWeather.TurnsRemaining)
             {
-                AddHistoryEntry("ACTUALIZACIÓN CLIMÁTICA", newWeather.Title + " · " + newWeather.TurnsRemaining + " turnos restantes.");
+                AddHistoryEntry("ACTUALIZACIÓN CLIMÁTICA", CommonspolyEnvironmentalText.WeatherTitle(newWeather) + " · " + newWeather.TurnsRemaining + " turnos restantes.");
             }
 
             if (_historySnapshot.Round != state.Round)
@@ -1150,10 +1150,10 @@ namespace Commonspoly.Presentation
         private static string GetAtmosphereSummary(GameState state)
         {
             if (state.ActiveCrisis != null)
-                return "CRISIS · " + state.ActiveCrisis.Title + " · " +
+                return "CRISIS · " + CommonspolyEnvironmentalText.CrisisTitle(state.ActiveCrisis) + " · " +
                        state.ActiveCrisis.TurnsRemaining + " turnos";
             if (state.ActiveWeatherEvent != null)
-                return "CLIMA · " + state.ActiveWeatherEvent.Title + " · " +
+                return "CLIMA · " + CommonspolyEnvironmentalText.WeatherTitle(state.ActiveWeatherEvent) + " · " +
                        state.ActiveWeatherEvent.TurnsRemaining + " turnos";
 
             var weather = WeatherRules.ResolveWeather(state);
