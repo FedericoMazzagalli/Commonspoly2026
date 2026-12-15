@@ -77,6 +77,10 @@ namespace Commonspoly.Tests
                 CommonspolyLocalization.Get("action.your_turn.description"));
             Assert.AreEqual("CRISIS · {0} · {1} turnos", CommonspolyLocalization.Get("hud.atmosphere.crisis"));
             Assert.AreEqual("PARTIDA FINALIZADA", CommonspolyLocalization.Get("hud.phase.game_over"));
+            Assert.AreEqual("Ocupación ", CommonspolyLocalization.Get("hud.stats.occupy"));
+            Assert.AreEqual("Regeneración ", CommonspolyLocalization.Get("hud.stats.regenerate"));
+            Assert.AreEqual("Públicos ", CommonspolyLocalization.Get("hud.public"));
+            Assert.AreEqual(" bienes. Elegidos: ", CommonspolyLocalization.Get("action.tragedy.selected"));
 
             CommonspolyLocalization.SetLocale("en", false);
             Assert.AreEqual("COOPERATIVE GAME", CommonspolyLocalization.Get("hud.cooperative_game"));
