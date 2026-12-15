@@ -171,6 +171,8 @@ namespace Commonspoly.Presentation.Board
                 for (var i = 0; i < state.Players.Count; i++)
                     CreatePlayerToken(state, state.Players[i], i, previousState);
 
+            RenderPlayerStatChanges(state, previousState);
+
             if (state.Speculators != null)
                 for (var i = 0; i < state.Speculators.Count; i++)
                     CreateSpeculatorToken(state, state.Speculators[i], i, previousState);
@@ -583,6 +585,89 @@ namespace Commonspoly.Presentation.Board
                 motion.Play(targetPosition, tokenMoveDuration * 1.12f, tokenMoveArcHeight * 0.72f);
                 SpawnBoardPulse(targetPosition, visualColor, 0.48f);
             }
+        }
+
+        private void RenderPlayerStatChanges(GameState state, GameState previousState)
+        {
+            if (previousState == null || previousState.Players == null ||
+                state.Players == null || state.Tiles == null) return;
+
+            foreach (var player in state.Players)
+            {
+                var previousPlayer = previousState.Players.Find(candidate => candidate.Id == player.Id);
+                if (previousPlayer == null) continue;
+
+                var wellnessDelta = player.Wellness - previousPlayer.Wellness;
+                var legitimacyDelta = player.Legitimacy - previousPlayer.Legitimacy;
+                var reputationDelta = player.NeighborhoodReputation - previousPlayer.NeighborhoodReputation;
+                if (wellnessDelta == 0 && legitimacyDelta == 0 && reputationDelta == 0) continue;
+
+                var tile = state.Tiles.Find(candidate => candidate.Id == player.Position);
+                if (tile == null) continue;
+
+                var basePosition = new Vector3(
+                    tile.X, boardHeight + tokenHeight + 0.24f, tile.Z);
+                var line = 0;
+                if (wellnessDelta != 0)
+                {
+                    PlayPlayerStatCallout(basePosition + Vector3.up * (line++ * 0.24f),
+                        wellnessDelta, "BIENESTAR", new Color(0.28f, 0.92f, 0.62f));
+                }
+                if (legitimacyDelta != 0)
+                {
+                    PlayPlayerStatCallout(basePosition + Vector3.up * (line++ * 0.24f),
+                        legitimacyDelta, "LEGITIMIDAD", new Color(0.36f, 0.78f, 1f));
+                }
+                if (reputationDelta != 0)
+                {
+                    PlayPlayerStatCallout(basePosition + Vector3.up * (line++ * 0.24f),
+                        reputationDelta, "REPUTACIÓN", new Color(0.88f, 0.62f, 1f));
+                }
+
+                SpawnBoardPulse(
+                    new Vector3(tile.X, boardHeight * 0.5f + 0.035f, tile.Z),
+                    wellnessDelta < 0 || legitimacyDelta < 0 || reputationDelta < 0
+                        ? new Color(1f, 0.34f, 0.28f)
+                        : new Color(0.28f, 0.92f, 0.62f),
+                    tokenRadius * 1.55f);
+            }
+        }
+
+        private void PlayPlayerStatCallout(
+            Vector3 localPosition, int delta, string label, Color color)
+        {
+            if (!Application.isPlaying || _effectRoot == null) return;
+
+            var callout = new GameObject("Player Stat Change · " + label);
+            callout.transform.SetParent(_effectRoot, false);
+            callout.transform.localPosition = localPosition;
+            var camera = Camera.main;
+            if (camera != null)
+            {
+                var towardCamera = camera.transform.position - callout.transform.position;
+                if (towardCamera.sqrMagnitude > 0.001f)
+                    callout.transform.rotation = Quaternion.LookRotation(
+                        towardCamera.normalized, Vector3.up);
+            }
+
+            var text = callout.AddComponent<TextMesh>();
+            text.text = (delta > 0 ? "+" : string.Empty) + delta + "  " + label;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            text.fontSize = 42;
+            text.characterSize = 0.055f;
+            text.fontStyle = FontStyle.Bold;
+            text.color = color;
+            text.richText = false;
+
+            var renderer = callout.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            callout.AddComponent<CommonspolyStatChangeCallout>().Configure(1.35f, 0.62f);
         }
 
         private void RenderGoodStateChanges(GameState state, GameState previousState)
