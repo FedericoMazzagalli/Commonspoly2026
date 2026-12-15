@@ -268,3 +268,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - History round highlighting now checks the localized round marker rather than assuming every language begins with the letter “R”.
 - Spanish and English catalog entries and Editor regression tests cover the new dynamic templates and selected status mappings. The tests remain unexecuted until opened in Unity.
 - **Known remaining gap:** the adapter intentionally covers a selected set of high-frequency result patterns, but it still relies on matching the current Spanish source wording. Other Core outcomes, climate/card-effect narratives, and bonus messages outside the three mapped character abilities can remain in Spanish. The durable follow-up is to give Core result types stable message identifiers and structured parameters, then let presentation catalogs render them without parsing prose. Legacy IMGUI diagnostic text is also not fully localized.
+
+
+## Structured resource-result messages
+
+- Resource transformations and bureaucracy publicization now return stable `MessageKey` identifiers with invariant, serialized argument values alongside the legacy Spanish `Message` fallback.
+- The turn coordinator carries those identifiers and arguments into `TurnFlowResult`; `CommonspolyGameSession` retains them with the status, clearing structured metadata whenever a later plain status replaces it.
+- The HUD renders the structured result through the active locale. Tile references travel as stable numeric IDs and resolve through `CommonspolyBoardText`, so translated board names are used without putting UI text into the Core rules.
+- Character commonization bonuses travel as translation-key arguments. Passing a resource decision also has a stable message key.
+- Editor regression tests cover the resource result payload, end-to-end propagation through the turn coordinator, bureaucracy transformation, localized board names and the character bonus key. They are source tests only; they have not been executed in Unity Editor.
+- Legacy `Message` remains populated for existing consumers and diagnostics. Other Core action results (for example crowdfunding, referendum voting, dice movement and several special-tile outcomes) still need the same structured-message migration.
