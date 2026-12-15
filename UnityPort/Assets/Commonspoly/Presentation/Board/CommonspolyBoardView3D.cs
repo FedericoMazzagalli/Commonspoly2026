@@ -452,8 +452,8 @@ namespace Commonspoly.Presentation.Board
                         startPosition = new Vector3(
                             previousTile.X, boardHeight * 0.5f + 0.015f, previousTile.Z) + offset;
                         shouldAnimate = true;
-                        SpawnBoardPulse(targetPosition, playerColorForEffect: ParseColor(player.Color, Color.cyan),
-                            radius: tokenRadius * 0.82f);
+                        SpawnBoardPulse(targetPosition, ParseColor(player.Color, Color.cyan),
+                            tokenRadius * 0.82f);
                     }
                 }
             }
