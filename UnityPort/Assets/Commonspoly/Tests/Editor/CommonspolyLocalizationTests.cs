@@ -67,6 +67,22 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void BuiltInCatalogs_IncludeCentralizedSpanishHudAndActionLabels()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("JUEGO COOPERATIVO", CommonspolyLocalization.Get("hud.cooperative_game"));
+            Assert.AreEqual("CONSULTA VECINAL", CommonspolyLocalization.Get("action.neighborhood_vote"));
+            Assert.AreEqual("Elegí una acción. También podés usar ESPACIO para lanzar el dado.",
+                CommonspolyLocalization.Get("action.your_turn.description"));
+            Assert.AreEqual("CRISIS · {0} · {1} turnos", CommonspolyLocalization.Get("hud.atmosphere.crisis"));
+            Assert.AreEqual("PARTIDA FINALIZADA", CommonspolyLocalization.Get("hud.phase.game_over"));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("COOPERATIVE GAME", CommonspolyLocalization.Get("hud.cooperative_game"));
+            Assert.AreEqual("NEIGHBORHOOD POLL", CommonspolyLocalization.Get("action.neighborhood_vote"));
+        }
+
+        [Test]
         public void Resolver_UsesExactLocaleThenParentThenSpanish()
         {
             CommonspolyLocalization.RegisterCatalog("qa", new Dictionary<string, string>
