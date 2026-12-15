@@ -1,0 +1,117 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using Commonspoly.Presentation;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Commonspoly.Tests
+{
+    /// <summary>
+    /// Regression tests for locale resolution and catalog extension.
+    /// These tests validate presentation lookup only; they do not alter Core rules.
+    /// </summary>
+    public sealed class CommonspolyLocalizationTests
+    {
+        private const string PreferenceKey = "commonspoly.locale";
+        private bool _hadSavedLocale;
+        private string _savedLocale;
+        private string _previousLocale;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _hadSavedLocale = PlayerPrefs.HasKey(PreferenceKey);
+            _savedLocale = PlayerPrefs.GetString(PreferenceKey, string.Empty);
+            _previousLocale = CommonspolyLocalization.CurrentLocale;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            CommonspolyLocalization.SetLocale(_previousLocale, false);
+            if (_hadSavedLocale) PlayerPrefs.SetString(PreferenceKey, _savedLocale);
+            else PlayerPrefs.DeleteKey(PreferenceKey);
+            PlayerPrefs.Save();
+        }
+
+        [Test]
+        public void BuiltInCatalogs_ContainCoreMenuHudAndAccessibilityKeys()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Idioma", CommonspolyLocalization.Get("ui.language"));
+            Assert.AreEqual("JUGAR SOLO", CommonspolyLocalization.Get("menu.solo"));
+            Assert.AreEqual("RONDA", CommonspolyLocalization.Get("hud.round"));
+            Assert.AreEqual("Reducir tamaño del texto", CommonspolyLocalization.Get("ui.text_size.decrease"));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get("ui.language")));
+            Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get("menu.solo")));
+            Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get("hud.round")));
+            Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get("ui.text_size.decrease")));
+        }
+
+        [Test]
+        public void Resolver_UsesExactLocaleThenParentThenSpanish()
+        {
+            CommonspolyLocalization.RegisterCatalog("qa", new Dictionary<string, string>
+            {
+                { "qa.exact", "exact" },
+                { "qa.parent", "parent" }
+            });
+            CommonspolyLocalization.RegisterCatalog("qa-XY", new Dictionary<string, string>
+            {
+                { "qa.exact", "regional" }
+            });
+
+            CommonspolyLocalization.SetLocale("qa-XY", false);
+            Assert.AreEqual("regional", CommonspolyLocalization.Get("qa.exact"));
+            Assert.AreEqual("parent", CommonspolyLocalization.Get("qa.parent"));
+            Assert.AreEqual("Idioma", CommonspolyLocalization.Get("ui.language"));
+        }
+
+        [Test]
+        public void Resolver_UsesCallerFallbackThenKeyWhenCatalogsMiss()
+        {
+            CommonspolyLocalization.SetLocale("zz-ZZ", false);
+            Assert.AreEqual("custom fallback", CommonspolyLocalization.Get("qa.not.present", "custom fallback"));
+            Assert.AreEqual("qa.not.present", CommonspolyLocalization.Get("qa.not.present"));
+        }
+
+        [Test]
+        public void LocaleTags_NormalizeUnderscoreAndExposeRightToLeftMetadata()
+        {
+            CommonspolyLocalization.SetLocale("ar_EG", false);
+            Assert.AreEqual("ar-EG", CommonspolyLocalization.CurrentLocale);
+            Assert.IsTrue(CommonspolyLocalization.IsRightToLeft);
+
+            CommonspolyLocalization.SetLocale("es_AR", false);
+            Assert.AreEqual("es-AR", CommonspolyLocalization.CurrentLocale);
+            Assert.IsFalse(CommonspolyLocalization.IsRightToLeft);
+        }
+
+        [Test]
+        public void SetLocale_PersistsWhenRequestedAndCanBeUsedWithoutPersistence()
+        {
+            CommonspolyLocalization.SetLocale("en", true);
+            Assert.AreEqual("en", PlayerPrefs.GetString(PreferenceKey));
+
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("en", PlayerPrefs.GetString(PreferenceKey));
+        }
+
+        [Test]
+        public void Format_UsesCurrentLocaleCulture()
+        {
+            CommonspolyLocalization.RegisterCatalog("fr-FR", new Dictionary<string, string>
+            {
+                { "qa.number", "Valeur : {0:N1}" }
+            });
+            CommonspolyLocalization.SetLocale("fr-FR", false);
+            var formatted = CommonspolyLocalization.Format("qa.number", "Value: {0:N1}", 1234.5);
+            Assert.That(formatted, Does.Contain("1"));
+            Assert.That(formatted, Does.Contain("234"));
+            Assert.That(formatted, Does.Contain("5"));
+        }
+    }
+}
+#endif
