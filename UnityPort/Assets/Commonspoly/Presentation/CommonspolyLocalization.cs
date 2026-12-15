@@ -110,6 +110,17 @@ namespace Commonspoly.Presentation
             return string.Format(CultureInfoForCurrentLocale(), Get(key, fallback), arguments);
         }
 
+        /// <summary>
+        /// Resolves card presentation copy independently from gameplay rules.
+        /// Missing translations intentionally fall back to the source card text.
+        /// </summary>
+        public static string CardText(string cardId, string field, string sourceText)
+        {
+            if (string.IsNullOrWhiteSpace(cardId) || string.IsNullOrWhiteSpace(field))
+                return sourceText ?? string.Empty;
+            return Get("card." + cardId + "." + field, sourceText);
+        }
+
         public static CultureInfo CultureInfoForCurrentLocale()
         {
             EnsureInitialized();
@@ -234,8 +245,7 @@ namespace Commonspoly.Presentation
                 { "hud.pause.title", "PARTIDA EN PAUSA" },
                 { "hud.pause.description", "La partida y las decisiones locales están detenidas." },
                 { "hud.resume", "CONTINUAR" },
-                { "hud.main_menu", "VOLVER AL MENÚ PRINCIPAL" }
-,
+                { "hud.main_menu", "VOLVER AL MENÚ PRINCIPAL" },
                 { "tutorial.1.title", "OBJETIVO COLECTIVO" },
                 { "tutorial.2.title", "BIENESTAR Y LEGITIMIDAD" },
                 { "tutorial.3.title", "LOS BIENES COMUNES" },
@@ -327,8 +337,7 @@ namespace Commonspoly.Presentation
                 { "hud.pause.title", "GAME PAUSED" },
                 { "hud.pause.description", "The match and local decisions are paused." },
                 { "hud.resume", "RESUME" },
-                { "hud.main_menu", "RETURN TO MAIN MENU" }
-,
+                { "hud.main_menu", "RETURN TO MAIN MENU" },
                 { "tutorial.1.title", "COLLECTIVE GOAL" },
                 { "tutorial.2.title", "WELLBEING AND LEGITIMACY" },
                 { "tutorial.3.title", "THE COMMONS" },
