@@ -82,6 +82,14 @@ The localization resolver and extensible catalog registration are in place. The 
 - These checks protect presentation coverage only. They do not alter tile IDs, coordinates, categories, effects, movement, or tutorial/gameplay rules.
 - The tests are committed but still require execution in the Unity Editor Test Runner; no passing runtime test result is claimed.
 
+## Full HUD, main-menu and online-lobby key coverage
+
+- Added an editor regression test covering all 184 distinct literal localization keys currently used through `L(key, fallback)` in `CommonspolyHudView`, `CommonspolyMainMenuView` and `CommonspolyOnlineLobbyView`.
+- The test resolves every key in both built-in locales (`es` and `en`) and fails if a translation is empty or the raw key is shown to the player.
+- A static source audit found no missing built-in Spanish or English catalog entries for those 184 calls at the time of this commit.
+- Dynamic values such as room identifiers, player aliases, action IDs and backend rejection reasons are data rather than static catalog keys. They still need separate review for user-facing wording and error-code presentation.
+- This test is committed but has not yet been run in the Unity Editor Test Runner.
+
 ## Spanish HUD catalog completion pass
 
 - A static audit compared all 111 literal localization calls in `CommonspolyHudView` against the built-in Spanish and English catalogs.
