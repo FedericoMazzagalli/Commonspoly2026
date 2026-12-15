@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Commonspoly.Core.Domain;
 
@@ -10,6 +11,8 @@ namespace Commonspoly.Core.Rules
         public string CardId;
         public string Message;
         public string OutcomeKey = "default";
+        public string MessageKey;
+        public string[] MessageArguments = new string[0];
         public Dictionary<string, object> OutcomeParams = new Dictionary<string, object>();
         public bool Applied;
     }
@@ -342,8 +345,14 @@ namespace Commonspoly.Core.Rules
         {
             result.OutcomeKey = outcomeKey;
             result.Message = message;
-            foreach (var pair in values)
+            result.MessageKey = "game.card.effect." + result.CardId + "." + outcomeKey;
+            result.MessageArguments = new string[values.Length];
+            for (var i = 0; i < values.Length; i++)
+            {
+                var pair = values[i];
                 result.OutcomeParams[pair.Key] = pair.Value;
+                result.MessageArguments[i] = Convert.ToString(pair.Value, CultureInfo.InvariantCulture) ?? string.Empty;
+            }
         }
     }
 }
