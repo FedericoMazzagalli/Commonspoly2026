@@ -342,7 +342,7 @@ namespace Commonspoly.Presentation.Board
             labelObject.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.back);
             labelObject.transform.localScale = Vector3.one * 0.14f;
             var text = labelObject.AddComponent<TextMesh>();
-            text.text = tile.DisplayName;
+            text.text = CommonspolyBoardText.Name(tile);
             text.anchor = TextAnchor.MiddleCenter;
             text.alignment = TextAlignment.Center;
             text.fontSize = 48;
@@ -686,7 +686,7 @@ namespace Commonspoly.Presentation.Board
                         ? new Color(0.38f, 0.72f, 1f)
                         : new Color(1f, 0.56f, 0.24f);
                 var message = GetGoodStateLabel(previousTile.State) + " → " +
-                    GetGoodStateLabel(tile.State) + "\n" + tile.DisplayName;
+                    GetGoodStateLabel(tile.State) + "\n" + CommonspolyBoardText.Name(tile);
 
                 var position = new Vector3(
                     tile.X, boardHeight + 0.34f, tile.Z);
@@ -861,7 +861,7 @@ namespace Commonspoly.Presentation.Board
 
                 affectedIds.Add(tile.Id);
                 var tilePosition = new Vector3(tile.X, boardHeight + 0.30f, tile.Z);
-                PlayGoodStateCallout(tilePosition, eventLabel + " · " + tile.DisplayName, eventColor);
+                PlayGoodStateCallout(tilePosition, eventLabel + " · " + CommonspolyBoardText.Name(tile), eventColor);
                 SpawnBoardPulse(
                     new Vector3(tile.X, boardHeight * 0.5f + 0.035f, tile.Z),
                     eventColor, Mathf.Max(tile.Width, tile.Depth) * 0.62f);
