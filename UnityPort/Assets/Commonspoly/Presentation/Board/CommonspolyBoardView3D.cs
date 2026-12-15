@@ -152,6 +152,10 @@ namespace Commonspoly.Presentation.Board
                     ? -1
                     : _navigableTiles.FindIndex(t => t.Id == selectedId);
             }
+            else
+            {
+                _selectedTileIndex = -1;
+            }
             CreateActiveTileHighlight(state);
             RefreshSelectionHighlight();
 
