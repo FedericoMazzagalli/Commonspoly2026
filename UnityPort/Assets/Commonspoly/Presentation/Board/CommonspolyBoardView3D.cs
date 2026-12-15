@@ -710,7 +710,7 @@ namespace Commonspoly.Presentation.Board
             {
                 var color = GetCrisisColor(previousCrisis.Severity);
                 PlayEnvironmentalLifecycleCallout(
-                    "CRISIS FINALIZADA", previousCrisis.Title,
+                    "CRISIS FINALIZADA", CommonspolyEnvironmentalText.CrisisTitle(previousCrisis),
                     "El acontecimiento colectivo ha concluido.", color);
             }
 
@@ -729,8 +729,8 @@ namespace Commonspoly.Presentation.Board
                         : string.Empty;
                 var impact = severity + " · " + duration + " turnos restantes";
                 if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
-                PlayCardReveal("ACONTECIMIENTO COLECTIVO", crisis.Title,
-                    crisis.Description, impact, true);
+                PlayCardReveal("ACONTECIMIENTO COLECTIVO", CommonspolyEnvironmentalText.CrisisTitle(crisis),
+                    CommonspolyEnvironmentalText.CrisisDescription(crisis), impact, true);
                 HighlightEnvironmentalTargets(state, null, null, null,
                     crisis.AffectedGoodType, crisis.AffectsAllGoods,
                     "CRISIS", GetCrisisColor(crisis.Severity));
@@ -743,7 +743,7 @@ namespace Commonspoly.Presentation.Board
                 var message = remaining == 1
                     ? "ÚLTIMO TURNO DE CRISIS"
                     : "CRISIS EN CURSO · " + remaining + " TURNOS";
-                PlayEnvironmentalLifecycleCallout(message, crisis.Title,
+                PlayEnvironmentalLifecycleCallout(message, CommonspolyEnvironmentalText.CrisisTitle(crisis),
                     "El efecto colectivo continúa activo.", GetCrisisColor(crisis.Severity));
             }
 
@@ -755,7 +755,7 @@ namespace Commonspoly.Presentation.Board
             if (weatherChanged)
             {
                 PlayEnvironmentalLifecycleCallout(
-                    "EVENTO CLIMÁTICO FINALIZADO", previousWeather.Title,
+                    "EVENTO CLIMÁTICO FINALIZADO", CommonspolyEnvironmentalText.WeatherTitle(previousWeather),
                     "El fenómeno meteorológico ha concluido.",
                     GetWeatherColor(previousWeather.Severity));
             }
@@ -773,10 +773,10 @@ namespace Commonspoly.Presentation.Board
                     impact += " · Casillas: " + string.Join(", ", weather.AffectedTileNames.ToArray());
                 else if (weather.AffectedGoodTypes != null && weather.AffectedGoodTypes.Count > 0)
                     impact += " · Bienes: " + string.Join(", ", weather.AffectedGoodTypes.ToArray());
-                if (!string.IsNullOrWhiteSpace(weather.AlertMessage))
-                    impact += "\n" + weather.AlertMessage;
-                PlayCardReveal("EVENTO CLIMÁTICO", weather.Title,
-                    weather.Description, impact, true);
+                if (!string.IsNullOrWhiteSpace(CommonspolyEnvironmentalText.WeatherAlert(weather)))
+                    impact += "\n" + CommonspolyEnvironmentalText.WeatherAlert(weather);
+                PlayCardReveal("EVENTO CLIMÁTICO", CommonspolyEnvironmentalText.WeatherTitle(weather),
+                    CommonspolyEnvironmentalText.WeatherDescription(weather), impact, true);
                 HighlightEnvironmentalTargets(state, weather.AffectedTileIds,
                     weather.AffectedTileNames, weather.AffectedGoodTypes,
                     null, false, "CLIMA", GetWeatherColor(weather.Severity));
@@ -789,7 +789,7 @@ namespace Commonspoly.Presentation.Board
                 var message = remaining == 1
                     ? "ÚLTIMO TURNO DE EVENTO CLIMÁTICO"
                     : "CLIMA EN CURSO · " + remaining + " TURNOS";
-                PlayEnvironmentalLifecycleCallout(message, weather.Title,
+                PlayEnvironmentalLifecycleCallout(message, CommonspolyEnvironmentalText.WeatherTitle(weather),
                     "El efecto meteorológico continúa activo.", GetWeatherColor(weather.Severity));
             }
         }
@@ -1137,7 +1137,7 @@ namespace Commonspoly.Presentation.Board
                     ? "CRISIS CRÍTICA"
                     : crisis.Severity == CrisisSeverity.Opportunity
                         ? "OPORTUNIDAD COLECTIVA" : "ALERTA COLECTIVA";
-                lines.Add(label + " · " + LimitCardText(crisis.Title, 30) +
+                lines.Add(label + " · " + LimitCardText(CommonspolyEnvironmentalText.CrisisTitle(crisis), 30) +
                     " · " + Mathf.Max(0, crisis.TurnsRemaining) + " turnos");
                 statusColor = GetCrisisColor(crisis.Severity);
             }
@@ -1147,7 +1147,7 @@ namespace Commonspoly.Presentation.Board
                     ? "CLIMA ADVERSO"
                     : weather.Severity == DynamicWeatherSeverity.Beneficial
                         ? "CLIMA FAVORABLE" : "AVISO CLIMÁTICO";
-                lines.Add(label + " · " + LimitCardText(weather.Title, 30) +
+                lines.Add(label + " · " + LimitCardText(CommonspolyEnvironmentalText.WeatherTitle(weather), 30) +
                     " · " + Mathf.Max(0, weather.TurnsRemaining) + " turnos");
                 if (crisis == null) statusColor = GetWeatherColor(weather.Severity);
             }
