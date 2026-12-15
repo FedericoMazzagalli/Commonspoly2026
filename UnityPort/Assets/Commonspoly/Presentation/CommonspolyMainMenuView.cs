@@ -16,7 +16,6 @@ namespace Commonspoly.Presentation
         public const string OnlineScenePath = "Assets/Scenes/CommonspolyOnline.unity";
 
         private static readonly string[] PlayerCountChoices = { "2", "3", "4", "5", "6", "7", "8" };
-        private static readonly string[] DifficultyChoices = { "En transición", "Comúnlandia", "Mad Max" };
 
         private UIDocument _document;
         private DropdownField _playerCount;
@@ -127,7 +126,7 @@ namespace Commonspoly.Presentation
             _playerCount.tooltip = L("menu.players.tooltip", "Cantidad de personajes que participan en la partida local.");
             setup.Add(_playerCount);
             _difficulty = new DropdownField(
-                L("menu.difficulty", "Dificultad"), new List<string>(DifficultyChoices), 0);
+                L("menu.difficulty", "Dificultad"), new List<string> { L("menu.difficulty.value.transition", "En transición"), L("menu.difficulty.value.commonland", "Comúnlandia"), L("menu.difficulty.value.madmax", "Mad Max") }, 0);
             setup.Add(_difficulty);
             content.Add(setup);
 
@@ -236,7 +235,7 @@ namespace Commonspoly.Presentation
 
         private static DifficultyLevel ResolveDifficulty(string value)
         {
-            if (value == "Comúnlandia") return DifficultyLevel.Comunlandia;
+            if (value == "Comúnlandia" || value == "Commonland") return DifficultyLevel.Comunlandia;
             if (value == "Mad Max") return DifficultyLevel.MadMax;
             return DifficultyLevel.InTransition;
         }
