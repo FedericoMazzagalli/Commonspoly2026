@@ -683,10 +683,56 @@ namespace Commonspoly.Presentation.Board
                     : tile.State == GoodState.Public
                         ? new Color(0.38f, 0.72f, 1f)
                         : new Color(1f, 0.56f, 0.24f);
+                var message = tile.State == GoodState.Common
+                    ? "COMUNALIZADO"
+                    : tile.State == GoodState.Public
+                        ? "BIEN PÚBLICO"
+                        : "PRIVATIZADO";
+
+                var position = new Vector3(
+                    tile.X, boardHeight + 0.34f, tile.Z);
+                PlayGoodStateCallout(position, message, color);
                 SpawnBoardPulse(
                     new Vector3(tile.X, boardHeight * 0.5f + 0.025f, tile.Z),
                     color, Mathf.Max(tile.Width, tile.Depth) * 0.42f);
             }
+        }
+
+        private void PlayGoodStateCallout(Vector3 localPosition, string message, Color color)
+        {
+            if (!Application.isPlaying || _effectRoot == null) return;
+
+            var callout = new GameObject("Good State Change · " + message);
+            callout.transform.SetParent(_effectRoot, false);
+            callout.transform.localPosition = localPosition;
+
+            var camera = Camera.main;
+            if (camera != null)
+            {
+                var towardCamera = camera.transform.position - callout.transform.position;
+                if (towardCamera.sqrMagnitude > 0.001f)
+                    callout.transform.rotation = Quaternion.LookRotation(
+                        towardCamera.normalized, Vector3.up);
+            }
+
+            var text = callout.AddComponent<TextMesh>();
+            text.text = message;
+            text.anchor = TextAnchor.MiddleCenter;
+            text.alignment = TextAlignment.Center;
+            text.fontSize = 38;
+            text.characterSize = 0.052f;
+            text.fontStyle = FontStyle.Bold;
+            text.color = color;
+            text.richText = false;
+
+            var renderer = callout.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            callout.AddComponent<CommonspolyStatChangeCallout>().Configure(1.55f, 0.72f);
         }
 
         public void PlayCardReveal(string kicker, string title, string description,
