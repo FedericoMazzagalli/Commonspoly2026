@@ -294,6 +294,24 @@ namespace Commonspoly.Presentation
             var button = new Button(callback) { text = title };
             button.style.minHeight = 48;
             button.focusable = true;
+            button.RegisterCallback<FocusInEvent>(_ =>
+            {
+                button.style.borderTopWidth = 3;
+                button.style.borderRightWidth = 3;
+                button.style.borderBottomWidth = 3;
+                button.style.borderLeftWidth = 3;
+                button.style.borderTopColor = new Color(1f, 0.86f, 0.30f, 1f);
+                button.style.borderRightColor = new Color(1f, 0.86f, 0.30f, 1f);
+                button.style.borderBottomColor = new Color(1f, 0.86f, 0.30f, 1f);
+                button.style.borderLeftColor = new Color(1f, 0.86f, 0.30f, 1f);
+            });
+            button.RegisterCallback<FocusOutEvent>(_ =>
+            {
+                button.style.borderTopWidth = 0;
+                button.style.borderRightWidth = 0;
+                button.style.borderBottomWidth = 0;
+                button.style.borderLeftWidth = 0;
+            });
             button.style.marginTop = 8;
             button.style.marginBottom = 8;
             button.style.paddingLeft = 16;
