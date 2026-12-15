@@ -52,7 +52,15 @@ namespace Commonspoly.Core.Rules
         public MovementResolution Movement;
         public static RuleResult Fail(string code, string message, GameState state)
             => new RuleResult { Success = false, ErrorCode = code, Message = message, State = state };
-        public static RuleResult Ok(string message, GameState state)
-            => new RuleResult { Success = true, Message = message, State = state };
+        public static RuleResult Ok(
+            string message, GameState state, string messageKey = null, params string[] messageArguments)
+            => new RuleResult
+            {
+                Success = true,
+                Message = message,
+                MessageKey = messageKey,
+                MessageArguments = messageArguments,
+                State = state
+            };
     }
 }
