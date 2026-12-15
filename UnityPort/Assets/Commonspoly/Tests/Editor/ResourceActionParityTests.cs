@@ -1,6 +1,7 @@
 using System.Linq;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
+using Commonspoly.Presentation;
 using NUnit.Framework;
 
 namespace Commonspoly.Tests
@@ -50,6 +51,67 @@ namespace Commonspoly.Tests
             Assert.AreEqual(GoodState.Private, state.Tiles.Single(t => t.Id == 2).State,
                 "The source state must remain unchanged.");
             Assert.AreEqual(12, state.ActivePlayer.Wellness);
+        }
+
+        [Test]
+        public void ResourceOutcomeMessageKey_PassesThroughTurnFlowAndLocalizesTileName()
+        {
+            var state = StateAt(2, GoodState.Private);
+            state.ActivePlayer.Care = 3;
+            state.ActivePlayer.Wellness = 20;
+            var tile = state.Tiles.Single(t => t.Id == 2);
+
+            var result = GameTurnCoordinator.ResolveResourceDecision(state, true);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.resource.publicized", result.MessageKey);
+            Assert.AreEqual(state.ActivePlayer.Name, result.MessageArguments[0]);
+            Assert.AreEqual("2", result.MessageArguments[1]);
+            Assert.AreEqual("7", result.MessageArguments[2]);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var expectedEnglish = state.ActivePlayer.Name + " transformed \"" +
+                CommonspolyBoardText.Name(tile) + "\" into a Public Good for 7 Wellbeing.";
+            Assert.AreEqual(expectedEnglish, CommonspolySessionStatusText.Localize(
+                result.MessageKey, result.MessageArguments, result.Message));
+
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual(result.Message, CommonspolySessionStatusText.Localize(
+                result.MessageKey, result.MessageArguments, result.Message));
+        }
+
+        [Test]
+        public void BureaucracyTransformation_UsesTheSameStablePublicGoodMessageKey()
+        {
+            var state = StateAt(10, GoodState.Private);
+            state.ActivePlayer.Wellness = 20;
+            var result = GameTurnCoordinator.ResolveBureaucracy(state, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.resource.publicized", result.MessageKey);
+            Assert.AreEqual("2", result.MessageArguments[1]);
+            Assert.AreEqual("6", result.MessageArguments[2]);
+        }
+
+        [Test]
+        public void CommonizationMessage_ReferencesCharacterBonusByStableTranslationKey()
+        {
+            var state = StateAt(2, GoodState.Public);
+            state.ActivePlayer.Id = "matsuko";
+            state.ActivePlayer.Care = 0;
+            state.ActivePlayer.Wellness = 20;
+
+            var result = ResourceActionRules.UnlockCurrentTile(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.resource.commonized", result.MessageKey);
+            Assert.AreEqual("session.status.bonus.cultural", result.MessageArguments[3]);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var english = CommonspolySessionStatusText.Localize(
+                result.MessageKey, result.MessageArguments, result.Message);
+            Assert.That(english, Does.Contain("Common Good"));
+            Assert.That(english, Does.Contain("Cultural Agitation"));
         }
 
         [Test]
@@ -187,6 +249,8 @@ namespace Commonspoly.Tests
             var result = ResourceActionRules.PassCurrentTile(state);
 
             Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.resource.pass_registered", result.MessageKey);
+            Assert.AreEqual(0, result.MessageArguments.Length);
             Assert.AreEqual(-1, result.ReputationDelta);
             Assert.AreEqual(-1, result.State.ActivePlayer.NeighborhoodReputation);
             Assert.AreEqual(GoodState.Private, result.State.Tiles.Single(t => t.Id == 2).State);
