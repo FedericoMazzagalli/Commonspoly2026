@@ -51,6 +51,22 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void BuiltInCatalogs_IncludeEnvironmentalHistoryAndCardHeadings()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("ACONTECIMIENTO GLOBAL", CommonspolyLocalization.Get("card.global.heading"));
+            Assert.AreEqual("CRISIS CRÍTICA", CommonspolyLocalization.Get("environment.crisis.critical"));
+            Assert.AreEqual("FIN DE EVENTO CLIMÁTICO", CommonspolyLocalization.Get("history.weather.ended"));
+            Assert.AreEqual("Salud", CommonspolyLocalization.Get("good.type.Health"));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("GLOBAL EVENT", CommonspolyLocalization.Get("card.global.heading"));
+            Assert.AreEqual("CRITICAL CRISIS", CommonspolyLocalization.Get("environment.crisis.critical"));
+            Assert.AreEqual("WEATHER EVENT ENDED", CommonspolyLocalization.Get("history.weather.ended"));
+            Assert.AreEqual("Health", CommonspolyLocalization.Get("good.type.Health"));
+        }
+
+        [Test]
         public void Resolver_UsesExactLocaleThenParentThenSpanish()
         {
             CommonspolyLocalization.RegisterCatalog("qa", new Dictionary<string, string>
