@@ -255,7 +255,7 @@ namespace Commonspoly.Presentation
                     if (rescue.Success)
                     {
                         State = rescue.State;
-                        SetStatus(rescue.Message);
+                        SetStructuredStatus(rescue.Message, rescue.MessageKey, rescue.MessageArguments);
                         player = State.ActivePlayer;
                     }
                 }
@@ -271,7 +271,7 @@ namespace Commonspoly.Presentation
             if (shortcut.Success)
             {
                 State = shortcut.State;
-                SetStatus(shortcut.Message);
+                SetStructuredStatus(shortcut.Message, shortcut.MessageKey, shortcut.MessageArguments);
                 if (State.PendingAgoraVote)
                     _pendingChoice = PendingChoice.AgoraVote;
                 else if (State.Phase == GamePhase.RoundTransition)
