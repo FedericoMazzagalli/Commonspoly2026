@@ -12,6 +12,12 @@ The Spanish built-in catalog now centralizes the HUD/community labels, good-stat
 
 A regression test checks representative Spanish and English HUD/action keys. A static catalog audit currently reports 279 Spanish entries and 286 English entries, with 0 duplicate Spanish keys and 0 duplicate English keys. Placeholder audit across shared keys reports 0 mismatches. These are source-level checks only; Unity Editor compilation and test execution remain required.
 
+## Locale preference persistence regression
+
+- Confirming the currently active locale now persists it to PlayerPrefs even when the locale value does not change and no locale-change event is emitted.
+- Locale changes also flush the preference immediately, so a selection made shortly before leaving the application is less likely to be lost.
+- An Editor regression test covers the already-active-locale case. The test is committed source coverage and has not yet been run in Unity.
+
 ## Runtime localization API
 
 `CommonspolyLocalization` is the shared presentation-layer registry:
