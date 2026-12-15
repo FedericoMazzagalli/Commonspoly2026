@@ -153,7 +153,7 @@ namespace Commonspoly.Presentation
             VisualElement root = _document.rootVisualElement;
             root.Clear();
             root.style.flexGrow = 1;
-            root.style.backgroundColor = new Color(0.055f, 0.075f, 0.09f);
+            root.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : new Color(0.055f, 0.075f, 0.09f);
             root.style.paddingLeft = 22;
             root.style.paddingRight = 22;
             root.style.paddingTop = 18;
@@ -605,7 +605,7 @@ namespace Commonspoly.Presentation
             panel.style.paddingTop = 12;
             panel.style.paddingBottom = 12;
             panel.style.marginBottom = 10;
-            panel.style.backgroundColor = new Color(0.12f, 0.16f, 0.18f);
+            panel.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : new Color(0.12f, 0.16f, 0.18f);
             panel.style.borderTopLeftRadius = 8;
             panel.style.borderTopRightRadius = 8;
             panel.style.borderBottomLeftRadius = 8;
@@ -616,9 +616,9 @@ namespace Commonspoly.Presentation
         private static Label MakeLabel(string value, int size, bool bold, Color color)
         {
             var label = new Label(value);
-            label.style.fontSize = size;
+            label.style.fontSize = Mathf.RoundToInt(size * CommonspolyAccessibility.TextScale);
             label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
-            label.style.color = color;
+            label.style.color = CommonspolyAccessibility.HighContrast ? Color.white : color;
             label.style.marginBottom = 5;
             return label;
         }
@@ -627,14 +627,16 @@ namespace Commonspoly.Presentation
         {
             var button = new Button(callback) { text = title };
             button.style.minHeight = 38;
+            button.focusable = true;
             button.style.marginTop = 6;
             button.style.marginRight = 8;
             button.style.paddingLeft = 14;
             button.style.paddingRight = 14;
-            button.style.backgroundColor = primary
-                ? new Color(0.72f, 0.48f, 0.12f)
-                : new Color(0.2f, 0.29f, 0.31f);
-            button.style.color = Color.white;
+            button.style.backgroundColor = CommonspolyAccessibility.HighContrast
+                ? (primary ? new Color(1f, 0.88f, 0.20f, 1f) : Color.black)
+                : (primary ? new Color(0.72f, 0.48f, 0.12f) : new Color(0.2f, 0.29f, 0.31f));
+            button.style.color = CommonspolyAccessibility.HighContrast && primary ? Color.black : Color.white;
+            button.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             return button;
         }
     }
