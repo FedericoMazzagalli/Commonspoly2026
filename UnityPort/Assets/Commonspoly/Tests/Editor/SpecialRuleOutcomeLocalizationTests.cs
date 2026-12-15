@@ -1,0 +1,138 @@
+using System.Linq;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
+using Commonspoly.Presentation;
+using NUnit.Framework;
+
+namespace Commonspoly.Tests
+{
+    public sealed class SpecialRuleOutcomeLocalizationTests
+    {
+        private static GameState NewState()
+        {
+            return new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 20261215u,
+                PlayerCount = 4,
+                SpeculatorCount = 2,
+                Mode = GameMode.Solo
+            });
+        }
+
+        [Test]
+        public void SpecialRuleOutcomeKeysExistInSpanishAndEnglishCatalogs()
+        {
+            var keys = new[]
+            {
+                "game.agora.assembly_started",
+                "game.agora.stay",
+                "game.agora.insurrection",
+                "game.speculators.turn.rescue_pending",
+                "game.speculators.turn.round_ready",
+                "game.turn.next_player",
+                "game.turn.round_started",
+                "game.rescue.detention",
+                "game.rescue.in_turn",
+                "game.rescue.skipped"
+            };
+
+            foreach (var locale in new[] { "es", "en" })
+            {
+                CommonspolyLocalization.SetLocale(locale, false);
+                foreach (var key in keys)
+                    Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(key, "__missing__"), locale + ": " + key);
+            }
+        }
+
+        [Test]
+        public void AgoraAssemblyAndInsurrectionCarryStructuredOutcomes()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.AgoraCouncil;
+            state.PendingAgoraVote = true;
+            foreach (var player in state.Players)
+            {
+                player.InAgora = true;
+                player.Position = 100;
+            }
+
+            var assembly = AgoraRules.ResolveArrival(state);
+            Assert.IsTrue(assembly.Success, assembly.ErrorCode);
+            Assert.AreEqual("game.agora.assembly_started", assembly.MessageKey);
+
+            var vote = GameTurnCoordinator.ResolveAgoraVote(state, GoodType.Health);
+            Assert.IsTrue(vote.Success, vote.ErrorCode);
+            Assert.AreEqual("game.agora.insurrection", vote.MessageKey);
+            Assert.AreEqual(2, vote.MessageArguments.Length);
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(vote.MessageKey, vote.MessageArguments, vote.Message);
+            StringAssert.Contains("Health", rendered);
+            StringAssert.Contains("Neighborhood Reputation", rendered);
+        }
+
+        [Test]
+        public void DetentionRescueCarriesVictimRescuerAndCostArguments()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.SpeculatorTurn;
+            state.PendingDetentionRescue = true;
+            var victim = state.Players[0];
+            var rescuer = state.Players[1];
+            victim.IsDetained = true;
+            victim.DetentionRoundsLeft = 2;
+            rescuer.Wellness = 20;
+
+            var result = GameTurnCoordinator.ResolveDetentionRescue(state, rescuer.Id, victim.Id);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.rescue.detention", result.MessageKey);
+            Assert.AreEqual(3, result.MessageArguments.Length);
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message);
+            StringAssert.Contains(rescuer.Name, rendered);
+            StringAssert.Contains(victim.Name, rendered);
+            StringAssert.Contains("Wellbeing", rendered);
+        }
+
+        [Test]
+        public void SkipRescueAndNextPlayerUseStableMessageKeys()
+        {
+            var skippedState = NewState();
+            skippedState.Phase = GamePhase.SpeculatorTurn;
+            skippedState.PendingDetentionRescue = true;
+            var skipped = GameTurnCoordinator.SkipDetentionRescue(skippedState);
+            Assert.IsTrue(skipped.Success, skipped.ErrorCode);
+            Assert.AreEqual("game.rescue.skipped", skipped.MessageKey);
+
+            var turnState = NewState();
+            turnState.Phase = GamePhase.PlayerTurnReady;
+            turnState.ActivePlayerIndex = 0;
+            var next = TurnCycleRules.AdvancePlayer(turnState);
+            Assert.IsTrue(next.Success, next.ErrorCode);
+            Assert.AreEqual("game.turn.next_player", next.MessageKey);
+            Assert.AreEqual(turnState.Players[1].Name, next.MessageArguments[0]);
+        }
+
+        [Test]
+        public void SpeculatorRoundAndRoundStartCarryStructuredMessageMetadata()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.PlayerTurnReady;
+            state.ActivePlayerIndex = state.Players.Count - 1;
+            state.Speculators.Clear();
+
+            var speculators = TurnCycleRules.AdvancePlayer(state);
+            Assert.IsTrue(speculators.Success, speculators.ErrorCode);
+            Assert.AreEqual("game.speculators.turn.round_ready", speculators.MessageKey);
+            Assert.AreEqual("0", speculators.MessageArguments[0]);
+
+            var nextState = speculators.State;
+            nextState.Phase = GamePhase.RoundTransition;
+            nextState.PendingDetentionRescue = false;
+            var round = TurnCycleRules.FinishSpeculatorTurnAndStartNextRound(nextState);
+            Assert.IsTrue(round.Success, round.ErrorCode);
+            Assert.AreEqual("game.turn.round_started", round.MessageKey);
+            Assert.AreEqual("2", round.MessageArguments[0]);
+        }
+    }
+}
