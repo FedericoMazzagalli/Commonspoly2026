@@ -23,17 +23,6 @@ namespace Commonspoly.Presentation
         private static readonly Color TextColor = new Color(0.91f, 0.95f, 0.94f, 1f);
         private static readonly Color MutedColor = new Color(0.63f, 0.72f, 0.72f, 1f);
 
-        private const string TextScalePreferenceKey = "commonspoly.accessibility.textScale";
-        private const string HighContrastPreferenceKey = "commonspoly.accessibility.highContrast";
-        private static float TextScale
-        {
-            get { return Mathf.Clamp(PlayerPrefs.GetFloat(TextScalePreferenceKey, 1f), 0.85f, 1.5f); }
-        }
-        private static bool HighContrast
-        {
-            get { return PlayerPrefs.GetInt(HighContrastPreferenceKey, 0) == 1; }
-        }
-
         private CommonspolyGameSession _session;
         private UIDocument _document;
         private PanelSettings _runtimePanelSettings;
@@ -363,9 +352,9 @@ namespace Commonspoly.Presentation
             largerTextButton.tooltip = L("ui.text_size.increase", "Aumentar tamaño del texto");
             largerTextButton.style.minWidth = 34;
             header.Add(largerTextButton);
-            var contrastButton = MakeButton(HighContrast ? "HC ✓" : "HC", ToggleHighContrast, false);
+            var contrastButton = MakeButton(CommonspolyAccessibility.CommonspolyAccessibility.CommonspolyAccessibility.HighContrast ? "HC ✓" : "HC", ToggleHighContrast, false);
             contrastButton.tooltip = L("ui.high_contrast", "Alto contraste") +
-                (HighContrast ? " · " + L("ui.enabled", "activado") : " · " + L("ui.disabled", "desactivado"));
+                (CommonspolyAccessibility.HighContrast ? " · " + L("ui.enabled", "activado") : " · " + L("ui.disabled", "desactivado"));
             contrastButton.style.minWidth = 42;
             header.Add(contrastButton);
 
@@ -1115,30 +1104,27 @@ namespace Commonspoly.Presentation
 
         private void DecreaseTextScale()
         {
-            PlayerPrefs.SetFloat(TextScalePreferenceKey, Mathf.Clamp(TextScale - 0.1f, 0.85f, 1.5f));
-            PlayerPrefs.Save();
+            CommonspolyAccessibility.AdjustTextScale(-0.1f);
             Render();
         }
 
         private void IncreaseTextScale()
         {
-            PlayerPrefs.SetFloat(TextScalePreferenceKey, Mathf.Clamp(TextScale + 0.1f, 0.85f, 1.5f));
-            PlayerPrefs.Save();
+            CommonspolyAccessibility.AdjustTextScale(0.1f);
             Render();
         }
 
         private void ToggleHighContrast()
         {
-            PlayerPrefs.SetInt(HighContrastPreferenceKey, HighContrast ? 0 : 1);
-            PlayerPrefs.Save();
+            CommonspolyAccessibility.ToggleHighContrast();
             Render();
         }
 
         private static Label MakeLabel(string text, int size, bool bold, Color color)
         {
             var label = new Label(text ?? string.Empty);
-            label.style.fontSize = Mathf.RoundToInt(size * TextScale);
-            label.style.color = HighContrast ? Color.white : color;
+            label.style.fontSize = Mathf.RoundToInt(size * CommonspolyAccessibility.TextScale);
+            label.style.color = CommonspolyAccessibility.HighContrast ? Color.white : color;
             label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
             label.style.whiteSpace = WhiteSpace.Normal;
             label.style.marginBottom = 2;
@@ -1188,7 +1174,7 @@ namespace Commonspoly.Presentation
             button.style.color = HighContrast
                 ? (primary ? Color.black : Color.white)
                 : (primary ? new Color(0.025f, 0.08f, 0.07f) : TextColor);
-            button.style.fontSize = Mathf.RoundToInt(13 * TextScale);
+            button.style.fontSize = Mathf.RoundToInt(13 * CommonspolyAccessibility.TextScale);
             button.style.borderTopLeftRadius = 6;
             button.style.borderTopRightRadius = 6;
             button.style.borderBottomLeftRadius = 6;
