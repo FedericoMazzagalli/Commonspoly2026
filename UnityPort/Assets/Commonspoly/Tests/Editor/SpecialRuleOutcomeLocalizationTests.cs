@@ -20,6 +20,91 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void AutomaticTileOutcomeKeysExistInSpanishAndEnglishCatalogs()
+        {
+            var keys = new[]
+            {
+                "game.tile.no_landing",
+                "game.tile.start",
+                "game.tile.bureaucracy_decision",
+                "game.tile.crowdfunding_decision",
+                "game.tile.assembly",
+                "game.tile.bank",
+                "game.tile.casino",
+                "game.tile.detention",
+                "game.tile.tragedy.empty",
+                "game.tile.tragedy.decision",
+                "game.tile.inalienable",
+                "game.tile.common_resource",
+                "game.tile.resource_decision",
+                "game.tile.default"
+            };
+
+            foreach (var locale in new[] { "es", "en" })
+            {
+                CommonspolyLocalization.SetLocale(locale, false);
+                foreach (var key in keys)
+                    Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(key, "__missing__"), locale + ": " + key);
+            }
+        }
+
+        [Test]
+        public void StartTileReturnsStructuredBonusMessage()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayer.Position = 0;
+
+            var result = TileLandingRules.Resolve(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tile.start", result.MessageKey);
+            Assert.AreEqual(1, result.MessageArguments.Length);
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message);
+            StringAssert.Contains("Wellbeing", rendered);
+            StringAssert.Contains("Legitimacy", rendered);
+        }
+
+        [Test]
+        public void BankLandingReturnsStructuredOutcome()
+        {
+            var state = NewState();
+            var bank = state.Tiles.First(t => t.SpecialType == SpecialTileType.Bank);
+            state.ActivePlayer.Position = bank.Id;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = TileLandingRules.Resolve(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tile.bank", result.MessageKey);
+            CommonspolyLocalization.SetLocale("en", false);
+            StringAssert.Contains("Wellbeing", CommonspolySessionStatusText.Localize(
+                result.MessageKey, result.MessageArguments, result.Message));
+        }
+
+        [Test]
+        public void CommonGoodLandingUsesLocalizedBoardTileName()
+        {
+            var state = NewState();
+            var tile = state.Tiles.First(t =>
+                (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
+                t.State == GoodState.Common);
+            state.ActivePlayer.Position = tile.Id;
+            state.Phase = GamePhase.TileActionDecision;
+
+            var result = TileLandingRules.Resolve(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tile.common_resource", result.MessageKey);
+            Assert.AreEqual(tile.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), result.MessageArguments[0]);
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message);
+            StringAssert.Contains("Wellbeing", rendered);
+            StringAssert.Contains("Legitimacy", rendered);
+        }
+
+        [Test]
         public void SpecialRuleOutcomeKeysExistInSpanishAndEnglishCatalogs()
         {
             var keys = new[]
