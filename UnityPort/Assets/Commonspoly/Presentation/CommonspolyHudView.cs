@@ -709,32 +709,32 @@ namespace Commonspoly.Presentation
         private void BuildCommunityContents(VisualElement panel, GameState state)
         {
             var content = GetScrollContent(panel);
-            content.Add(MakeLabel("COMUNIDAD", 17, true, AccentColor));
+            content.Add(MakeLabel(L("hud.community", "COMUNIDAD"), 17, true, AccentColor));
 
             var active = state.ActivePlayer;
             if (active != null)
             {
                 var activeCard = MakeCard();
-                activeCard.Add(MakeLabel("PERSONA ACTIVA", 10, true, AccentColor));
+                activeCard.Add(MakeLabel(L("hud.active_player", "PERSONA ACTIVA"), 10, true, AccentColor));
                 activeCard.Add(MakeLabel(active.Name + " · " + active.Controller, 15, true, TextColor));
-                activeCard.Add(MakeLabel("Casilla " + active.Position +
-                    (active.InAgora ? " · Ágora" : string.Empty) +
-                    (active.IsDetained ? " · Detenida " + active.DetentionRoundsLeft : string.Empty),
+                activeCard.Add(MakeLabel(L("hud.tile", "Casilla ") + active.Position +
+                    (active.InAgora ? " · " + L("hud.agora", "Ágora") : string.Empty) +
+                    (active.IsDetained ? " · " + L("hud.detained", "Detenida ") + active.DetentionRoundsLeft : string.Empty),
                     11, false, MutedColor));
                 var statRow = new VisualElement();
                 statRow.style.flexDirection = FlexDirection.Row;
                 statRow.style.justifyContent = Justify.SpaceBetween;
-                statRow.Add(MakeMetric("BIENESTAR", active.Wellness.ToString()));
-                statRow.Add(MakeMetric("LEGITIMIDAD", active.Legitimacy.ToString()));
-                statRow.Add(MakeMetric("REPUTACIÓN", active.NeighborhoodReputation.ToString()));
+                statRow.Add(MakeMetric(L("hud.wellbeing", "BIENESTAR"), active.Wellness.ToString()));
+                statRow.Add(MakeMetric(L("hud.legitimacy", "LEGITIMIDAD"), active.Legitimacy.ToString()));
+                statRow.Add(MakeMetric(L("hud.reputation", "REPUTACIÓN"), active.NeighborhoodReputation.ToString()));
                 activeCard.Add(statRow);
-                activeCard.Add(MakeLabel("Cuidados " + active.Care + " · Ocupación " + active.Occupy +
-                    " · Compartir " + active.Share + " · Regeneración " + active.Regenerate,
+                activeCard.Add(MakeLabel(L("hud.stats.care", "Cuidados ") + active.Care + " · " + L("hud.stats.occupy", "Ocupación ") + active.Occupy +
+                    " · " + L("hud.stats.share", "Compartir ") + active.Share + " · " + L("hud.stats.regenerate", "Regeneración ") + active.Regenerate,
                     10, false, MutedColor));
                 content.Add(activeCard);
             }
 
-            content.Add(MakeLabel("PARTICIPANTES", 13, true, TextColor));
+            content.Add(MakeLabel(L("hud.participants", "PARTICIPANTES"), 13, true, TextColor));
             foreach (var player in state.Players)
             {
                 var isActive = active != null && player.Id == active.Id;
@@ -745,8 +745,8 @@ namespace Commonspoly.Presentation
                 identity.style.flexGrow = 1;
                 identity.Add(MakeLabel((isActive ? "▶ " : string.Empty) + player.Name,
                     12, isActive, isActive ? AccentColor : TextColor));
-                identity.Add(MakeLabel(player.InAgora ? "EN ÁGORA" :
-                    player.IsDetained ? "DETENIDA · " + player.DetentionRoundsLeft : player.Controller.ToString(),
+                identity.Add(MakeLabel(player.InAgora ? L("hud.in_agora", "EN ÁGORA") :
+                    player.IsDetained ? L("hud.detained_status", "DETENIDA · ") + player.DetentionRoundsLeft : player.Controller.ToString(),
                     9, false, MutedColor));
                 row.Add(identity);
                 row.Add(MakeLabel("B " + player.Wellness + "   L " + player.Legitimacy +
@@ -759,24 +759,24 @@ namespace Commonspoly.Presentation
             var privateCount = resources.Count(t => t.State == GoodState.Private);
             var publicCount = resources.Count(t => t.State == GoodState.Public);
             var commonCount = resources.Count(t => t.State == GoodState.Common);
-            content.Add(MakeLabel("BIENES Y COMUNALIZACIÓN", 13, true, TextColor));
-            content.Add(MakeLabel("Privados " + privateCount + " · Públicos " + publicCount +
-                " · Comunes " + commonCount, 11, false, MutedColor));
-            content.Add(MakeProgress("Comunalización",
+            content.Add(MakeLabel(L("hud.goods_commoning", "BIENES Y COMUNALIZACIÓN"), 13, true, TextColor));
+            content.Add(MakeLabel(L("hud.private", "Privados ") + privateCount + " · " + L("hud.public", "Públicos ") + publicCount +
+                " · " + L("hud.common", "Comunes ") + commonCount, 11, false, MutedColor));
+            content.Add(MakeProgress(L("hud.commoning", "Comunalización"),
                 resources.Count == 0 ? 1f : (float)commonCount / resources.Count,
                 (resources.Count == 0 ? 100f : 100f * commonCount / resources.Count).ToString("0") + "%"));
 
             var totalLegitimacy = state.Players.Sum(p => p.Legitimacy);
             var targetLegitimacy = Mathf.Max(1, state.Players.Count * 10);
-            content.Add(MakeProgress("Legitimidad colectiva",
+            content.Add(MakeProgress(L("hud.collective_legitimacy", "Legitimidad colectiva"),
                 Mathf.Clamp01((float)totalLegitimacy / targetLegitimacy),
                 totalLegitimacy + " / " + targetLegitimacy));
 
             if (state.Speculators != null && state.Speculators.Count > 0)
             {
-                content.Add(MakeLabel("ESPECULADORES", 13, true, TextColor));
+                content.Add(MakeLabel(L("hud.speculators", "ESPECULADORES"), 13, true, TextColor));
                 foreach (var speculator in state.Speculators)
-                    content.Add(MakeLabel(speculator.Name + " · casilla " + speculator.Position,
+                    content.Add(MakeLabel(speculator.Name + " · " + L("hud.tile", "casilla ") + speculator.Position,
                         11, false, MutedColor));
             }
 
@@ -785,10 +785,10 @@ namespace Commonspoly.Presentation
                 content.Add(MakeLabel(state.NeighborhoodDecision.Title, 13, true, AccentColor));
                 var ratio = state.NeighborhoodDecision.TrustAccumulated /
                             Math.Max(0.01, state.NeighborhoodDecision.RequiredTrust);
-                content.Add(MakeProgress("Quórum vecinal", (float)ratio,
+                content.Add(MakeProgress(L("hud.neighborhood_quorum", "Quórum vecinal"), (float)ratio,
                     state.NeighborhoodDecision.TrustAccumulated.ToString("0.00") + " / " +
                     state.NeighborhoodDecision.RequiredTrust.ToString("0.0")));
-                content.Add(MakeLabel("Votos emitidos: " + state.NeighborhoodDecision.VotesCast.Count,
+                content.Add(MakeLabel(L("hud.votes_cast", "Votos emitidos: ") + state.NeighborhoodDecision.VotesCast.Count,
                     10, false, MutedColor));
             }
         }
@@ -796,7 +796,7 @@ namespace Commonspoly.Presentation
         private void BuildActionContents(VisualElement panel, GameState state)
         {
             var content = GetScrollContent(panel);
-            content.Add(MakeLabel("CENTRO DE DECISIONES", 17, true, AccentColor));
+            content.Add(MakeLabel(L("hud.decision_center", "CENTRO DE DECISIONES"), 17, true, AccentColor));
             content.Add(MakeLabel(GetDecisionHeading(state), 15, true, TextColor));
             content.Add(MakeCardWithText(_session.StatusMessage));
             var choice = _session.PendingChoiceName;
@@ -808,20 +808,20 @@ namespace Commonspoly.Presentation
                     content.Add(MakeCardWithText(
                         CommonspolyLocalization.CardText(card.Id, "title", card.Title),
                         CommonspolyLocalization.CardText(card.Id, "description", card.Description)));
-                content.Add(MakeButton("APLICAR CARTA GLOBAL",
+                content.Add(MakeButton(L("action.apply_global_card", "APLICAR CARTA GLOBAL"),
                     _session.UiAcknowledgeGlobalCard, true));
             }
             else if (choice == "NeighborhoodVote")
             {
-                content.Add(MakeCardWithText("CONSULTA VECINAL",
-                    "Tu reputación determina el peso y la confianza de este voto."));
-                content.Add(MakeButton("EMITIR VOTO", _session.UiResolveNeighborhoodVote, true));
+                content.Add(MakeCardWithText(L("action.neighborhood_vote", "CONSULTA VECINAL"),
+                    L("action.neighborhood_vote.description", "Tu reputación determina el peso y la confianza de este voto.")));
+                content.Add(MakeButton(L("action.cast_vote", "EMITIR VOTO"), _session.UiResolveNeighborhoodVote, true));
             }
             else if (choice == "Resource")
             {
-                content.Add(MakeCardWithText("DECISIÓN SOBRE EL BIEN",
-                    "Elegí si avanzar con la desprivatización y comunalización del recurso."));
-                content.Add(MakeButton("DESPRIVATIZAR / COMUNALIZAR",
+                content.Add(MakeCardWithText(L("action.resource_decision", "DECISIÓN SOBRE EL BIEN"),
+                    L("action.resource_decision.description", "Elegí si avanzar con la desprivatización y comunalización del recurso.")));
+                content.Add(MakeButton(L("action.commonize", "DESPRIVATIZAR / COMUNALIZAR"),
                     () => _session.UiResolveResourceDecision(true), true));
                 content.Add(MakeButton("PASAR",
                     () => _session.UiResolveResourceDecision(false), false));
@@ -834,13 +834,13 @@ namespace Commonspoly.Presentation
                         CommonspolyLocalization.CardText(card.Id, "title", card.Title),
                         CommonspolyLocalization.CardText(card.Id, "description", card.Description),
                         CommonspolyLocalization.CardText(card.Id, "impact", card.ImpactText)));
-                content.Add(MakeButton("RESOLVER SITUACIÓN",
+                content.Add(MakeButton(L("action.resolve_situation", "RESOLVER SITUACIÓN"),
                     _session.UiResolveSituationCard, true));
             }
             else if (choice == "Bureaucracy")
             {
-                content.Add(MakeCardWithText("BUROCRACIA",
-                    "Elegí un bien privado para aplicar la acción."));
+                content.Add(MakeCardWithText(L("action.bureaucracy", "BUROCRACIA"),
+                    L("action.bureaucracy.description", "Elegí un bien privado para aplicar la acción.")));
                 foreach (var tile in state.Tiles.Where(t =>
                     (t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry) &&
                     t.State == GoodState.Private))
@@ -854,11 +854,11 @@ namespace Commonspoly.Presentation
             }
             else if (choice == "Crowdfunding")
             {
-                content.Add(MakeCardWithText("CROWDFUNDING",
-                    "Elegí a quién apoyar y definí el aporte de Bienestar."));
+                content.Add(MakeCardWithText(L("action.crowdfunding", "CROWDFUNDING"),
+                    L("action.crowdfunding.description", "Elegí a quién apoyar y definí el aporte de Bienestar.")));
                 var amountRow = new VisualElement();
                 amountRow.style.flexDirection = FlexDirection.Row;
-                amountRow.Add(MakeLabel("APORTE", 10, true, MutedColor));
+                amountRow.Add(MakeLabel(L("action.contribution", "APORTE"), 10, true, MutedColor));
                 for (var amount = 1; amount <= 3; amount++)
                 {
                     var selectedAmount = amount;
@@ -882,8 +882,8 @@ namespace Commonspoly.Presentation
                 var candidates = state.Tiles.Where(t =>
                     t.State == GoodState.Common && t.Category != TileCategory.InalienableCommon).ToList();
                 var required = _session.TragedySelectionRequiredCount;
-                content.Add(MakeCardWithText("TRAGEDIA DE LOS COMUNES",
-                    "Seleccioná exactamente " + required + " bienes. Elegidos: " +
+                content.Add(MakeCardWithText(L("action.tragedy", "TRAGEDIA DE LOS COMUNES"),
+                    L("action.tragedy.select_exactly", "Seleccioná exactamente ") + required + L("action.tragedy.selected", " bienes. Elegidos: ") +
                     _session.TragedySelectionCount + " / " + required));
                 foreach (var tile in candidates)
                 {
@@ -893,14 +893,14 @@ namespace Commonspoly.Presentation
                         () => _session.UiToggleTragedyTarget(tileId, !selected), selected));
                     content.Add(MakeLabel(CommonspolyBoardText.Description(tile), 9, false, MutedColor));
                 }
-                content.Add(MakeButton("CONFIRMAR PRIVATIZACIÓN COLECTIVA",
+                content.Add(MakeButton(L("action.confirm_collective_privatization", "CONFIRMAR PRIVATIZACIÓN COLECTIVA"),
                     _session.UiConfirmTragedy, true,
                     _session.TragedySelectionCount == required));
             }
             else if (choice == "AgoraVote")
             {
-                content.Add(MakeCardWithText("ASAMBLEA DEL ÁGORA",
-                    "¿Qué categoría de bienes querés priorizar para la comunalización?"));
+                content.Add(MakeCardWithText(L("action.agora_assembly", "ASAMBLEA DEL ÁGORA"),
+                    L("action.agora_assembly.description", "¿Qué categoría de bienes querés priorizar para la comunalización?")));
                 foreach (GoodType category in Enum.GetValues(typeof(GoodType)))
                 {
                     var selectedCategory = category;
@@ -910,8 +910,8 @@ namespace Commonspoly.Presentation
             }
             else if (choice == "Rescue")
             {
-                content.Add(MakeCardWithText("RESCATE SOLIDARIO",
-                    "La comunidad puede liberar a una persona detenida mediante Bienestar."));
+                content.Add(MakeCardWithText(L("action.solidarity_rescue", "RESCATE SOLIDARIO"),
+                    L("action.solidarity_rescue.description", "La comunidad puede liberar a una persona detenida mediante Bienestar.")));
                 foreach (var victim in state.Players.Where(p => p.IsDetained))
                     foreach (var rescuer in state.Players.Where(p => p.Id != victim.Id))
                     {
@@ -924,25 +924,25 @@ namespace Commonspoly.Presentation
                             " · " + cost + " Bienestar",
                             () => _session.UiResolveRescue(rescuerId, victimId), false));
                     }
-                content.Add(MakeButton("CONTINUAR SIN RESCATAR",
+                content.Add(MakeButton(L("action.skip_rescue", "CONTINUAR SIN RESCATAR"),
                     _session.UiSkipRescue, false));
             }
             else if (_session.IsHumanTurnReady)
             {
-                content.Add(MakeCardWithText("TU TURNO",
-                    "Elegí una acción. También podés usar ESPACIO para lanzar el dado."));
+                content.Add(MakeCardWithText(L("action.your_turn", "TU TURNO"),
+                    L("action.your_turn.description", "Elegí una acción. También podés usar ESPACIO para lanzar el dado.")));
                 if (state.ActivePlayer.InAgora)
-                    content.Add(MakeButton("PERMANECER EN EL ÁGORA",
+                    content.Add(MakeButton(L("action.stay_agora", "PERMANECER EN EL ÁGORA"),
                         _session.UiStayInAgora, false));
 
                 if (state.NeighborhoodDecision == null && state.Ruleset == RulesetMode.Expanded)
-                    content.Add(MakeButton("CONVOCAR REFERÉNDUM VECINAL",
+                    content.Add(MakeButton(L("action.call_neighborhood_referendum", "CONVOCAR REFERÉNDUM VECINAL"),
                         _session.UiTriggerNeighborhoodDecision, false));
 
                 if (state.NeighborhoodDecision != null &&
                     NeighborhoodDecisionRules.IsAtPollingStation(state, state.ActivePlayer) &&
                     !state.NeighborhoodDecision.VotesCast.Contains(state.ActivePlayer.Id))
-                    content.Add(MakeButton("VOTAR EN ESTA URNA",
+                    content.Add(MakeButton(L("action.vote_at_polling_station", "VOTAR EN ESTA URNA"),
                         _session.UiVoteAtPollingStation, false));
 
                 content.Add(MakeButton("LANZAR DADO",
@@ -950,8 +950,8 @@ namespace Commonspoly.Presentation
             }
             else
             {
-                content.Add(MakeCardWithText("TURNO DE LA COMUNIDAD",
-                    "La partida está procesando una acción de otro participante."));
+                content.Add(MakeCardWithText(L("action.community_turn", "TURNO DE LA COMUNIDAD"),
+                    L("action.community_turn.description", "La partida está procesando una acción de otro participante.")));
             }
         }
 
@@ -1166,7 +1166,7 @@ namespace Commonspoly.Presentation
             switch (phase)
             {
                 case GamePhase.PlayerTurnReady: return "TURNO DE PARTICIPANTE";
-                case GamePhase.TileActionDecision: return "DECISIÓN DE CASILLA";
+                case GamePhase.TileActionDecision: return L("hud.phase.tile_decision", "DECISIÓN DE CASILLA");
                 case GamePhase.GlobalCard: return "CARTA GLOBAL";
                 case GamePhase.RoundTransition: return "CIERRE DE RONDA";
                 case GamePhase.GameOver: return "PARTIDA FINALIZADA";
@@ -1176,19 +1176,19 @@ namespace Commonspoly.Presentation
 
         private string GetDecisionHeading(GameState state)
         {
-            if (state.Phase == GamePhase.GlobalCard) return "Momento colectivo";
+            if (state.Phase == GamePhase.GlobalCard) return L("hud.decision.global", "Momento colectivo");
             switch (_session.PendingChoiceName)
             {
-                case "NeighborhoodVote": return "Votación en urna";
-                case "Resource": return "Transformar un bien";
-                case "Situation": return "Carta de situación";
-                case "Bureaucracy": return "Intervención burocrática";
-                case "Crowdfunding": return "Apoyo entre participantes";
-                case "Tragedy": return "Defensa de los comunes";
-                case "AgoraVote": return "Decisión asamblearia";
-                case "Rescue": return "Liberación solidaria";
+                case "NeighborhoodVote": return L("hud.decision.neighborhood_vote", "Votación en urna");
+                case "Resource": return L("hud.decision.resource", "Transformar un bien");
+                case "Situation": return L("hud.decision.situation", "Carta de situación");
+                case "Bureaucracy": return L("hud.decision.bureaucracy", "Intervención burocrática");
+                case "Crowdfunding": return L("hud.decision.crowdfunding", "Apoyo entre participantes");
+                case "Tragedy": return L("hud.decision.tragedy", "Defensa de los comunes");
+                case "AgoraVote": return L("hud.decision.agora", "Decisión asamblearia");
+                case "Rescue": return L("hud.decision.rescue", "Liberación solidaria");
                 default: return state.Phase == GamePhase.PlayerTurnReady
-                    ? "Preparar movimiento" : state.Phase.ToString();
+                    ? L("hud.decision.prepare_move", "Preparar movimiento") : state.Phase.ToString();
             }
         }
 
