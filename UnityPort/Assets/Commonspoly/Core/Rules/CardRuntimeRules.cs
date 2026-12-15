@@ -10,6 +10,8 @@ namespace Commonspoly.Core.Rules
         public bool Success;
         public string ErrorCode;
         public string Message;
+        public string MessageKey;
+        public string[] MessageArguments;
         public GameState State;
         public CardDefinition Card;
         public CardEffectResult Effect;
@@ -60,6 +62,8 @@ namespace Commonspoly.Core.Rules
             {
                 Success = true,
                 Message = effect.Message,
+                MessageKey = effect.MessageKey,
+                MessageArguments = effect.MessageArguments,
                 State = next,
                 Card = card,
                 Effect = effect
@@ -122,6 +126,8 @@ namespace Commonspoly.Core.Rules
             {
                 Success = true,
                 Message = effect.Message,
+                MessageKey = effect.MessageKey,
+                MessageArguments = effect.MessageArguments,
                 State = next,
                 Card = card,
                 Effect = effect
