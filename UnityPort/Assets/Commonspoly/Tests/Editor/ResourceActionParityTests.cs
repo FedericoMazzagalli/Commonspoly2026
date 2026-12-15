@@ -258,6 +258,33 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CrowdfundingOutcome_UsesStructuredArgumentsThroughTurnCoordinator()
+        {
+            var state = StateAt(2, GoodState.Private);
+            var crowdfundingTile = state.Tiles.Single(t => t.SpecialType == SpecialTileType.Crowdfunding);
+            state.ActivePlayer.Position = crowdfundingTile.Id;
+            state.ActivePlayer.Wellness = 8;
+            var donorName = state.ActivePlayer.Name;
+            var recipient = state.Players.Single(p => p.Id != state.ActivePlayer.Id);
+
+            var result = GameTurnCoordinator.ResolveCrowdfunding(state, recipient.Id, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.crowdfunding.donation", result.MessageKey);
+            Assert.AreEqual(donorName, result.MessageArguments[0]);
+            Assert.AreEqual("2", result.MessageArguments[1]);
+            Assert.AreEqual(recipient.Name, result.MessageArguments[2]);
+            Assert.AreEqual("4", result.MessageArguments[3]);
+            Assert.AreEqual("3", result.MessageArguments[4]);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual(
+                donorName + " donated 2 Wellbeing to " + recipient.Name +
+                " through Crowdfunding (+4 Legitimacy, +3 Neighborhood Reputation).",
+                CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message));
+        }
+
+        [Test]
         public void PassingPublicGood_ProvidesBasicBenefitAndPenalizesIndividualRent()
         {
             var state = StateAt(2, GoodState.Public);
