@@ -157,6 +157,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - English difficulty labels are presentation-only; the selected mode continues to map to the original game rules.
 
 
+## Card and dynamic-template regression checks
+
+- Editor regression coverage asserts the expected 44 English card entries, checks the expected field count for a global card and a situation card, and verifies unknown card IDs do not report translations.
+- Environmental message-template coverage verifies that a registered regional catalog override is used and that numeric parameters are formatted with the selected locale culture.
+- These tests validate presentation data and formatting only; they do not prove native-speaker review or replace full UI localization QA. They are committed but have not yet been executed in Unity Editor.
+
 ## Card translation coverage checks
 
 - The reviewed English card copy currently covers all 44 base card IDs.
