@@ -287,3 +287,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - Dice movement results use stable keys for normal movement and entry into the Central Agora, with die value and destination passed as arguments.
 - Session status now retains structured metadata for both direct movement actions and neighborhood referendum votes. Existing Spanish `Message` text remains available as a fallback for older callers.
 - Editor regression tests cover crowdfunding, Tragedy, referendum tier labels and movement summaries in English. These tests have not been run in Unity Editor.
+
+
+## Structured global and situation-card effect messages
+
+- All 20 global cards and 24 situation cards now expose stable effect-message keys in the form `game.card.effect.<CARD_ID>.<OUTCOME>`.
+- Card-effect parameters are serialized in explicit call order using invariant values, while the existing Spanish `Message` text remains available as a backward-compatible fallback.
+- The card runtime and turn coordinator carry the key and ordered arguments into the session status; the presentation layer formats the result with the active locale.
+- English starter catalog entries cover every registered effect branch, including conditional outcomes. Spanish keeps the canonical rule text as the fallback; other locale packs can override the same stable keys.
+- This migration changes only result presentation. Card IDs, conditions, numerical effects, random behavior and turn progression are unchanged.
+- Editor regression tests cover full English key coverage and the global/situation card propagation paths. They are committed source tests and have not yet been executed in Unity Editor.
