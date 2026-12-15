@@ -93,3 +93,9 @@ The localization resolver and extensible catalog registration are in place. Only
 - Decision headings and the tile-decision phase also use the catalog.
 - English starter entries are included; Spanish source strings remain the fallback. Other locale packs can override each `hud.*` and `action.*` key independently.
 - No action callback, eligibility condition, resource amount, turn sequence or gameplay rule was changed.
+
+
+## Shared HUD labels and game phases
+
+- Good-state labels in the event history, the shared PASS action, cooperative-game subtitle and all primary game-phase labels now resolve through localization keys.
+- English starter translations are included; all values remain overrideable through locale catalogs.
