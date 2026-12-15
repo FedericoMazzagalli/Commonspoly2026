@@ -97,6 +97,10 @@ namespace Commonspoly.Tests
                     "Missing English bonus summary for " + player.Id);
                 Assert.IsFalse(CommonspolyCharacterText.BonusTitle(player).StartsWith("character."),
                     "Raw character localization key leaked for " + player.Id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyCharacterText.Biography(player)),
+                    "Missing English biography for " + player.Id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyCharacterText.BonusDescription(player)),
+                    "Missing English bonus description for " + player.Id);
             }
 
             CommonspolyLocalization.SetLocale("es", false);
@@ -104,6 +108,8 @@ namespace Commonspoly.Tests
             {
                 Assert.AreEqual(player.UniqueBonusTitle, CommonspolyCharacterText.BonusTitle(player));
                 Assert.AreEqual(player.UniqueBonusShortLabel, CommonspolyCharacterText.BonusShortLabel(player));
+                Assert.AreEqual(player.Bio, CommonspolyCharacterText.Biography(player));
+                Assert.AreEqual(player.UniqueBonusDescription, CommonspolyCharacterText.BonusDescription(player));
             }
         }
         [Test]
