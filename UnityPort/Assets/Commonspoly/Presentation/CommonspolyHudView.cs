@@ -311,7 +311,7 @@ namespace Commonspoly.Presentation
             identity.style.width = new Length(_compactLayout ? 42 : 22, LengthUnit.Percent);
             identity.Add(MakeLabel("COMMONSPOLY", _compactLayout ? 16 : 20, true, TextColor));
             if (!_compactLayout)
-                identity.Add(MakeLabel("JUEGO COOPERATIVO", 10, true, AccentColor));
+                identity.Add(MakeLabel(L("hud.cooperative_game", "JUEGO COOPERATIVO"), 10, true, AccentColor));
             header.Add(identity);
 
             var metrics = new VisualElement();
@@ -450,9 +450,9 @@ namespace Commonspoly.Presentation
         {
             switch (state)
             {
-                case GoodState.Private: return "PRIVADO";
-                case GoodState.Public: return "PÚBLICO";
-                case GoodState.Common: return "COMÚN";
+                case GoodState.Private: return L("hud.good_state.private", "PRIVADO");
+                case GoodState.Public: return L("hud.good_state.public", "PÚBLICO");
+                case GoodState.Common: return L("hud.good_state.common", "COMÚN");
                 default: return state.ToString().ToUpperInvariant();
             }
         }
@@ -823,7 +823,7 @@ namespace Commonspoly.Presentation
                     L("action.resource_decision.description", "Elegí si avanzar con la desprivatización y comunalización del recurso.")));
                 content.Add(MakeButton(L("action.commonize", "DESPRIVATIZAR / COMUNALIZAR"),
                     () => _session.UiResolveResourceDecision(true), true));
-                content.Add(MakeButton("PASAR",
+                content.Add(MakeButton(L("action.pass", "PASAR"),
                     () => _session.UiResolveResourceDecision(false), false));
             }
             else if (choice == "Situation")
@@ -850,7 +850,7 @@ namespace Commonspoly.Presentation
                         () => _session.UiResolveBureaucracy(tileId), false));
                     content.Add(MakeLabel(CommonspolyBoardText.Description(tile), 9, false, MutedColor));
                 }
-                content.Add(MakeButton("PASAR", _session.UiPassOptionalDecision, false));
+                content.Add(MakeButton(L("action.pass", "PASAR"), _session.UiPassOptionalDecision, false));
             }
             else if (choice == "Crowdfunding")
             {
@@ -875,7 +875,7 @@ namespace Commonspoly.Presentation
                     content.Add(MakeButton(player.Name + " · Bienestar " + player.Wellness,
                         () => _session.UiResolveCrowdfunding(recipientId), false));
                 }
-                content.Add(MakeButton("PASAR", _session.UiPassOptionalDecision, false));
+                content.Add(MakeButton(L("action.pass", "PASAR"), _session.UiPassOptionalDecision, false));
             }
             else if (choice == "Tragedy")
             {
@@ -1165,11 +1165,11 @@ namespace Commonspoly.Presentation
         {
             switch (phase)
             {
-                case GamePhase.PlayerTurnReady: return "TURNO DE PARTICIPANTE";
+                case GamePhase.PlayerTurnReady: return L("hud.phase.player_turn", "TURNO DE PARTICIPANTE");
                 case GamePhase.TileActionDecision: return L("hud.phase.tile_decision", "DECISIÓN DE CASILLA");
-                case GamePhase.GlobalCard: return "CARTA GLOBAL";
-                case GamePhase.RoundTransition: return "CIERRE DE RONDA";
-                case GamePhase.GameOver: return "PARTIDA FINALIZADA";
+                case GamePhase.GlobalCard: return L("hud.phase.global_card", "CARTA GLOBAL");
+                case GamePhase.RoundTransition: return L("hud.phase.round_transition", "CIERRE DE RONDA");
+                case GamePhase.GameOver: return L("hud.phase.game_over", "PARTIDA FINALIZADA");
                 default: return phase.ToString().ToUpperInvariant();
             }
         }
