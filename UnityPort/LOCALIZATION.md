@@ -82,6 +82,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - These checks protect presentation coverage only. They do not alter tile IDs, coordinates, categories, effects, movement, or tutorial/gameplay rules.
 - The tests are committed but still require execution in the Unity Editor Test Runner; no passing runtime test result is claimed.
 
+## Spanish HUD catalog completion pass
+
+- A static audit compared all 111 literal localization calls in `CommonspolyHudView` against the built-in Spanish and English catalogs.
+- The English catalog already covered all 111 keys. Four Spanish entries were missing and have now been added: participant occupation and regeneration labels, the public-goods label, and the selected-goods suffix used by the Tragedy of the Commons decision.
+- Editor regression assertions cover all four entries. The audit is scoped to literal `L(key, fallback)` calls in the HUD; it is not a complete audit of every dynamic string in every presentation component.
+- The changes affect display copy only and do not change game rules, values, or action handling.
+
 ## Card localization status
 
 - The base catalog contains 20 global cards and 24 situation cards (44 total).
