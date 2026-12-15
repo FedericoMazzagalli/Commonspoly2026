@@ -61,3 +61,11 @@ The localization resolver and extensible catalog registration are in place. Only
 - The Bureaucracy and Tragedy of the Commons selection lists display each candidate tile's localized description as supporting context.
 - Custom locale catalogs can override any entry with `board.<CODE>.description`; otherwise the source Spanish description is retained for unsupported languages.
 - Tile descriptions are presentation copy only. No gameplay effect, cost, eligibility rule or board coordinate is changed by localization.
+
+## Card localization status
+
+- The base catalog contains 20 global cards and 24 situation cards (44 total).
+- `CommonspolyCardText` supplies English titles and descriptions for all 44 cards, plus situation-card impact text. The HUD resolves these through `CommonspolyLocalization.CardText` at display time.
+- Community translation packs can override individual fields with keys in the form `card.<CARD_ID>.<field>`, where field is `title`, `description` or `impact`.
+- Spanish remains the source copy and fallback. Global-card quote fields are not currently displayed in the decision panel and have not yet been migrated into the English presentation catalog.
+- Card IDs, conditions, numeric values, triggers and gameplay effects are unchanged. Translation data is presentation-only.
