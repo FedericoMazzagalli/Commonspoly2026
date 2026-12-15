@@ -197,6 +197,7 @@ namespace Commonspoly.Presentation
                     {
                         _mobileTab = direction.x > 0 ? 1 : 0;
                         ApplyMobileTab();
+                        CacheNavigableButtons();
                     }
                     _nextGamepadRepeatTime = Time.unscaledTime + 0.22f;
                     _lastGamepadDirection = direction;
@@ -232,6 +233,7 @@ namespace Commonspoly.Presentation
             {
                 _mobileTab = 1 - _mobileTab;
                 ApplyMobileTab();
+                CacheNavigableButtons();
             }
         }
 
@@ -310,7 +312,7 @@ namespace Commonspoly.Presentation
             atmosphere.style.right = _compactLayout ? 14 : 180;
             header.Add(atmosphere);
 
-            if (state.Mode != GameMode.OnlineMultiplayer)
+            if (state.Mode != GameMode.OnlineMultiplayer && state.Phase != GamePhase.GameOver)
             {
                 var pauseButton = MakeButton("Ⅱ", TogglePauseMenu, false);
                 pauseButton.name = "CommonspolyPauseButton";
@@ -694,9 +696,9 @@ namespace Commonspoly.Presentation
             _mobileTabs.style.paddingTop = 4;
             _mobileTabs.style.paddingBottom = 4;
             _mobileTabs.Add(MakeButton("COMUNIDAD",
-                () => { _mobileTab = 0; ApplyMobileTab(); }, _mobileTab == 0));
+                () => { _mobileTab = 0; ApplyMobileTab(); CacheNavigableButtons(); }, _mobileTab == 0));
             _mobileTabs.Add(MakeButton("DECISIONES",
-                () => { _mobileTab = 1; ApplyMobileTab(); }, _mobileTab == 1));
+                () => { _mobileTab = 1; ApplyMobileTab(); CacheNavigableButtons(); }, _mobileTab == 1));
             _root.Add(_mobileTabs);
         }
 
@@ -734,8 +736,8 @@ namespace Commonspoly.Presentation
         {
             if (_compactLayout) return;
             var hintText = _compactLayout
-                ? "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER o ESPACIO: activar"
-                : "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar     CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer";
+                ? "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar · ESC: pausa"
+                : "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar · ESC: pausa     MANDO · Cruceta: recorrer · A: activar · START: pausa     CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer";
             var hint = MakeLabel(hintText, 9, false, MutedColor);
             hint.style.position = Position.Absolute;
             hint.style.left = 14;
