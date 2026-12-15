@@ -86,6 +86,25 @@ namespace Commonspoly.Tests
             CollectionAssert.AreEqual(
                 new[] { "Carolina", "Chelsea", "Matsuko", "Moha", "Prafulla", "Temple", "Whina", "Yayo" },
                 roster.ConvertAll(player => player.Name));
+
+            Assert.AreEqual(OfficialCharacterCatalog.ExpectedCharacterCount, CommonspolyCharacterText.EnglishBonusCount);
+            CommonspolyLocalization.SetLocale("en", false);
+            foreach (var player in roster)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyCharacterText.BonusTitle(player)),
+                    "Missing English bonus title for " + player.Id);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyCharacterText.BonusShortLabel(player)),
+                    "Missing English bonus summary for " + player.Id);
+                Assert.IsFalse(CommonspolyCharacterText.BonusTitle(player).StartsWith("character."),
+                    "Raw character localization key leaked for " + player.Id);
+            }
+
+            CommonspolyLocalization.SetLocale("es", false);
+            foreach (var player in roster)
+            {
+                Assert.AreEqual(player.UniqueBonusTitle, CommonspolyCharacterText.BonusTitle(player));
+                Assert.AreEqual(player.UniqueBonusShortLabel, CommonspolyCharacterText.BonusShortLabel(player));
+            }
         }
         [Test]
         public void BuiltInCatalogs_ContainCoreMenuHudAndAccessibilityKeys()
