@@ -1,7 +1,7 @@
 {
   "name": "Commonspoly.Core.Tests",
   "rootNamespace": "Commonspoly.Tests",
-  "references": ["Commonspoly.Core"],
+  "references": ["Commonspoly.Core", "Commonspoly.Editor"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
