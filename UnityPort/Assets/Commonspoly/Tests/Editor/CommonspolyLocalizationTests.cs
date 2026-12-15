@@ -156,7 +156,7 @@ namespace Commonspoly.Tests
             }
         }
         [Test]
-        public void NeighborhoodVoteOutcome_UsesLocalizedReputationTierAndQuorumMessage()
+        public void NeighborhoodVoteOutcome_UsesLocalizedReputationTierAndNonQuorumMessage()
         {
             var state = new BasicGameRules().CreateNewGame(new NewGameConfig
             {
@@ -178,6 +178,34 @@ namespace Commonspoly.Tests
             Assert.AreEqual(
                 result.State.ActivePlayer.Name +
                 " (Neutral · 65% trust, 1x weight) voted in person (+2 Wellbeing, +2 Legitimacy, +2 Neighborhood Reputation · quorum 1.00/2.0).",
+                CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message));
+        }
+
+        [Test]
+        public void NeighborhoodVoteOutcome_UsesSeparateLocalizedQuorumMessage()
+        {
+            var state = new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 20261216u,
+                PlayerCount = 4,
+                SpeculatorCount = 0,
+                Mode = GameMode.Solo
+            });
+            state.ActivePlayer.Position = 4;
+            state.ActivePlayer.NeighborhoodReputation = 10;
+            state.NeighborhoodDecision = NeighborhoodDecisionRules.Create(state);
+
+            var result = NeighborhoodDecisionRules.CastCurrentPlayerVote(state);
+
+            Assert.IsTrue(result.Success);
+            Assert.IsTrue(result.QuorumReached);
+            Assert.AreEqual("game.neighborhood.vote.quorum", result.MessageKey);
+            Assert.AreEqual("EXEMPLARY", result.MessageArguments[1]);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual(
+                result.State.ActivePlayer.Name +
+                " (Exemplary · 95% trust, 2x weight) voted in person (+2 Wellbeing, +3 Legitimacy, +2 Neighborhood Reputation · quorum 2.00/2.0). Quorum reached! A new Common Good was established.",
                 CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message));
         }
 
