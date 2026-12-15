@@ -144,6 +144,8 @@ namespace Commonspoly.Presentation.Board
             foreach (var tile in state.Tiles)
                 CreateTile(tile);
 
+            UpdateCameraBoardBounds(state.Tiles);
+
             if (_selectedTile != null)
             {
                 var selectedId = _selectedTile.Id;
@@ -169,6 +171,39 @@ namespace Commonspoly.Presentation.Board
 
             CreateCenterDecoration();
             _lastState = state;
+        }
+
+        private void UpdateCameraBoardBounds(List<BoardTile> tiles)
+        {
+            if (tiles == null || tiles.Count == 0) return;
+
+            var minX = float.PositiveInfinity;
+            var maxX = float.NegativeInfinity;
+            var minZ = float.PositiveInfinity;
+            var maxZ = float.NegativeInfinity;
+
+            foreach (var tile in tiles)
+            {
+                var halfWidth = Mathf.Max(0.1f, tile.Width) * 0.5f;
+                var halfDepth = Mathf.Max(0.1f, tile.Depth) * 0.5f;
+                var radians = tile.Rotation * Mathf.Deg2Rad;
+                var extentX = Mathf.Abs(Mathf.Cos(radians)) * halfWidth +
+                              Mathf.Abs(Mathf.Sin(radians)) * halfDepth;
+                var extentZ = Mathf.Abs(Mathf.Sin(radians)) * halfWidth +
+                              Mathf.Abs(Mathf.Cos(radians)) * halfDepth;
+                minX = Mathf.Min(minX, tile.X - extentX);
+                maxX = Mathf.Max(maxX, tile.X + extentX);
+                minZ = Mathf.Min(minZ, tile.Z - extentZ);
+                maxZ = Mathf.Max(maxZ, tile.Z + extentZ);
+            }
+
+            var bounds = new Bounds(
+                new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f),
+                new Vector3(Mathf.Max(1f, maxX - minX), boardHeight, Mathf.Max(1f, maxZ - minZ)));
+            var mainCamera = Camera.main;
+            if (mainCamera == null) return;
+            var controller = mainCamera.GetComponent<CommonspolyCameraController>();
+            if (controller != null) controller.SetBoardBounds(bounds);
         }
 
         private void EnsureRoots()
