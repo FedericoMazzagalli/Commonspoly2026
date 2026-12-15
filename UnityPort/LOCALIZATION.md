@@ -229,3 +229,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - A new Editor regression test checks every runtime HUD label key used for game modes, difficulty levels, rulesets, results, player controllers, good categories and phase states in both Spanish and English.
 - The same test asserts that the eight official character IDs and proper names remain stable and are not translated as enum labels.
 - This guards the dynamic HUD lookup path (`GetEnumLabel`) against exposing raw enum identifiers when new states are introduced. The test is committed but still requires execution in Unity Editor.
+
+
+## Playable character ability localization
+
+- The community HUD now displays each participant's special-ability title and concise effect summary beneath their identity.
+- `CommonspolyCharacterText` resolves stable character-ID keys (`character.<id>.bonus.title` and `character.<id>.bonus.short`) so translation packs can override each field without changing character identity or gameplay data.
+- Reviewed English starter copy covers all eight official character abilities. Spanish continues to use the canonical source text from `OfficialCharacterCatalog`.
+- Editor regression coverage checks that all eight English titles and summaries resolve, no raw key is shown, and Spanish output matches the source catalog. These tests are committed source coverage and have not yet been run in Unity Editor.
+- Biographies, identity descriptions and full ability explanations are not yet displayed in the HUD; they remain a separate localization and character-profile presentation task.
