@@ -746,6 +746,12 @@ namespace Commonspoly.Presentation
                 activeCard.Add(MakeLabel(L("hud.stats.care", "Cuidados ") + active.Care + " · " + L("hud.stats.occupy", "Ocupación ") + active.Occupy +
                     " · " + L("hud.stats.share", "Compartir ") + active.Share + " · " + L("hud.stats.regenerate", "Regeneración ") + active.Regenerate,
                     10, false, MutedColor));
+                var biography = CommonspolyCharacterText.Biography(active);
+                if (!string.IsNullOrWhiteSpace(biography))
+                    activeCard.Add(MakeLabel(biography, 10, false, TextColor));
+                var bonusDescription = CommonspolyCharacterText.BonusDescription(active);
+                if (!string.IsNullOrWhiteSpace(bonusDescription))
+                    activeCard.Add(MakeLabel(bonusDescription, 10, false, MutedColor));
                 content.Add(activeCard);
             }
 
