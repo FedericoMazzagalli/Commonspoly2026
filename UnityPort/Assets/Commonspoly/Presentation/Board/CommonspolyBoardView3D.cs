@@ -27,6 +27,8 @@ namespace Commonspoly.Presentation.Board
         private BoardTile _selectedTile;
         private readonly List<BoardTile> _navigableTiles = new List<BoardTile>();
         private int _selectedTileIndex = -1;
+        private string _lastCameraFollowPlayerId;
+        private int _lastCameraFollowPosition = int.MinValue;
         private const float TapMovementThreshold = 18f;
 
         public event Action<BoardTile> TileSelected;
@@ -145,6 +147,7 @@ namespace Commonspoly.Presentation.Board
                 CreateTile(tile);
 
             UpdateCameraBoardBounds(state.Tiles);
+            UpdateCameraPlayerFollow(state);
 
             if (_selectedTile != null)
             {
@@ -204,6 +207,28 @@ namespace Commonspoly.Presentation.Board
             if (mainCamera == null) return;
             var controller = mainCamera.GetComponent<CommonspolyCameraController>();
             if (controller != null) controller.SetBoardBounds(bounds);
+        }
+
+        private void UpdateCameraPlayerFollow(GameState state)
+        {
+            var activePlayer = state != null ? state.ActivePlayer : null;
+            if (activePlayer == null) return;
+            if (activePlayer.Id == _lastCameraFollowPlayerId &&
+                activePlayer.Position == _lastCameraFollowPosition)
+                return;
+
+            var tile = state.Tiles.Find(candidate => candidate.Id == activePlayer.Position);
+            if (tile == null) return;
+
+            var mainCamera = Camera.main;
+            if (mainCamera == null) return;
+            var controller = mainCamera.GetComponent<CommonspolyCameraController>();
+            if (controller == null) return;
+
+            var localPosition = new Vector3(tile.X, boardHeight * 0.5f, tile.Z);
+            controller.FocusOn(transform.TransformPoint(localPosition));
+            _lastCameraFollowPlayerId = activePlayer.Id;
+            _lastCameraFollowPosition = activePlayer.Position;
         }
 
         private void EnsureRoots()
