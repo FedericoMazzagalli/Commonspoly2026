@@ -720,6 +720,14 @@ namespace Commonspoly.Presentation.Board
                 if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
                 PlayCardReveal("ACONTECIMIENTO COLECTIVO", crisis.Title,
                     crisis.Description, impact, true);
+                var crisisColor = crisis.Severity == CrisisSeverity.Critical
+                    ? new Color(1f, 0.30f, 0.22f)
+                    : crisis.Severity == CrisisSeverity.Opportunity
+                        ? new Color(0.22f, 0.92f, 0.60f)
+                        : new Color(1f, 0.72f, 0.24f);
+                HighlightEnvironmentalTargets(state, null, null, null,
+                    crisis.AffectedGoodType, crisis.AffectsAllGoods,
+                    "CRISIS", crisisColor);
             }
 
             var weather = state.ActiveWeatherEvent;
@@ -742,6 +750,75 @@ namespace Commonspoly.Presentation.Board
                     impact += "\n" + weather.AlertMessage;
                 PlayCardReveal("EVENTO CLIMÁTICO", weather.Title,
                     weather.Description, impact, true);
+                var weatherColor = weather.Severity == DynamicWeatherSeverity.Hazard
+                    ? new Color(0.30f, 0.66f, 1f)
+                    : weather.Severity == DynamicWeatherSeverity.Beneficial
+                        ? new Color(0.28f, 0.92f, 0.62f)
+                        : new Color(1f, 0.78f, 0.30f);
+                HighlightEnvironmentalTargets(state, weather.AffectedTileIds,
+                    weather.AffectedTileNames, weather.AffectedGoodTypes,
+                    null, false, "CLIMA", weatherColor);
+            }
+        }
+
+        private void HighlightEnvironmentalTargets(
+            GameState state,
+            List<int> affectedTileIds,
+            List<string> affectedTileNames,
+            List<GoodType> affectedGoodTypes,
+            GoodType? singleGoodType,
+            bool affectsAllGoods,
+            string eventLabel,
+            Color eventColor)
+        {
+            if (state == null || state.Tiles == null) return;
+
+            var affectedIds = new HashSet<int>();
+            foreach (var tile in state.Tiles)
+            {
+                if (tile == null || tile.GoodType == null) continue;
+                var matches = affectsAllGoods ||
+                    (singleGoodType.HasValue && tile.GoodType == singleGoodType);
+                if (!matches && affectedTileIds != null)
+                    matches = affectedTileIds.Contains(tile.Id);
+                if (!matches && affectedTileNames != null)
+                {
+                    foreach (var name in affectedTileNames)
+                    {
+                        if (!string.IsNullOrEmpty(name) &&
+                            string.Equals(name, tile.DisplayName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            matches = true;
+                            break;
+                        }
+                    }
+                }
+                if (!matches && affectedGoodTypes != null)
+                    matches = affectedGoodTypes.Contains(tile.GoodType.Value);
+                if (!matches) continue;
+
+                affectedIds.Add(tile.Id);
+                var tilePosition = new Vector3(tile.X, boardHeight + 0.30f, tile.Z);
+                PlayGoodStateCallout(tilePosition, eventLabel + " · " + tile.DisplayName, eventColor);
+                SpawnBoardPulse(
+                    new Vector3(tile.X, boardHeight * 0.5f + 0.035f, tile.Z),
+                    eventColor, Mathf.Max(tile.Width, tile.Depth) * 0.62f);
+            }
+
+            if (state.Players == null) return;
+            foreach (var player in state.Players)
+            {
+                if (player == null || !affectedIds.Contains(player.Position)) continue;
+                var tile = state.Tiles.Find(candidate => candidate != null &&
+                    candidate.Id == player.Position);
+                if (tile == null) continue;
+                var playerColor = ParseColor(player.Color, eventColor);
+                var tokenPosition = new Vector3(tile.X, tokenHeight + 0.38f, tile.Z);
+                PlayGoodStateCallout(tokenPosition,
+                    "PARTICIPANTE AFECTADO · " + player.Name, playerColor);
+                SpawnBoardPulse(
+                    new Vector3(tile.X, tokenHeight * 0.48f, tile.Z),
+                    playerColor, Mathf.Max(0.28f, tokenRadius * 2.2f));
             }
         }
 
