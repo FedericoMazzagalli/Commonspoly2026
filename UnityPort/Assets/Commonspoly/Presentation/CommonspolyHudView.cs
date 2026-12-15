@@ -30,6 +30,7 @@ namespace Commonspoly.Presentation
         private VisualElement _actionPanel;
         private VisualElement _mobileTabs;
         private bool _compactLayout;
+        private bool _pauseMenuVisible;
         private int _mobileTab;
         private int _nextTabIndex;
         private readonly System.Collections.Generic.List<Button> _navigableButtons = new System.Collections.Generic.List<Button>();
@@ -90,6 +91,9 @@ namespace Commonspoly.Presentation
                 Render();
             }
 
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+                TogglePauseMenu();
+
             UpdateGamepadNavigation();
         }
 
@@ -113,6 +117,7 @@ namespace Commonspoly.Presentation
             _root.style.backgroundColor = Color.clear;
 
             BuildTopBar(state);
+            if (_pauseMenuVisible) BuildPauseOverlay();
 
             if (state.Phase == GamePhase.GameOver)
             {
@@ -266,6 +271,12 @@ namespace Commonspoly.Presentation
             atmosphere.style.right = _compactLayout ? 14 : 180;
             header.Add(atmosphere);
 
+            var pauseButton = MakeButton("Ⅱ", TogglePauseMenu, false);
+            pauseButton.name = "CommonspolyPauseButton";
+            pauseButton.style.width = 42;
+            pauseButton.style.minHeight = 34;
+            header.Add(pauseButton);
+
             if (!_compactLayout)
             {
                 var phase = MakeLabel(GetPhaseLabel(state.Phase), 10, true, AccentColor);
@@ -276,6 +287,60 @@ namespace Commonspoly.Presentation
             }
 
             _root.Add(header);
+        }
+
+        private void TogglePauseMenu()
+        {
+            if (_session == null || _session.State == null ||
+                _session.State.Phase == GamePhase.GameOver) return;
+            _pauseMenuVisible = !_pauseMenuVisible;
+            _session.UiSetPaused(_pauseMenuVisible);
+            Render();
+        }
+
+        private void BuildPauseOverlay()
+        {
+            var overlay = new VisualElement { name = "CommonspolyPauseOverlay" };
+            overlay.style.position = Position.Absolute;
+            overlay.style.left = new Length(18, LengthUnit.Percent);
+            overlay.style.right = new Length(18, LengthUnit.Percent);
+            overlay.style.top = new Length(22, LengthUnit.Percent);
+            overlay.style.bottom = new Length(22, LengthUnit.Percent);
+            overlay.style.backgroundColor = PanelColor;
+            overlay.style.paddingLeft = 24;
+            overlay.style.paddingRight = 24;
+            overlay.style.paddingTop = 22;
+            overlay.style.paddingBottom = 22;
+            overlay.style.borderTopWidth = 2;
+            overlay.style.borderBottomWidth = 2;
+            overlay.style.borderLeftWidth = 2;
+            overlay.style.borderRightWidth = 2;
+            overlay.style.borderTopColor = AccentColor;
+            overlay.style.borderBottomColor = AccentColor;
+            overlay.style.borderLeftColor = AccentColor;
+            overlay.style.borderRightColor = AccentColor;
+            overlay.style.alignItems = Align.Center;
+            overlay.style.justifyContent = Justify.Center;
+            overlay.Add(MakeLabel("PARTIDA EN PAUSA", 22, true, AccentColor));
+            overlay.Add(MakeLabel("La partida y las decisiones locales están detenidas.", 12, false, TextColor));
+            overlay.Add(MakeButton("CONTINUAR", TogglePauseMenu, true));
+            overlay.Add(MakeButton("VOLVER AL MENÚ PRINCIPAL", ReturnToMainMenu, false));
+            _root.Add(overlay);
+        }
+
+        private void ReturnToMainMenu()
+        {
+            _session?.UiSetPaused(false);
+            int index = UnityEngine.SceneManagement.SceneUtility.GetBuildIndexByScenePath(
+                CommonspolyMainMenuView.MainMenuScenePath);
+            if (index < 0 || !Application.CanStreamedLevelBeLoaded(index))
+            {
+                _session?.UiSetStatus("No se encontró la escena del menú principal en Build Settings.");
+                _pauseMenuVisible = false;
+                Render();
+                return;
+            }
+            UnityEngine.SceneManagement.SceneManager.LoadScene(index);
         }
 
         private VisualElement BuildPanel(string name)
