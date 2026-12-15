@@ -401,13 +401,13 @@ namespace Commonspoly.Presentation
                     newCrisis == null ? null : CommonspolyEnvironmentalText.CrisisTitle(newCrisis)))
             {
                 if (oldCrisis != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.ended", "FIN DE CRISIS", "CRISIS ENDED"), CommonspolyEnvironmentalText.CrisisTitle(oldCrisis) + " · " + CommonspolyEnvironmentalText.Ui("history.event.ended", "acontecimiento finalizado o reemplazado.", "event ended or replaced."));
+                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.ended", "FIN DE CRISIS", "CRISIS ENDED"), CommonspolyEnvironmentalText.UiFormat("history.event.ended.detail", "{0} · acontecimiento finalizado o reemplazado.", "{0} · event ended or replaced.", CommonspolyEnvironmentalText.CrisisTitle(oldCrisis)));
                 if (newCrisis != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.started", "NUEVA CRISIS", "NEW CRISIS"), CommonspolyEnvironmentalText.CrisisTitle(newCrisis) + " · " + newCrisis.TurnsRemaining + CommonspolyEnvironmentalText.Ui("environment.turns_remaining", " turnos restantes.", " turns remaining."));
+                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.started", "NUEVA CRISIS", "NEW CRISIS"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.CrisisTitle(newCrisis), newCrisis.TurnsRemaining));
             }
             else if (newCrisis != null && oldCrisis != null && newCrisis.TurnsRemaining != oldCrisis.TurnsRemaining)
             {
-                AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.updated", "ACTUALIZACIÓN DE CRISIS", "CRISIS UPDATED"), CommonspolyEnvironmentalText.CrisisTitle(newCrisis) + " · " + newCrisis.TurnsRemaining + CommonspolyEnvironmentalText.Ui("environment.turns_remaining", " turnos restantes.", " turns remaining."));
+                AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.updated", "ACTUALIZACIÓN DE CRISIS", "CRISIS UPDATED"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.CrisisTitle(newCrisis), newCrisis.TurnsRemaining));
             }
 
             var oldWeather = _historySnapshot.ActiveWeatherEvent;
@@ -416,13 +416,13 @@ namespace Commonspoly.Presentation
                     newWeather == null ? null : CommonspolyEnvironmentalText.WeatherTitle(newWeather)))
             {
                 if (oldWeather != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.ended", "FIN DE EVENTO CLIMÁTICO", "WEATHER EVENT ENDED"), CommonspolyEnvironmentalText.WeatherTitle(oldWeather) + " · " + CommonspolyEnvironmentalText.Ui("history.event.ended", "acontecimiento finalizado o reemplazado.", "event ended or replaced."));
+                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.ended", "FIN DE EVENTO CLIMÁTICO", "WEATHER EVENT ENDED"), CommonspolyEnvironmentalText.UiFormat("history.event.ended.detail", "{0} · acontecimiento finalizado o reemplazado.", "{0} · event ended or replaced.", CommonspolyEnvironmentalText.WeatherTitle(oldWeather)));
                 if (newWeather != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.started", "NUEVO EVENTO CLIMÁTICO", "NEW WEATHER EVENT"), CommonspolyEnvironmentalText.WeatherTitle(newWeather) + " · " + newWeather.TurnsRemaining + CommonspolyEnvironmentalText.Ui("environment.turns_remaining", " turnos restantes.", " turns remaining."));
+                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.started", "NUEVO EVENTO CLIMÁTICO", "NEW WEATHER EVENT"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.WeatherTitle(newWeather), newWeather.TurnsRemaining));
             }
             else if (newWeather != null && oldWeather != null && newWeather.TurnsRemaining != oldWeather.TurnsRemaining)
             {
-                AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.updated", "ACTUALIZACIÓN CLIMÁTICA", "WEATHER UPDATED"), CommonspolyEnvironmentalText.WeatherTitle(newWeather) + " · " + newWeather.TurnsRemaining + CommonspolyEnvironmentalText.Ui("environment.turns_remaining", " turnos restantes.", " turns remaining."));
+                AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.updated", "ACTUALIZACIÓN CLIMÁTICA", "WEATHER UPDATED"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.WeatherTitle(newWeather), newWeather.TurnsRemaining));
             }
 
             if (_historySnapshot.Round != state.Round)
