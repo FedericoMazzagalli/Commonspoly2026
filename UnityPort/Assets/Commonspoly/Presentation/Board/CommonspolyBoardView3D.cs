@@ -144,6 +144,15 @@ namespace Commonspoly.Presentation.Board
                 if (collider != null) Destroy(collider);
             }
 
+            var surfaceCollider = surface.GetComponent<Collider>();
+            if (surfaceCollider != null)
+            {
+                if (generateColliders)
+                    _tileByCollider[surfaceCollider] = tile;
+                else
+                    Destroy(surfaceCollider);
+            }
+
             var renderer = surface.GetComponent<Renderer>();
             renderer.sharedMaterial = GetTileMaterial(tile);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
