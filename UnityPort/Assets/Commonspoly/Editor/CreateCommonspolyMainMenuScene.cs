@@ -21,6 +21,10 @@ namespace Commonspoly.Editor
         public static void CreateScene(bool showDialog)
         {
             EnsureFolders();
+            // Generate destinations first so Play in the Editor can navigate
+            // from the main menu without requiring a separate setup step.
+            CreateCommonspolyPrototypeScene.CreateScene(false);
+            CreateCommonspolyOnlineScene.CreateScene(false);
             PanelSettings settings = GetOrCreatePanelSettings();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -44,7 +48,7 @@ namespace Commonspoly.Editor
             cameraObject.transform.position = new Vector3(0f, 0f, -10f);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            CommonspolyBuildSettingsUtility.AddOrEnableScene(ScenePath);
+            CommonspolyBuildSettingsUtility.SetFirstScene(ScenePath);
             Selection.activeGameObject = menuRoot;
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
