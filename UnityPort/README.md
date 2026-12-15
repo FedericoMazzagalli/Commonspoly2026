@@ -35,7 +35,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Completar toma de decisiones de IA y el bucle completo de interfaz.
 - Configurar un proyecto Firebase real, importar los paquetes oficiales y verificar builds/runtime con el SDK. El gateway y el vestíbulo UI ya están conectados en la escena online; siguen pendientes el bridge JavaScript para WebGL, un gateway HTTP/realtime de escritorio y las pruebas reales de dos o más clientes.
 - Reconstruir arte, animación, sonido, accesibilidad y localización.
-- Crear perfiles de rendimiento y builds por plataforma.
+- Establecer y medir presupuestos de rendimiento por dispositivo y completar la verificación de builds generados; los perfiles iniciales de Windows/Linux/WebGL/Android ya están automatizados, pero todavía no se han compilado en Unity Editor.
 
 ## Abrir el proyecto
 
@@ -111,7 +111,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **345 casos NUnit declarados**, con cobertura de reglas, networking, ciclo de vida de salas, esquema Firestore, configuración de modos, rutas del menú y registro de escenas/builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
+La suite contiene actualmente **346 casos NUnit declarados**, con cobertura de reglas, networking, ciclo de vida de salas, esquema Firestore, configuración de modos, rutas del menú y registro de escenas/builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
 
 ## Multijugador online — base de integración
 
