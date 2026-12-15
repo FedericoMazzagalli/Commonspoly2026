@@ -701,8 +701,18 @@ namespace Commonspoly.Presentation.Board
             if (state == null) return;
 
             var crisis = state.ActiveCrisis;
-            var previousCrisisId = previousState != null && previousState.ActiveCrisis != null
-                ? previousState.ActiveCrisis.Id : null;
+            var previousCrisis = previousState != null ? previousState.ActiveCrisis : null;
+            var previousCrisisId = previousCrisis != null ? previousCrisis.Id : null;
+            var crisisChanged = previousCrisis != null &&
+                (crisis == null || crisis.Id != previousCrisisId);
+            if (crisisChanged)
+            {
+                var color = GetCrisisColor(previousCrisis.Severity);
+                PlayEnvironmentalLifecycleCallout(
+                    "CRISIS FINALIZADA", previousCrisis.Title,
+                    "El acontecimiento colectivo ha concluido.", color);
+            }
+
             if (crisis != null && !string.IsNullOrEmpty(crisis.Id) &&
                 crisis.Id != previousCrisisId)
             {
@@ -720,19 +730,35 @@ namespace Commonspoly.Presentation.Board
                 if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
                 PlayCardReveal("ACONTECIMIENTO COLECTIVO", crisis.Title,
                     crisis.Description, impact, true);
-                var crisisColor = crisis.Severity == CrisisSeverity.Critical
-                    ? new Color(1f, 0.30f, 0.22f)
-                    : crisis.Severity == CrisisSeverity.Opportunity
-                        ? new Color(0.22f, 0.92f, 0.60f)
-                        : new Color(1f, 0.72f, 0.24f);
                 HighlightEnvironmentalTargets(state, null, null, null,
                     crisis.AffectedGoodType, crisis.AffectsAllGoods,
-                    "CRISIS", crisisColor);
+                    "CRISIS", GetCrisisColor(crisis.Severity));
+            }
+            else if (crisis != null && previousCrisis != null &&
+                crisis.Id == previousCrisisId &&
+                crisis.TurnsRemaining != previousCrisis.TurnsRemaining)
+            {
+                var remaining = Mathf.Max(0, crisis.TurnsRemaining);
+                var message = remaining == 1
+                    ? "ÚLTIMO TURNO DE CRISIS"
+                    : "CRISIS EN CURSO · " + remaining + " TURNOS";
+                PlayEnvironmentalLifecycleCallout(message, crisis.Title,
+                    "El efecto colectivo continúa activo.", GetCrisisColor(crisis.Severity));
             }
 
             var weather = state.ActiveWeatherEvent;
-            var previousWeatherId = previousState != null && previousState.ActiveWeatherEvent != null
-                ? previousState.ActiveWeatherEvent.Id : null;
+            var previousWeather = previousState != null ? previousState.ActiveWeatherEvent : null;
+            var previousWeatherId = previousWeather != null ? previousWeather.Id : null;
+            var weatherChanged = previousWeather != null &&
+                (weather == null || weather.Id != previousWeatherId);
+            if (weatherChanged)
+            {
+                PlayEnvironmentalLifecycleCallout(
+                    "EVENTO CLIMÁTICO FINALIZADO", previousWeather.Title,
+                    "El fenómeno meteorológico ha concluido.",
+                    GetWeatherColor(previousWeather.Severity));
+            }
+
             if (weather != null && !string.IsNullOrEmpty(weather.Id) &&
                 weather.Id != previousWeatherId)
             {
@@ -750,15 +776,50 @@ namespace Commonspoly.Presentation.Board
                     impact += "\n" + weather.AlertMessage;
                 PlayCardReveal("EVENTO CLIMÁTICO", weather.Title,
                     weather.Description, impact, true);
-                var weatherColor = weather.Severity == DynamicWeatherSeverity.Hazard
-                    ? new Color(0.30f, 0.66f, 1f)
-                    : weather.Severity == DynamicWeatherSeverity.Beneficial
-                        ? new Color(0.28f, 0.92f, 0.62f)
-                        : new Color(1f, 0.78f, 0.30f);
                 HighlightEnvironmentalTargets(state, weather.AffectedTileIds,
                     weather.AffectedTileNames, weather.AffectedGoodTypes,
-                    null, false, "CLIMA", weatherColor);
+                    null, false, "CLIMA", GetWeatherColor(weather.Severity));
             }
+            else if (weather != null && previousWeather != null &&
+                weather.Id == previousWeatherId &&
+                weather.TurnsRemaining != previousWeather.TurnsRemaining)
+            {
+                var remaining = Mathf.Max(0, weather.TurnsRemaining);
+                var message = remaining == 1
+                    ? "ÚLTIMO TURNO DE EVENTO CLIMÁTICO"
+                    : "CLIMA EN CURSO · " + remaining + " TURNOS";
+                PlayEnvironmentalLifecycleCallout(message, weather.Title,
+                    "El efecto meteorológico continúa activo.", GetWeatherColor(weather.Severity));
+            }
+        }
+
+        private void PlayEnvironmentalLifecycleCallout(
+            string kicker, string title, string description, Color color)
+        {
+            if (!Application.isPlaying || _effectRoot == null) return;
+            var position = new Vector3(0f, boardHeight + 1.12f, 0f);
+            PlayGoodStateCallout(position,
+                kicker + "\n" + LimitCardText(title, 34) + "\n" + description, color);
+            SpawnBoardPulse(new Vector3(0f, boardHeight * 0.5f + 0.04f, 0f),
+                color, 1.35f);
+        }
+
+        private static Color GetCrisisColor(CrisisSeverity severity)
+        {
+            return severity == CrisisSeverity.Critical
+                ? new Color(1f, 0.30f, 0.22f)
+                : severity == CrisisSeverity.Opportunity
+                    ? new Color(0.22f, 0.92f, 0.60f)
+                    : new Color(1f, 0.72f, 0.24f);
+        }
+
+        private static Color GetWeatherColor(DynamicWeatherSeverity severity)
+        {
+            return severity == DynamicWeatherSeverity.Hazard
+                ? new Color(0.30f, 0.66f, 1f)
+                : severity == DynamicWeatherSeverity.Beneficial
+                    ? new Color(0.28f, 0.92f, 0.62f)
+                    : new Color(1f, 0.78f, 0.30f);
         }
 
         private void HighlightEnvironmentalTargets(
