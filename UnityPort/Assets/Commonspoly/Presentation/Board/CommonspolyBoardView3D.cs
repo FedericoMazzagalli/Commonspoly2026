@@ -739,7 +739,7 @@ namespace Commonspoly.Presentation.Board
                 else if (weather.AffectedGoodTypes != null && weather.AffectedGoodTypes.Count > 0)
                     impact += " · Bienes: " + string.Join(", ", weather.AffectedGoodTypes.ToArray());
                 if (!string.IsNullOrWhiteSpace(weather.AlertMessage))
-                    impact += "\\n" + weather.AlertMessage;
+                    impact += "\n" + weather.AlertMessage;
                 PlayCardReveal("EVENTO CLIMÁTICO", weather.Title,
                     weather.Description, impact, true);
             }
