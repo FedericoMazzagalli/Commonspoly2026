@@ -391,7 +391,7 @@ namespace Commonspoly.Presentation
                     var previous = _historySnapshot.Tiles.FirstOrDefault(item => item.Id == tile.Id);
                     if (previous == null || previous.State == tile.State) continue;
                     AddHistoryEntry("TRANSFORMACIÓN DE BIEN",
-                        tile.DisplayName + " · " + GoodStateLabel(previous.State) + " → " + GoodStateLabel(tile.State) + ".");
+                        CommonspolyBoardText.Name(tile) + " · " + GoodStateLabel(previous.State) + " → " + GoodStateLabel(tile.State) + ".");
                 }
             }
 
@@ -846,7 +846,7 @@ namespace Commonspoly.Presentation
                     t.State == GoodState.Private))
                 {
                     var tileId = tile.Id;
-                    content.Add(MakeButton(tile.DisplayName + " · #" + tile.Id,
+                    content.Add(MakeButton(CommonspolyBoardText.Name(tile) + " · #" + tile.Id,
                         () => _session.UiResolveBureaucracy(tileId), false));
                 }
                 content.Add(MakeButton("PASAR", _session.UiPassOptionalDecision, false));
@@ -888,7 +888,7 @@ namespace Commonspoly.Presentation
                 {
                     var tileId = tile.Id;
                     var selected = _session.IsTragedyTargetSelected(tileId);
-                    content.Add(MakeButton((selected ? "✓  " : "＋  ") + tile.DisplayName,
+                    content.Add(MakeButton((selected ? "✓  " : "＋  ") + CommonspolyBoardText.Name(tile),
                         () => _session.UiToggleTragedyTarget(tileId, !selected), selected));
                 }
                 content.Add(MakeButton("CONFIRMAR PRIVATIZACIÓN COLECTIVA",
