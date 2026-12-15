@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Commonspoly.Presentation
@@ -53,6 +54,61 @@ namespace Commonspoly.Presentation
                 { "El participante no está resolviendo la Tragedia de los Comunes.", "session.status.not_on_tragedy_tile" },
                 { "No quedan bienes comunes elegibles para privatizar.", "session.status.no_tragedy_targets" }
             };
+
+        public static string Localize(string messageKey, string[] messageArguments, string fallbackMessage)
+        {
+            if (string.IsNullOrWhiteSpace(messageKey))
+                return Localize(fallbackMessage);
+
+            string fallbackTemplate;
+            switch (messageKey)
+            {
+                case "game.resource.commonized":
+                    fallbackTemplate = "{0} transformó \"{1}\" en Bien Común por {2} Bienestar.{3}";
+                    break;
+                case "game.resource.publicized":
+                    fallbackTemplate = "{0} transformó \"{1}\" en Bien Público por {2} Bienestar.";
+                    break;
+                case "game.resource.pass_registered":
+                    fallbackTemplate = "Decisión de pasar registrada.";
+                    break;
+                default:
+                    return Localize(fallbackMessage);
+            }
+
+            var template = CommonspolyLocalization.Get(messageKey, fallbackTemplate);
+            var sourceArguments = messageArguments ?? new string[0];
+            var arguments = new object[sourceArguments.Length];
+            for (var i = 0; i < sourceArguments.Length; i++)
+                arguments[i] = sourceArguments[i] ?? string.Empty;
+
+            if ((messageKey == "game.resource.commonized" || messageKey == "game.resource.publicized") &&
+                arguments.Length > 1)
+            {
+                int tileId;
+                if (int.TryParse(Convert.ToString(arguments[1], CultureInfo.InvariantCulture),
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out tileId))
+                    arguments[1] = CommonspolyBoardText.NameById(tileId);
+            }
+
+            if (messageKey == "game.resource.commonized" && arguments.Length > 3)
+            {
+                var bonusKey = Convert.ToString(arguments[3], CultureInfo.InvariantCulture);
+                arguments[3] = string.IsNullOrEmpty(bonusKey)
+                    ? string.Empty
+                    : CommonspolyLocalization.Get(bonusKey, string.Empty);
+            }
+
+            try
+            {
+                return string.Format(CommonspolyLocalization.CultureInfoForCurrentLocale(),
+                    template, arguments);
+            }
+            catch (FormatException)
+            {
+                return Localize(fallbackMessage);
+            }
+        }
 
         private static string LocalizeBonus(string bonus)
         {
