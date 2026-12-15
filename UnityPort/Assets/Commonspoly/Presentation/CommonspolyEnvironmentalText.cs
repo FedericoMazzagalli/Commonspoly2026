@@ -39,8 +39,12 @@ namespace Commonspoly.Presentation
                 ? string.Join(", ", value.AffectedTileNames.ToArray())
                 : value.AffectedGoodTypes != null && value.AffectedGoodTypes.Count > 0
                     ? string.Join(", ", value.AffectedGoodTypes.ToArray()) : string.Empty;
-            return CommonspolyLocalization.Format("weather.alert",
-                "{0} ({1}) in {2}.", WeatherTitle(value), WeatherImpact(value), affected);
+            var fallback = CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase)
+                ? "{0} ({1}) in {2}." : "{0} ({1}) en {2}.";
+            var template = CommonspolyLocalization.Get("weather.alert", fallback);
+            if (template == "weather.alert") template = fallback;
+            return string.Format(CommonspolyLocalization.CultureInfoForCurrentLocale(),
+                template, WeatherTitle(value), WeatherImpact(value), affected);
         }
 
         public static string WeatherImpact(DynamicWeatherEvent value)
@@ -55,7 +59,7 @@ namespace Commonspoly.Presentation
         private static string Resolve(string key, string spanish, string english)
         {
             var localized = CommonspolyLocalization.Get(key, null);
-            if (!string.IsNullOrEmpty(localized)) return localized;
+            if (!string.IsNullOrEmpty(localized) && localized != key) return localized;
             return CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase)
                 ? english ?? spanish ?? string.Empty : spanish ?? string.Empty;
         }
