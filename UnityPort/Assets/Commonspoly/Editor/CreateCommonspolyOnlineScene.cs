@@ -1,5 +1,4 @@
 #if UNITY_EDITOR
-using System.Collections.Generic;
 using Commonspoly.Presentation;
 using Commonspoly.Presentation.Board;
 using UnityEditor;
@@ -53,7 +52,7 @@ namespace Commonspoly.Editor
 
             CreateCameraAndLighting();
             EditorSceneManager.SaveScene(scene, ScenePath);
-            AddSceneToBuildSettings(ScenePath);
+            CommonspolyBuildSettingsUtility.AddOrEnableScene(ScenePath);
             Selection.activeGameObject = lobbyRoot;
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -135,16 +134,6 @@ namespace Commonspoly.Editor
             RenderSettings.ambientLight = new Color(0.30f, 0.33f, 0.36f);
         }
 
-        private static void AddSceneToBuildSettings(string path)
-        {
-            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            bool exists = false;
-            for (int i = 0; i < scenes.Count; i++)
-                if (scenes[i].path == path) exists = true;
-            if (!exists)
-                scenes.Add(new EditorBuildSettingsScene(path, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
-        }
     }
 }
 #endif
