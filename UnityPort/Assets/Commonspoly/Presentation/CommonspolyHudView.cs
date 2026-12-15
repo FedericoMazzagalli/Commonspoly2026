@@ -91,8 +91,17 @@ namespace Commonspoly.Presentation
                 Render();
             }
 
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-                TogglePauseMenu();
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                    TogglePauseMenu();
+                else if (keyboard.tabKey.wasPressedThisFrame)
+                    MoveGamepadFocus(keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed ? -1 : 1);
+                else if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame ||
+                         keyboard.spaceKey.wasPressedThisFrame)
+                    ActivateFocusedButton();
+            }
 
             UpdateGamepadNavigation();
         }
@@ -122,6 +131,7 @@ namespace Commonspoly.Presentation
             {
                 BuildGameOver(state);
                 BuildCameraHint();
+                CacheNavigableButtons();
                 return;
             }
 
@@ -153,7 +163,9 @@ namespace Commonspoly.Presentation
         {
             _navigableButtons.Clear();
             if (_root == null) return;
-            _navigableButtons.AddRange(_root.Query<Button>().ToList());
+            _navigableButtons.AddRange(_root.Query<Button>().ToList()
+                .Where(button => button.enabledInHierarchy &&
+                                button.resolvedStyle.display != DisplayStyle.None));
             if (_navigableButtons.Count > 0)
             {
                 _gamepadSelection = Mathf.Clamp(_gamepadSelection, 0, _navigableButtons.Count - 1);
@@ -196,9 +208,25 @@ namespace Commonspoly.Presentation
                 _nextGamepadRepeatTime = 0f;
             }
 
-            if (gamepad.buttonSouth.wasPressedThisFrame && _gamepadSelection >= 0 &&
-                _gamepadSelection < _navigableButtons.Count)
-                _navigableButtons[_gamepadSelection].clickable?.SimulateSingleClick();
+            if (gamepad.buttonSouth.wasPressedThisFrame)
+                ActivateFocusedButton();
+
+            if (gamepad.startButton.wasPressedThisFrame && _session != null &&
+                _session.State != null && _session.State.Mode != GameMode.OnlineMultiplayer)
+                TogglePauseMenu();
+
+            if (gamepad.leftShoulder.wasPressedThisFrame && _compactLayout)
+            {
+                _mobileTab = 0;
+                ApplyMobileTab();
+                CacheNavigableButtons();
+            }
+            else if (gamepad.rightShoulder.wasPressedThisFrame && _compactLayout)
+            {
+                _mobileTab = 1;
+                ApplyMobileTab();
+                CacheNavigableButtons();
+            }
 
             if (gamepad.buttonEast.wasPressedThisFrame && _compactLayout)
             {
@@ -210,9 +238,20 @@ namespace Commonspoly.Presentation
         private void MoveGamepadFocus(int delta)
         {
             if (_navigableButtons.Count == 0) return;
+            if (_gamepadSelection < 0 || _gamepadSelection >= _navigableButtons.Count)
+                _gamepadSelection = delta >= 0 ? -1 : 0;
             _gamepadSelection = (_gamepadSelection + delta + _navigableButtons.Count) %
                                 _navigableButtons.Count;
             _navigableButtons[_gamepadSelection].Focus();
+        }
+
+        private void ActivateFocusedButton()
+        {
+            if (_gamepadSelection < 0 || _gamepadSelection >= _navigableButtons.Count)
+                return;
+            var button = _navigableButtons[_gamepadSelection];
+            if (button != null && button.enabledInHierarchy)
+                button.clickable?.SimulateSingleClick();
         }
 
         private void BuildTopBar(GameState state)
