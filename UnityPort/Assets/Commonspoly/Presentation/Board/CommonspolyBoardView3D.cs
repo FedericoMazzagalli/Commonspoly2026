@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Commonspoly.Presentation.Board
 {
@@ -24,6 +25,9 @@ namespace Commonspoly.Presentation.Board
         private readonly Dictionary<string, Material> _materials = new Dictionary<string, Material>();
         private readonly Dictionary<Collider, BoardTile> _tileByCollider = new Dictionary<Collider, BoardTile>();
         private BoardTile _selectedTile;
+        private readonly List<BoardTile> _navigableTiles = new List<BoardTile>();
+        private int _selectedTileIndex = -1;
+        private const float TapMovementThreshold = 18f;
 
         public event Action<BoardTile> TileSelected;
         public BoardTile SelectedTile => _selectedTile;
@@ -34,19 +38,86 @@ namespace Commonspoly.Presentation.Board
 
         private void Update()
         {
-            if (!Input.GetMouseButtonDown(0)) return;
-            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+            HandlePointerSelection();
+            HandleKeyboardAndGamepadNavigation();
+        }
+
+        private void HandlePointerSelection()
+        {
+            if (Input.GetMouseButtonDown(0) &&
+                (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                TrySelectAtScreenPosition(Input.mousePosition);
+
+            if (Input.touchCount <= 0) return;
+            for (var i = 0; i < Input.touchCount; i++)
+            {
+                var touch = Input.GetTouch(i);
+                if (touch.phase != TouchPhase.Ended ||
+                    touch.deltaPosition.sqrMagnitude > TapMovementThreshold * TapMovementThreshold)
+                    continue;
+                if (EventSystem.current != null &&
+                    EventSystem.current.IsPointerOverGameObject(touch.fingerId))
+                    continue;
+                TrySelectAtScreenPosition(touch.position);
+                break;
+            }
+        }
+
+        private void TrySelectAtScreenPosition(Vector2 screenPosition)
+        {
             var camera = Camera.main;
             if (camera == null) return;
-            var ray = camera.ScreenPointToRay(Input.mousePosition);
+            var ray = camera.ScreenPointToRay(screenPosition);
             if (!Physics.Raycast(ray, out var hit, 500f)) return;
-            if (_tileByCollider.TryGetValue(hit.collider, out var tile)) SelectTile(tile);
+            if (_tileByCollider.TryGetValue(hit.collider, out var tile))
+                SelectTile(tile);
+        }
+
+        private void HandleKeyboardAndGamepadNavigation()
+        {
+            var direction = 0;
+            if (Keyboard.current != null)
+            {
+                if (Keyboard.current.rightArrowKey.wasPressedThisFrame ||
+                    Keyboard.current.downArrowKey.wasPressedThisFrame ||
+                    Keyboard.current.pageDownKey.wasPressedThisFrame)
+                    direction = 1;
+                else if (Keyboard.current.leftArrowKey.wasPressedThisFrame ||
+                         Keyboard.current.upArrowKey.wasPressedThisFrame ||
+                         Keyboard.current.pageUpKey.wasPressedThisFrame)
+                    direction = -1;
+                else if (Keyboard.current.enterKey.wasPressedThisFrame ||
+                         Keyboard.current.numpadEnterKey.wasPressedThisFrame)
+                {
+                    if (_selectedTile != null) TileSelected?.Invoke(_selectedTile);
+                }
+            }
+
+            var gamepad = Gamepad.current;
+            if (gamepad != null)
+            {
+                if (gamepad.dpad.right.wasPressedThisFrame ||
+                    gamepad.dpad.down.wasPressedThisFrame)
+                    direction = 1;
+                else if (gamepad.dpad.left.wasPressedThisFrame ||
+                         gamepad.dpad.up.wasPressedThisFrame)
+                    direction = -1;
+                if (gamepad.buttonSouth.wasPressedThisFrame && _selectedTile != null)
+                    TileSelected?.Invoke(_selectedTile);
+            }
+
+            if (direction == 0 || _navigableTiles.Count == 0) return;
+            var next = _selectedTileIndex < 0
+                ? (direction > 0 ? 0 : _navigableTiles.Count - 1)
+                : (_selectedTileIndex + direction + _navigableTiles.Count) % _navigableTiles.Count;
+            SelectTile(_navigableTiles[next]);
         }
 
         public void SelectTile(BoardTile tile)
         {
             if (tile == null) return;
             _selectedTile = tile;
+            _selectedTileIndex = _navigableTiles.FindIndex(candidate => candidate.Id == tile.Id);
             RefreshSelectionHighlight();
             TileSelected?.Invoke(tile);
         }
@@ -54,6 +125,7 @@ namespace Commonspoly.Presentation.Board
         public void ClearTileSelection()
         {
             _selectedTile = null;
+            _selectedTileIndex = -1;
             RefreshSelectionHighlight();
         }
 
@@ -66,6 +138,8 @@ namespace Commonspoly.Presentation.Board
             ClearChildren(_tokenRoot);
             ClearChildren(_speculatorRoot);
             _tileByCollider.Clear();
+            _navigableTiles.Clear();
+            _navigableTiles.AddRange(state.Tiles);
 
             foreach (var tile in state.Tiles)
                 CreateTile(tile);
@@ -74,6 +148,9 @@ namespace Commonspoly.Presentation.Board
             {
                 var selectedId = _selectedTile.Id;
                 _selectedTile = state.Tiles.Find(t => t.Id == selectedId);
+                _selectedTileIndex = _selectedTile == null
+                    ? -1
+                    : _navigableTiles.FindIndex(t => t.Id == selectedId);
             }
             CreateActiveTileHighlight(state);
             RefreshSelectionHighlight();
