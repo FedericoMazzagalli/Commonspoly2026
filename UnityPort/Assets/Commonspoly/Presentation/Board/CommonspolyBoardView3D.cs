@@ -149,6 +149,7 @@ namespace Commonspoly.Presentation.Board
                 CreateTile(tile);
 
             RenderGoodStateChanges(state, previousState);
+            RenderEnvironmentalEventChanges(state, previousState);
             UpdateCameraBoardBounds(state.Tiles);
             UpdateCameraPlayerFollow(state);
 
@@ -692,6 +693,55 @@ namespace Commonspoly.Presentation.Board
                 SpawnBoardPulse(
                     new Vector3(tile.X, boardHeight * 0.5f + 0.025f, tile.Z),
                     color, Mathf.Max(tile.Width, tile.Depth) * 0.42f);
+            }
+        }
+
+        private void RenderEnvironmentalEventChanges(GameState state, GameState previousState)
+        {
+            if (state == null) return;
+
+            var crisis = state.ActiveCrisis;
+            var previousCrisisId = previousState != null && previousState.ActiveCrisis != null
+                ? previousState.ActiveCrisis.Id : null;
+            if (crisis != null && !string.IsNullOrEmpty(crisis.Id) &&
+                crisis.Id != previousCrisisId)
+            {
+                var severity = crisis.Severity == CrisisSeverity.Critical
+                    ? "CRISIS CRÍTICA"
+                    : crisis.Severity == CrisisSeverity.Opportunity
+                        ? "OPORTUNIDAD COLECTIVA" : "ALERTA COLECTIVA";
+                var duration = Mathf.Max(0, crisis.TurnsRemaining);
+                var affected = crisis.AffectsAllGoods
+                    ? "Afecta a todos los bienes."
+                    : crisis.AffectedGoodType.HasValue
+                        ? "Bien afectado: " + crisis.AffectedGoodType.Value + "."
+                        : string.Empty;
+                var impact = severity + " · " + duration + " turnos restantes";
+                if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
+                PlayCardReveal("ACONTECIMIENTO COLECTIVO", crisis.Title,
+                    crisis.Description, impact, true);
+            }
+
+            var weather = state.ActiveWeatherEvent;
+            var previousWeatherId = previousState != null && previousState.ActiveWeatherEvent != null
+                ? previousState.ActiveWeatherEvent.Id : null;
+            if (weather != null && !string.IsNullOrEmpty(weather.Id) &&
+                weather.Id != previousWeatherId)
+            {
+                var severity = weather.Severity == DynamicWeatherSeverity.Hazard
+                    ? "FENÓMENO ADVERSO"
+                    : weather.Severity == DynamicWeatherSeverity.Beneficial
+                        ? "FENÓMENO FAVORABLE" : "AVISO METEOROLÓGICO";
+                var duration = Mathf.Max(0, weather.TurnsRemaining);
+                var impact = severity + " · " + duration + " turnos restantes";
+                if (weather.AffectedTileNames != null && weather.AffectedTileNames.Count > 0)
+                    impact += " · Casillas: " + string.Join(", ", weather.AffectedTileNames.ToArray());
+                else if (weather.AffectedGoodTypes != null && weather.AffectedGoodTypes.Count > 0)
+                    impact += " · Bienes: " + string.Join(", ", weather.AffectedGoodTypes.ToArray());
+                if (!string.IsNullOrWhiteSpace(weather.AlertMessage))
+                    impact += "\\n" + weather.AlertMessage;
+                PlayCardReveal("EVENTO CLIMÁTICO", weather.Title,
+                    weather.Description, impact, true);
             }
         }
 
