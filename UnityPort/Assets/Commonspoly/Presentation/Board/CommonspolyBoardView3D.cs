@@ -604,6 +604,80 @@ namespace Commonspoly.Presentation.Board
             }
         }
 
+        public void PlayCardReveal(string kicker, string title, string description,
+            string impact, bool isGlobal)
+        {
+            if (!Application.isPlaying || _effectRoot == null) return;
+
+            var card = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            card.name = isGlobal ? "Global Event Card Reveal" : "Situation Card Reveal";
+            card.transform.SetParent(_effectRoot, false);
+            card.transform.localPosition = new Vector3(0f, boardHeight + 1.95f, 0f);
+            card.transform.localScale = new Vector3(4.65f, 2.35f, 0.12f);
+            var collider = card.GetComponent<Collider>();
+            if (collider != null) Destroy(collider);
+            var renderer = card.GetComponent<Renderer>();
+            renderer.sharedMaterial = GetMaterial(
+                isGlobal ? "global_card_reveal" : "situation_card_reveal",
+                isGlobal ? new Color(0.12f, 0.30f, 0.42f) : new Color(0.30f, 0.20f, 0.38f));
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            var camera = Camera.main;
+            if (camera != null)
+            {
+                var towardCamera = camera.transform.position - card.transform.position;
+                if (towardCamera.sqrMagnitude > 0.001f)
+                    card.transform.rotation = Quaternion.LookRotation(towardCamera.normalized, Vector3.up);
+            }
+
+            var labels = new List<TextMesh>();
+            AddCardRevealText(card.transform, labels, "KICKER",
+                (kicker ?? string.Empty).ToUpperInvariant(), new Vector3(-2.12f, 0.78f, -0.075f),
+                28, 0.045f, new Color(0.70f, 0.91f, 1f));
+            AddCardRevealText(card.transform, labels, "TITLE",
+                LimitCardText(title, 42), new Vector3(-2.12f, 0.34f, -0.075f),
+                48, 0.060f, Color.white);
+            AddCardRevealText(card.transform, labels, "DESCRIPTION",
+                LimitCardText(description, 118), new Vector3(-2.12f, -0.12f, -0.075f),
+                28, 0.043f, new Color(0.91f, 0.94f, 0.96f));
+            if (!string.IsNullOrWhiteSpace(impact))
+                AddCardRevealText(card.transform, labels, "IMPACT",
+                    "IMPACTO: " + LimitCardText(impact, 76),
+                    new Vector3(-2.12f, -0.72f, -0.075f), 24, 0.038f,
+                    new Color(1f, 0.83f, 0.42f));
+
+            var animation = card.AddComponent<CommonspolyCardRevealEffect>();
+            animation.Configure(labels.ToArray(), isGlobal ? 2.0f : 1.7f);
+        }
+
+        private static void AddCardRevealText(Transform parent, List<TextMesh> labels,
+            string objectName, string value, Vector3 localPosition,
+            int fontSize, float characterSize, Color color)
+        {
+            var labelObject = new GameObject(objectName);
+            labelObject.transform.SetParent(parent, false);
+            labelObject.transform.localPosition = localPosition;
+            labelObject.transform.localRotation = Quaternion.identity;
+            var label = labelObject.AddComponent<TextMesh>();
+            label.text = value ?? string.Empty;
+            label.anchor = TextAnchor.MiddleLeft;
+            label.alignment = TextAlignment.Left;
+            label.fontSize = fontSize;
+            label.characterSize = characterSize;
+            label.color = color;
+            label.richText = false;
+            labels.Add(label);
+        }
+
+        private static string LimitCardText(string value, int maxLength)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            var normalized = value.Replace("\\r", " ").Replace("\\n", " ").Trim();
+            if (normalized.Length <= maxLength) return normalized;
+            return normalized.Substring(0, Mathf.Max(1, maxLength - 1)).TrimEnd() + "…";
+        }
+
         public void PlayDiceRoll(int diceValue)
         {
             if (!Application.isPlaying || _effectRoot == null) return;
