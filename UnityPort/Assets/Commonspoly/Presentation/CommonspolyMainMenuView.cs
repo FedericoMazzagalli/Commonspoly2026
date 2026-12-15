@@ -43,6 +43,13 @@ namespace Commonspoly.Presentation
             }
         }
 
+        public static bool TryResolveBuildIndex(string scenePath, out int buildIndex)
+        {
+            buildIndex = string.IsNullOrWhiteSpace(scenePath)
+                ? -1 : SceneUtility.GetBuildIndexByScenePath(scenePath);
+            return buildIndex >= 0 && Application.CanStreamedLevelBeLoaded(buildIndex);
+        }
+
         private void Awake()
         {
             _document = GetComponent<UIDocument>();
@@ -160,7 +167,8 @@ namespace Commonspoly.Presentation
             }
 
             string targetScene = ResolveScenePath(mode);
-            if (!Application.CanStreamedLevelBeLoaded(targetScene))
+            int sceneBuildIndex = SceneUtility.GetBuildIndexByScenePath(targetScene);
+            if (sceneBuildIndex < 0 || !Application.CanStreamedLevelBeLoaded(sceneBuildIndex))
             {
                 CommonspolyGameLaunchConfiguration.Clear();
                 RejectLaunch("GAMEPLAY_SCENE_NOT_IN_BUILD_SETTINGS");
@@ -171,21 +179,22 @@ namespace Commonspoly.Presentation
                 ? "Preparando partida individual…"
                 : "Preparando partida local para " + players + " participantes…";
             ModeSelected?.Invoke(mode);
-            SceneManager.LoadScene(targetScene);
+            SceneManager.LoadScene(sceneBuildIndex);
         }
 
         private void OpenOnline()
         {
 #if COMMONSPOLY_FIREBASE_UNITY
             CommonspolyGameLaunchConfiguration.Clear();
-            if (!Application.CanStreamedLevelBeLoaded(OnlineScenePath))
+            int sceneBuildIndex = SceneUtility.GetBuildIndexByScenePath(OnlineScenePath);
+            if (sceneBuildIndex < 0 || !Application.CanStreamedLevelBeLoaded(sceneBuildIndex))
             {
                 RejectLaunch("ONLINE_SCENE_NOT_IN_BUILD_SETTINGS");
                 return;
             }
             _status.text = "Abriendo el vestíbulo online…";
             ModeSelected?.Invoke(GameMode.OnlineMultiplayer);
-            SceneManager.LoadScene(OnlineScenePath);
+            SceneManager.LoadScene(sceneBuildIndex);
 #else
             RejectLaunch("ONLINE_REQUIRES_FIREBASE_UNITY_CONFIGURATION");
 #endif
