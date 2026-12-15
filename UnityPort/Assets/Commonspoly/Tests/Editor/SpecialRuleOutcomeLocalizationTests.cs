@@ -73,6 +73,36 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ResolvePlayerLandingPreservesStructuredTileOutcomeAfterAdvancing()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayer.Position = 0;
+
+            var result = GameTurnCoordinator.ResolvePlayerLanding(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tile.start", result.MessageKey);
+            Assert.AreEqual("1", result.MessageArguments[0]);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+        }
+
+        [Test]
+        public void RollMoveAndResolvePreservesStructuredTileOutcomeAfterAdvancing()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.PlayerTurnReady;
+            state.ActivePlayer.Position = 39;
+
+            var result = GameTurnCoordinator.RollMoveAndResolve(state, 1);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tile.start", result.MessageKey);
+            Assert.AreEqual("1", result.MessageArguments[0]);
+            Assert.AreEqual(TurnFlowStage.PlayerTurnReady, result.Stage);
+        }
+
+        [Test]
         public void BankLandingReturnsStructuredOutcome()
         {
             var state = NewState();
