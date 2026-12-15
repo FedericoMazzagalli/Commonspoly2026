@@ -63,6 +63,8 @@ namespace Commonspoly.Presentation
         private PendingChoice _pendingChoice;
         private string _status = "Partida preparada.";
         private string _lastCardText = string.Empty;
+        private string _lastPresentedSituationCardId = string.Empty;
+        private string _lastPresentedGlobalCardId = string.Empty;
         private Vector2 _scroll;
         private Vector2 _actionScroll;
         private int _donationAmount = 1;
@@ -1339,9 +1341,51 @@ namespace Commonspoly.Presentation
             if (State == null) return;
             StateChanged?.Invoke(State);
             if (_board != null)
+            {
                 _board.Render(State);
+                PresentCurrentCardIfNeeded();
+            }
             if (_hud != null)
                 _hud.Render();
+        }
+
+        private void PresentCurrentCardIfNeeded()
+        {
+            if (_board == null || State == null) return;
+
+            if (State.Phase == GamePhase.GlobalCard &&
+                !string.IsNullOrEmpty(State.CurrentGlobalCardId))
+            {
+                _lastPresentedSituationCardId = string.Empty;
+                if (_lastPresentedGlobalCardId != State.CurrentGlobalCardId)
+                {
+                    var card = CardCatalog.GlobalCards.Find(
+                        candidate => candidate.Id == State.CurrentGlobalCardId);
+                    if (card != null)
+                        _board.PlayCardReveal("ACONTECIMIENTO GLOBAL", card.Title,
+                            card.Description, null, true);
+                    _lastPresentedGlobalCardId = State.CurrentGlobalCardId;
+                }
+                return;
+            }
+
+            _lastPresentedGlobalCardId = string.Empty;
+            if (_pendingChoice == PendingChoice.Situation &&
+                !string.IsNullOrEmpty(State.CurrentSituationCardId))
+            {
+                if (_lastPresentedSituationCardId != State.CurrentSituationCardId)
+                {
+                    var card = CardCatalog.SituationCards.Find(
+                        candidate => candidate.Id == State.CurrentSituationCardId);
+                    if (card != null)
+                        _board.PlayCardReveal("SITUACIÓN", card.Title,
+                            card.Description, card.ImpactText, false);
+                    _lastPresentedSituationCardId = State.CurrentSituationCardId;
+                }
+                return;
+            }
+
+            _lastPresentedSituationCardId = string.Empty;
         }
 
         private void OnGUI()
