@@ -33,7 +33,7 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 - Completar verificación de navegación con Gamepad en Unity Editor y mando físico, accesibilidad, localización y estilos externos USS/UXML; la interfaz UI Toolkit actual es funcional pero sigue siendo una primera versión procedural.
 - Terminar portabilidad de reglas ampliadas: crisis dinámicas, clima avanzado, eventos, reputación contextual, votaciones vecinales, logros, estadísticas y replay.
 - Completar toma de decisiones de IA y el bucle completo de interfaz.
-- Integrar el gateway Firebase Unity opcional con la UI/escena de conexión, configurar el proyecto Firebase real y verificar builds/runtime con los paquetes oficiales. El gateway ya cubre creación/unión por ID o código, selección de personaje, listado público, salida, presencia, heartbeat, takeover, snapshots y cola de acciones; siguen pendientes el bridge JavaScript para WebGL y el gateway HTTP/realtime de escritorio.
+- Configurar un proyecto Firebase real, importar los paquetes oficiales y verificar builds/runtime con el SDK. El gateway y el vestíbulo UI ya están conectados en la escena online; siguen pendientes el bridge JavaScript para WebGL, un gateway HTTP/realtime de escritorio y las pruebas reales de dos o más clientes.
 - Reconstruir arte, animación, sonido, accesibilidad y localización.
 - Crear perfiles de rendimiento y builds por plataforma.
 
@@ -97,7 +97,7 @@ La sesión del Editor debe arrancar con -buildTarget correcto. El script no camb
 
 ## Modos y plataformas previstos
 
-El modelo distingue modo individual contra bots, multijugador local y multijugador online. El modo online dispone de un gateway Firebase Unity opcional detrás de `COMMONSPOLY_FIREBASE_UNITY`, con transacciones, listeners realtime, creación/unión/selección/salida de salas, listado público, presencia, heartbeat, takeover, snapshots y cola de acciones. Para sincronizar partidas reales aún faltan la configuración/proyecto Firebase, la compilación y validación con el SDK, la conexión desde la UI y gateways para WebGL/escritorio.
+El modelo distingue modo individual contra bots, multijugador local y multijugador online. El modo online dispone de un gateway Firebase Unity opcional detrás de `COMMONSPOLY_FIREBASE_UNITY`, con transacciones, listeners realtime, creación/unión/selección/salida de salas, listado público, presencia, heartbeat, takeover, snapshots y cola de acciones. Para sincronizar partidas reales aún faltan la configuración del proyecto Firebase, la importación del SDK, la compilación y validación con el SDK, además del bridge para WebGL y un gateway compatible para escritorio.
 
 Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, Nintendo Switch, PlayStation 5 y Xbox Series X|S. Las consolas requieren acceso oficial de desarrollador, SDK/kits, acuerdos y certificación; por eso no se declaran builds de consola disponibles en esta entrega.
 
@@ -111,7 +111,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **344 casos NUnit declarados**, incluidos los 9 casos parametrizados, la cobertura de networking, ciclo de vida de salas y esquema Firestore, y tres casos del registro de escenas para builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
+La suite contiene actualmente **345 casos NUnit declarados**, con cobertura de reglas, networking, ciclo de vida de salas, esquema Firestore, configuración de modos, rutas del menú y registro de escenas/builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
 
 ## Multijugador online — base de integración
 
@@ -157,7 +157,7 @@ La migración Unity prepara una capa independiente del proveedor:
 - `Tests/Editor/CommonspolyGameSessionSnapshotTests.cs`: comprueba que el cliente invitado reconstruye su roster desde el snapshot del anfitrión y restaura una decisión pendiente.
 - `Tests/Editor/CommonspolyRoomLifecycleRulesTests.cs`: seis casos de paridad de salas, capacidad, latido, migración y cola de acciones.
 
-**Importante:** la estrategia de proveedor por plataforma está documentada en [NETWORKING_PROVIDER_DECISION.md](Docs/NETWORKING_PROVIDER_DECISION.md). El gateway Firebase Unity está implementado de forma opcional y aislada por símbolo de compilación, pero aún no se importaron/configuraron los paquetes Firebase ni se compiló/probó con un proyecto real; tampoco está conectado a una UI de conexión. WebGL requiere bridge JS y escritorio un gateway compatible con la distribución del SDK. El snapshot online es un DTO compacto; no se serializa `GameState` directamente. La validación local en Unity complementa, pero nunca sustituye, las reglas del backend. No considerar el modo online operativo hasta compilar y probar dos o más clientes reales.
+**Importante:** la estrategia de proveedor por plataforma está documentada en [NETWORKING_PROVIDER_DECISION.md](Docs/NETWORKING_PROVIDER_DECISION.md). El gateway Firebase Unity está implementado de forma opcional y aislada por símbolo de compilación, y la escena online ya cablea el bootstrap, la sesión de red, el bridge de juego y la UI del vestíbulo. Aún no se importaron/configuraron los paquetes Firebase ni se compiló/probó con un proyecto real; WebGL requiere bridge JS y escritorio un gateway compatible con la distribución del SDK. El snapshot online es un DTO compacto; no se serializa `GameState` directamente. La validación local en Unity complementa, pero nunca sustituye, las reglas del backend. No considerar el modo online operativo hasta compilar y probar dos o más clientes reales.
 
 
 ### Reglas de ciclo de vida de salas
