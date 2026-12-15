@@ -1362,8 +1362,10 @@ namespace Commonspoly.Presentation
                     var card = CardCatalog.GlobalCards.Find(
                         candidate => candidate.Id == State.CurrentGlobalCardId);
                     if (card != null)
-                        _board.PlayCardReveal("ACONTECIMIENTO GLOBAL", card.Title,
-                            card.Description, null, true);
+                        _board.PlayCardReveal(
+                            CommonspolyLocalization.Get("card.global.heading", "ACONTECIMIENTO GLOBAL"),
+                            CommonspolyLocalization.CardText(card.Id, "title", card.Title),
+                            CommonspolyLocalization.CardText(card.Id, "description", card.Description), null, true);
                     _lastPresentedGlobalCardId = State.CurrentGlobalCardId;
                 }
                 return;
@@ -1378,8 +1380,11 @@ namespace Commonspoly.Presentation
                     var card = CardCatalog.SituationCards.Find(
                         candidate => candidate.Id == State.CurrentSituationCardId);
                     if (card != null)
-                        _board.PlayCardReveal("SITUACIÓN", card.Title,
-                            card.Description, card.ImpactText, false);
+                        _board.PlayCardReveal(
+                            CommonspolyLocalization.Get("card.situation.heading", "SITUACIÓN"),
+                            CommonspolyLocalization.CardText(card.Id, "title", card.Title),
+                            CommonspolyLocalization.CardText(card.Id, "description", card.Description),
+                            CommonspolyLocalization.CardText(card.Id, "impact", card.ImpactText), false);
                     _lastPresentedSituationCardId = State.CurrentSituationCardId;
                 }
                 return;
