@@ -111,7 +111,7 @@ Objetivos de distribución: Windows, Linux, WebGL/itch.io, Steam Deck, Android, 
 - `SpecialResourceDecisionParityTests.cs`: Burocracia y Crowdfunding, sus costos, destinatarios, límites y contexto de decisión.
 - `GameTurnFlowTests.cs`: integración de movimiento, aterrizaje automático, resolución de casillas vía fachada, cartas pendientes, decisiones de recursos, entrada/votación/permanencia en el Ágora, rescates y transición de ronda.
 
-La suite contiene actualmente **341 casos NUnit declarados**, incluidos los 9 casos parametrizados, la cobertura de networking, ciclo de vida de salas y esquema Firestore, y tres casos del registro de escenas para builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
+La suite contiene actualmente **344 casos NUnit declarados**, incluidos los 9 casos parametrizados, la cobertura de networking, ciclo de vida de salas y esquema Firestore, y tres casos del registro de escenas para builds. Están incorporados como pruebas EditMode, pero no se han ejecutado aún en Unity Editor/CI. Su presencia no significa que la compilación o las pruebas hayan pasado. CommonspolyBuildCommand incorpora perfiles reproducibles para Windows x64, Linux x86_64, WebGL y Android ARM64; genera la escena si falta, valida el módulo de plataforma y exige iniciar Unity con el target correcto.
 
 ## Multijugador online — base de integración
 
