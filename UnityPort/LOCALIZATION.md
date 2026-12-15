@@ -69,3 +69,11 @@ The localization resolver and extensible catalog registration are in place. Only
 - Community translation packs can override individual fields with keys in the form `card.<CARD_ID>.<field>`, where field is `title`, `description` or `impact`.
 - Spanish remains the source copy and fallback. Global-card quote fields are not currently displayed in the decision panel and have not yet been migrated into the English presentation catalog.
 - Card IDs, conditions, numeric values, triggers and gameplay effects are unchanged. Translation data is presentation-only.
+
+## Dynamic crisis and weather localization
+
+- `CommonspolyEnvironmentalText` provides English presentation titles and descriptions for all 6 crisis templates and all 5 dynamic weather templates.
+- Board event reveals, active-event plaque titles, and HUD event-history titles now resolve through this presentation layer. The Spanish source text remains the fallback.
+- Weather alert copy is composed at presentation time; event IDs, severity, affected goods/tiles, duration, unlock-cost modifiers, resource-yield modifiers and scheduling remain unchanged in Core.
+- Community catalogs may override crisis strings with `crisis.<CRISIS_ID>.title` and `crisis.<CRISIS_ID>.description`, and weather strings with `weather.<kind>.title` and `weather.<kind>.description` (kind: drought, torrentialrain, heatwave, frostwave, solarbloom).
+- This covers event titles and descriptions, not every weather label, severity label, history category or rules explanation. Those remain part of the remaining localization work.
