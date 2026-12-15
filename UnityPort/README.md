@@ -43,10 +43,10 @@ Esta carpeta es un proyecto Unity independiente que inicia la reconstrucción de
 2. Instalar **Unity 6.3 LTS, versión 6000.3.30f1**. Se eligió LTS para fijar una base soportada para producción; Unity indica soporte de 6.3 LTS hasta diciembre de 2027.
 3. En Unity Hub, seleccionar **Add / Open project** y elegir esta carpeta `UnityPort` (la que contiene `Assets`, `Packages` y `ProjectSettings`).
 4. Esperar la resolución de los paquetes declarados en `Packages/manifest.json`.
-5. En el menú del Editor, ejecutar **Commonspoly → Prototype → Create 3D Board Scene**. El generador crea también `Assets/Commonspoly/Settings/CommonspolyPanelSettings.asset` para la interfaz adaptable.
-6. Abrir `Assets/Scenes/CommonspolyPrototype.unity` si no queda abierta automáticamente y pulsar Play.
+5. En el menú del Editor, ejecutar **Commonspoly → Main Menu → Create Main Menu Scene**. El generador crea también las escenas de prototipo y lobby necesarias, registra las tres en Build Settings y coloca el menú como primera escena de inicio.
+6. Abrir `Assets/Scenes/CommonspolyMainMenu.unity` si no queda abierta automáticamente y pulsar Play. Desde allí podés iniciar una partida individual o multijugador local.
 
-El menú de prototipo genera la escena y la agrega a Build Settings sin quitar otras escenas ya registradas. El generador online comparte la misma operación, así que podés tener ambas escenas disponibles para compilar. El renderer usa geometría procedural temporal; no pretende ser el arte final.
+El generador del menú principal crea las escenas destino y las registra sin quitar otras escenas ya registradas. El menú queda en primera posición de Build Settings para ser el punto de entrada del ejecutable; los generadores de prototipo y lobby mantienen el resto de escenas disponibles. El renderer usa geometría procedural temporal; no pretende ser el arte final.
 
 ## Universal Render Pipeline
 
