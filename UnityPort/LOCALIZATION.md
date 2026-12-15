@@ -238,3 +238,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - Reviewed English starter copy covers all eight official character abilities. Spanish continues to use the canonical source text from `OfficialCharacterCatalog`.
 - Editor regression coverage checks that all eight English titles and summaries resolve, no raw key is shown, and Spanish output matches the source catalog. These tests are committed source coverage and have not yet been run in Unity Editor.
 - Biographies, identity descriptions and full ability explanations are not yet displayed in the HUD; they remain a separate localization and character-profile presentation task.
+
+
+## Character profiles and complete ability explanations
+
+- The active participant card now displays the character's biography and complete special-ability explanation, in addition to the concise ability summary shown for all participants.
+- `CommonspolyCharacterText` exposes biography and full ability-description lookup using stable character-ID keys: `character.<id>.biography` and `character.<id>.bonus.description`.
+- English starter translations cover all eight official biographies and full ability descriptions. Spanish falls back to the canonical source fields in `OfficialCharacterCatalog`.
+- Regression tests check that all eight English biographies and descriptions resolve and that Spanish matches the original source strings exactly.
+- The English copy is a translation of the existing game text, not new character lore. No character stats, bonus IDs, rules, or effects have been changed.
+- These Editor tests are committed source coverage only; execution in Unity Editor and native-language review remain pending.
