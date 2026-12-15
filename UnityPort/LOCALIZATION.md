@@ -248,3 +248,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - Regression tests check that all eight English biographies and descriptions resolve and that Spanish matches the original source strings exactly.
 - The English copy is a translation of the existing game text, not new character lore. No character stats, bonus IDs, rules, or effects have been changed.
 - These Editor tests are committed source coverage only; execution in Unity Editor and native-language review remain pending.
+
+
+## Dynamic match history and result fallback
+
+- History round markers now use localized, parameterized templates (history.entry.round) instead of a hard-coded single-letter prefix.
+- Good-state transformation details use a complete localized template (history.good.transformed.detail), so translators can reorder the tile name and previous/new states.
+- The end-of-match HUD no longer exposes the Core's Spanish-authored ResultDetails string for an unrecognized result category; it uses the localized safe fallback hud.result.details.unavailable.
+- Spanish and English catalog regression coverage checks the round and transformation templates and the result fallback. This is presentation-only; result evaluation and board state are unchanged.
+- The committed tests still require execution in the Unity Editor Test Runner. Existing history entries are captured as display strings, so entries already recorded before changing the language retain the language in which they were created; rebuilding history from semantic event records is a separate improvement.
