@@ -77,3 +77,10 @@ The localization resolver and extensible catalog registration are in place. Only
 - Weather alert copy is composed at presentation time; event IDs, severity, affected goods/tiles, duration, unlock-cost modifiers, resource-yield modifiers and scheduling remain unchanged in Core.
 - Community catalogs may override crisis strings with `crisis.<CRISIS_ID>.title` and `crisis.<CRISIS_ID>.description`, and weather strings with `weather.<kind>.title` and `weather.<kind>.description` (kind: drought, torrentialrain, heatwave, frostwave, solarbloom).
 - This covers event titles and descriptions, not every weather label, severity label, history category or rules explanation. Those remain part of the remaining localization work.
+
+
+## Environmental status and history labels
+
+- Severity, lifecycle, affected-goods/tiles labels, active-state plaques and event-history categories now pass through `CommonspolyEnvironmentalText.Ui`.
+- English fallbacks are supplied for these presentation labels; Spanish remains the source fallback. Translation packs can override keys such as `environment.crisis.critical`, `environment.weather.hazard`, `environment.tiles`, `environment.goods`, and `history.weather.started`.
+- This migration changes display strings only. Severity evaluation, event duration, affected targets and event lifecycle are unchanged.
