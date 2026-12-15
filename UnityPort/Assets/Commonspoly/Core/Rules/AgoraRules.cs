@@ -46,7 +46,7 @@ namespace Commonspoly.Core.Rules
                 next.Phase = GamePhase.AgoraCouncil;
                 return RuleResult.Ok(
                     "¡Insurrección colectiva! Tres participantes alcanzaron el Ágora; toda la comunidad se reúne para elegir qué categoría comunalizar.",
-                    next);
+                    next, "game.agora.assembly_started");
             }
 
             next.ActivePlayer.InAgora = true;
@@ -78,7 +78,8 @@ namespace Commonspoly.Core.Rules
             return RuleResult.Ok(
                 player.Name + " mantiene la asamblea en el Ágora (-1 Bienestar, +1 Reputación Vecinal, ronda " +
                 player.RoundsInAgora + ").",
-                advance.State);
+                advance.State, "game.agora.stay", player.Name,
+                player.RoundsInAgora.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
         /// <summary>
@@ -167,7 +168,7 @@ namespace Commonspoly.Core.Rules
                 next.Phase = GamePhase.AgoraCouncil;
                 return RuleResult.Ok(
                     "¡Insurrección colectiva! Tres participantes alcanzaron el Ágora; la comunidad puede elegir qué categoría comunalizar.",
-                    next);
+                    next, "game.agora.assembly_started");
             }
 
             return TurnCycleRules.AdvancePlayer(next);
@@ -235,7 +236,9 @@ namespace Commonspoly.Core.Rules
             return RuleResult.Ok(
                 "¡Voto colectivo triunfante! Se comunalizaron " + convertedCount +
                 " bienes de la categoría " + category + ". Toda la comunidad salió del Ágora con +3 Reputación Vecinal.",
-                advance.State);
+                advance.State, "game.agora.insurrection",
+                convertedCount.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                category.ToString());
         }
     }
 }
