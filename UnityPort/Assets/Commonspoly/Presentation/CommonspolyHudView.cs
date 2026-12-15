@@ -321,9 +321,9 @@ namespace Commonspoly.Presentation
             metrics.Add(MakeMetric(L("hud.round", "RONDA"), state.Round + " / 20"));
             if (!_compactLayout)
             {
-                metrics.Add(MakeMetric(L("hud.mode", "MODO"), state.Mode.ToString()));
-                metrics.Add(MakeMetric(L("hud.difficulty", "DIFICULTAD"), state.Difficulty.ToString()));
-                metrics.Add(MakeMetric(L("hud.rules", "REGLAS"), state.Ruleset.ToString()));
+                metrics.Add(MakeMetric(L("hud.mode", "MODO"), GetEnumLabel("hud.mode.value.", state.Mode.ToString())));
+                metrics.Add(MakeMetric(L("hud.difficulty", "DIFICULTAD"), GetEnumLabel("hud.difficulty.value.", state.Difficulty.ToString())));
+                metrics.Add(MakeMetric(L("hud.rules", "REGLAS"), GetEnumLabel("hud.rules.value.", state.Ruleset.ToString())));
             }
             header.Add(metrics);
 
@@ -945,7 +945,7 @@ namespace Commonspoly.Presentation
                     content.Add(MakeButton(L("action.vote_at_polling_station", "VOTAR EN ESTA URNA"),
                         _session.UiVoteAtPollingStation, false));
 
-                content.Add(MakeButton("LANZAR DADO",
+                content.Add(MakeButton(L("action.roll_dice", "LANZAR DADO"),
                     _session.UiRollActivePlayer, true));
             }
             else
@@ -969,9 +969,9 @@ namespace Commonspoly.Presentation
             _mobileTabs.style.paddingRight = 4;
             _mobileTabs.style.paddingTop = 4;
             _mobileTabs.style.paddingBottom = 4;
-            _mobileTabs.Add(MakeButton("COMUNIDAD",
+            _mobileTabs.Add(MakeButton(L("hud.community", "COMUNIDAD"),
                 () => { _mobileTab = 0; ApplyMobileTab(); CacheNavigableButtons(); }, _mobileTab == 0));
-            _mobileTabs.Add(MakeButton("DECISIONES",
+            _mobileTabs.Add(MakeButton(L("hud.decisions", "DECISIONES"),
                 () => { _mobileTab = 1; ApplyMobileTab(); CacheNavigableButtons(); }, _mobileTab == 1));
             _root.Add(_mobileTabs);
         }
@@ -999,7 +999,7 @@ namespace Commonspoly.Presentation
             overlay.style.alignItems = Align.Center;
             overlay.style.justifyContent = Justify.Center;
             overlay.Add(MakeLabel("COMMONSPOLY", 24, true, AccentColor));
-            overlay.Add(MakeLabel("PARTIDA FINALIZADA", 14, true, TextColor));
+            overlay.Add(MakeLabel(L("hud.game_over", "PARTIDA FINALIZADA"), 14, true, TextColor));
             overlay.Add(MakeLabel(state.Result.ToString(), 22, true, TextColor));
             overlay.Add(MakeLabel(state.ResultDetails ?? string.Empty, 12, false, MutedColor));
             overlay.Add(MakeButton(L("hud.main_menu", "VOLVER AL MENÚ PRINCIPAL"), ReturnToMainMenu, true));
@@ -1048,7 +1048,7 @@ namespace Commonspoly.Presentation
             var card = MakeCardWithText(title, text);
             if (!string.IsNullOrEmpty(impact))
             {
-                card.Add(MakeLabel("IMPACTO", 10, true, AccentColor));
+                card.Add(MakeLabel(L("hud.impact", "IMPACTO"), 10, true, AccentColor));
                 card.Add(MakeLabel(impact, 11, false, TextColor));
             }
             return card;
@@ -1150,15 +1150,18 @@ namespace Commonspoly.Presentation
         private static string GetAtmosphereSummary(GameState state)
         {
             if (state.ActiveCrisis != null)
-                return "CRISIS · " + CommonspolyEnvironmentalText.CrisisTitle(state.ActiveCrisis) + " · " +
-                       state.ActiveCrisis.TurnsRemaining + " turnos";
+                return CommonspolyLocalization.Format("hud.atmosphere.crisis", "CRISIS · {0} · {1} turnos", CommonspolyEnvironmentalText.CrisisTitle(state.ActiveCrisis), state.ActiveCrisis.TurnsRemaining);
             if (state.ActiveWeatherEvent != null)
-                return "CLIMA · " + CommonspolyEnvironmentalText.WeatherTitle(state.ActiveWeatherEvent) + " · " +
-                       state.ActiveWeatherEvent.TurnsRemaining + " turnos";
+                return CommonspolyLocalization.Format("hud.atmosphere.event", "CLIMA · {0} · {1} turnos", CommonspolyEnvironmentalText.WeatherTitle(state.ActiveWeatherEvent), state.ActiveWeatherEvent.TurnsRemaining);
 
             var weather = WeatherRules.ResolveWeather(state);
-            return "CLIMA · " + weather.Label + " · intensidad " +
-                   weather.Intensity.ToString("0.00");
+            return CommonspolyLocalization.Format("hud.atmosphere.current", "CLIMA · {0} · intensidad {1}", weather.Label, weather.Intensity.ToString("0.00", CommonspolyLocalization.CultureInfoForCurrentLocale()));
+        }
+
+        private static string GetEnumLabel(string keyPrefix, string value)
+        {
+            if (string.IsNullOrEmpty(value)) return string.Empty;
+            return L(keyPrefix + value, value);
         }
 
         private static string GetPhaseLabel(GamePhase phase)
