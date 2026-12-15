@@ -36,6 +36,17 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void NetworkErrorText_MapsKnownCodesAndHidesUnknownBackendDetails()
+        {
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("La sala está completa.", CommonspolyNetworkErrorText.ToPlayerMessage("ROOM_FULL"));
+            Assert.AreEqual("No se pudo conectar con la sala. Comprobá tu conexión e intentá nuevamente.", CommonspolyNetworkErrorText.ToPlayerMessage("NOT_CONNECTED"));
+            Assert.AreEqual("No se pudo completar la operación. Revisá tu conexión e intentá nuevamente.", CommonspolyNetworkErrorText.ToPlayerMessage("UNRECOGNIZED_BACKEND_SECRET: private detail"));
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("The room is full.", CommonspolyNetworkErrorText.ToPlayerMessage("ROOM_FULL"));
+            Assert.AreEqual("The operation could not be completed. Check your connection and try again.", CommonspolyNetworkErrorText.ToPlayerMessage("UNRECOGNIZED_BACKEND_SECRET"));
+        }
+        [Test]
         public void BuiltInCatalogs_ContainCoreMenuHudAndAccessibilityKeys()
         {
             CommonspolyLocalization.SetLocale("es", false);
