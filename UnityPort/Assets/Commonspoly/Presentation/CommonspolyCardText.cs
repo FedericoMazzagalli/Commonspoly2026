@@ -65,6 +65,27 @@ namespace Commonspoly.Presentation
             return index >= 0 && index < values.Length ? values[index] : sourceText ?? string.Empty;
         }
 
+        /// <summary>Returns whether a card field has reviewed English presentation copy.</summary>
+        public static bool HasEnglishTranslation(string cardId, string field)
+        {
+            if (string.IsNullOrEmpty(cardId) || string.IsNullOrEmpty(field))
+                return false;
+            string[] values;
+            if (!English.TryGetValue(cardId, out values))
+                return false;
+            int index = field == "title" ? 0 : field == "description" ? 1 : field == "impact" ? 2 : -1;
+            return index >= 0 && index < values.Length && !string.IsNullOrWhiteSpace(values[index]);
+        }
+
+        /// <summary>Returns the number of reviewed English fields for a card.</summary>
+        public static int EnglishFieldCount(string cardId)
+        {
+            string[] values;
+            if (string.IsNullOrEmpty(cardId) || !English.TryGetValue(cardId, out values))
+                return 0;
+            return values.Length;
+        }
+
         public static int TranslationCount { get { return English.Count; } }
     }
 }
