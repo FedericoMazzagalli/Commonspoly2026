@@ -725,7 +725,7 @@ namespace Commonspoly.Presentation.Board
                 var affected = crisis.AffectsAllGoods
                     ? CommonspolyEnvironmentalText.Ui("environment.affects_all_goods", "Afecta a todos los bienes.", "Affects all goods.")
                     : crisis.AffectedGoodType.HasValue
-                        ? CommonspolyEnvironmentalText.Ui("environment.affected_good", "Bien afectado: ", "Affected good: ") + crisis.AffectedGoodType.Value + "."
+                        ? CommonspolyEnvironmentalText.UiFormat("environment.affected_good", "Bien afectado: {0}.", "Affected good: {0}.", CommonspolyEnvironmentalText.Ui("good.type." + crisis.AffectedGoodType.Value, crisis.AffectedGoodType.Value, crisis.AffectedGoodType.Value))
                         : string.Empty;
                 var impact = severity + " · " + duration + " turnos restantes";
                 if (!string.IsNullOrEmpty(affected)) impact += " · " + affected;
@@ -770,9 +770,9 @@ namespace Commonspoly.Presentation.Board
                 var duration = Mathf.Max(0, weather.TurnsRemaining);
                 var impact = severity + " · " + duration + " turnos restantes";
                 if (weather.AffectedTileNames != null && weather.AffectedTileNames.Count > 0)
-                    impact += " · " + CommonspolyEnvironmentalText.Ui("environment.tiles", "Casillas: ", "Tiles: ") + string.Join(", ", weather.AffectedTileNames.ToArray());
+                    impact += " · " + CommonspolyEnvironmentalText.UiFormat("environment.tiles", "Casillas: {0}", "Tiles: {0}", string.Join(", ", weather.AffectedTileNames.ToArray()));
                 else if (weather.AffectedGoodTypes != null && weather.AffectedGoodTypes.Count > 0)
-                    impact += " · " + CommonspolyEnvironmentalText.Ui("environment.goods", "Bienes: ", "Goods: ") + string.Join(", ", weather.AffectedGoodTypes.ToArray());
+                    impact += " · " + CommonspolyEnvironmentalText.UiFormat("environment.goods", "Bienes: {0}", "Goods: {0}", string.Join(", ", weather.AffectedGoodTypes.ToArray()));
                 if (!string.IsNullOrWhiteSpace(CommonspolyEnvironmentalText.WeatherAlert(weather)))
                     impact += "\n" + CommonspolyEnvironmentalText.WeatherAlert(weather);
                 PlayCardReveal(CommonspolyEnvironmentalText.Ui("environment.weather.event", "EVENTO CLIMÁTICO", "WEATHER EVENT"), CommonspolyEnvironmentalText.WeatherTitle(weather),
