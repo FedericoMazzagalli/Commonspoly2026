@@ -74,6 +74,14 @@ The localization resolver and extensible catalog registration are in place. The 
 - Custom locale catalogs can override any entry with `board.<CODE>.description`; otherwise the source Spanish description is retained for unsupported languages.
 - Tile descriptions are presentation copy only. No gameplay effect, cost, eligibility rule or board coordinate is changed by localization.
 
+## Board and tutorial localization regression coverage
+
+- The English board presentation catalog contains a name and description for each of the 57 stable board tile codes.
+- Editor regression coverage iterates the authoritative `BoardTileCatalog` and checks that every tile resolves a non-empty English name and description, with explicit assertions for the start tile and an inalienable common good.
+- The built-in Spanish and English catalogs contain title and body entries for all seven tutorial sections; editor regression coverage checks both locales and representative first/last section titles.
+- These checks protect presentation coverage only. They do not alter tile IDs, coordinates, categories, effects, movement, or tutorial/gameplay rules.
+- The tests are committed but still require execution in the Unity Editor Test Runner; no passing runtime test result is claimed.
+
 ## Card localization status
 
 - The base catalog contains 20 global cards and 24 situation cards (44 total).
