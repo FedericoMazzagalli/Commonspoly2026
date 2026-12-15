@@ -101,10 +101,37 @@ namespace Commonspoly.Editor
         {
             switch ((sceneProfile ?? string.Empty).Trim().ToLowerInvariant())
             {
+                case "menu": return "Assets/Scenes/CommonspolyMainMenu.unity";
                 case "prototype": return "Assets/Scenes/CommonspolyPrototype.unity";
                 case "online": return "Assets/Scenes/CommonspolyOnline.unity";
                 default: return null;
             }
+        }
+
+        /// <summary>
+        /// The menu build includes every scene it can navigate to. Direct scene
+        /// profiles remain useful for testing a specific scene in isolation.
+        /// </summary>
+        public static string[] BuildScenePathsFor(string sceneProfile)
+        {
+            if (string.Equals(sceneProfile, "menu", StringComparison.OrdinalIgnoreCase))
+                return new[]
+                {
+                    ScenePathFor("menu"),
+                    ScenePathFor("prototype"),
+                    ScenePathFor("online")
+                };
+
+            string path = ScenePathFor(sceneProfile);
+            return path == null ? new string[0] : new[] { path };
+        }
+
+        private static string SceneProfileForPath(string scenePath)
+        {
+            if (scenePath == ScenePathFor("menu")) return "menu";
+            if (scenePath == ScenePathFor("prototype")) return "prototype";
+            if (scenePath == ScenePathFor("online")) return "online";
+            return null;
         }
 
         private static void BuildFromMenu(string targetName, string sceneProfile)
@@ -129,9 +156,16 @@ namespace Commonspoly.Editor
                     "ACTIVE_BUILD_TARGET_MISMATCH: restart Unity with -buildTarget " + targetName +
                     " before invoking this build. Target compiler symbols are fixed when the Editor session starts.");
 
-            string scenePath = ScenePathFor(sceneProfile);
-            if (scenePath == null) throw new InvalidOperationException("UNKNOWN_COMMONSPOLY_SCENE_PROFILE: " + sceneProfile);
-            EnsureSceneExists(sceneProfile, scenePath);
+            string[] buildScenePaths = BuildScenePathsFor(sceneProfile);
+            if (buildScenePaths.Length == 0)
+                throw new InvalidOperationException("UNKNOWN_COMMONSPOLY_SCENE_PROFILE: " + sceneProfile);
+
+            for (int i = 0; i < buildScenePaths.Length; i++)
+            {
+                string dependencyProfile = SceneProfileForPath(buildScenePaths[i]);
+                EnsureSceneExists(dependencyProfile, buildScenePaths[i]);
+            }
+
             if (string.Equals(sceneProfile, "online", StringComparison.OrdinalIgnoreCase))
             {
 #if !COMMONSPOLY_FIREBASE_UNITY
@@ -153,7 +187,7 @@ namespace Commonspoly.Editor
 
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { scenePath },
+                scenes = buildScenePaths,
                 locationPathName = absoluteOutputPath,
                 target = target,
                 targetGroup = targetGroup,
@@ -177,7 +211,9 @@ namespace Commonspoly.Editor
             string absoluteScenePath = Path.Combine(root, scenePath);
             if (!File.Exists(absoluteScenePath))
             {
-                if (string.Equals(sceneProfile, "online", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(sceneProfile, "menu", StringComparison.OrdinalIgnoreCase))
+                    CreateCommonspolyMainMenuScene.CreateScene(false);
+                else if (string.Equals(sceneProfile, "online", StringComparison.OrdinalIgnoreCase))
                     CreateCommonspolyOnlineScene.CreateScene(false);
                 else CreateCommonspolyPrototypeScene.CreateScene(false);
             }
