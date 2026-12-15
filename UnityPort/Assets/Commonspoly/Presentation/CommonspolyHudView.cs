@@ -805,7 +805,9 @@ namespace Commonspoly.Presentation
             {
                 var card = CardCatalog.GlobalCards.Find(c => c.Id == state.CurrentGlobalCardId);
                 if (card != null)
-                    content.Add(MakeCardWithText(card.Title, card.Description));
+                    content.Add(MakeCardWithText(
+                        CommonspolyLocalization.CardText(card.Id, "title", card.Title),
+                        CommonspolyLocalization.CardText(card.Id, "description", card.Description)));
                 content.Add(MakeButton("APLICAR CARTA GLOBAL",
                     _session.UiAcknowledgeGlobalCard, true));
             }
@@ -828,7 +830,10 @@ namespace Commonspoly.Presentation
             {
                 var card = CardCatalog.SituationCards.Find(c => c.Id == state.CurrentSituationCardId);
                 if (card != null)
-                    content.Add(MakeCardWithText(card.Title, card.Description, card.ImpactText));
+                    content.Add(MakeCardWithText(
+                        CommonspolyLocalization.CardText(card.Id, "title", card.Title),
+                        CommonspolyLocalization.CardText(card.Id, "description", card.Description),
+                        CommonspolyLocalization.CardText(card.Id, "impact", card.ImpactText)));
                 content.Add(MakeButton("RESOLVER SITUACIÓN",
                     _session.UiResolveSituationCard, true));
             }
