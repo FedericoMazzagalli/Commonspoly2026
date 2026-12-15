@@ -574,7 +574,7 @@ namespace Commonspoly.Presentation.Board
                 var maxZ = float.NegativeInfinity;
                 foreach (var tile in tiles)
                 {
-                    var radius = Mathf.Max(tile.Width, tile.Depth) * 0.5f;
+                    var radius = Mathf.Sqrt(tile.Width * tile.Width + tile.Depth * tile.Depth) * 0.5f;
                     minX = Mathf.Min(minX, tile.X - radius);
                     maxX = Mathf.Max(maxX, tile.X + radius);
                     minZ = Mathf.Min(minZ, tile.Z - radius);
