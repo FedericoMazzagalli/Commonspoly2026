@@ -457,7 +457,17 @@ namespace Commonspoly.Presentation
             }
         }
 
-        private static readonly string[] TutorialTitles =
+        private static readonly string[] TutorialTitleKeys =
+        {
+            "tutorial.1.title",
+            "tutorial.2.title",
+            "tutorial.3.title",
+            "tutorial.4.title",
+            "tutorial.5.title",
+            "tutorial.6.title",
+            "tutorial.7.title",
+        };
+        private static readonly string[] TutorialTitleFallbacks =
         {
             "OBJETIVO COLECTIVO",
             "BIENESTAR Y LEGITIMIDAD",
@@ -465,10 +475,19 @@ namespace Commonspoly.Presentation
             "TURNO Y MOVIMIENTO",
             "CARTAS Y ACONTECIMIENTOS",
             "ÁGORA Y DECISIONES COLECTIVAS",
-            "AYUDA DURANTE LA PARTIDA"
+            "AYUDA DURANTE LA PARTIDA",
         };
-
-        private static readonly string[] TutorialBodies =
+        private static readonly string[] TutorialBodyKeys =
+        {
+            "tutorial.1.body",
+            "tutorial.2.body",
+            "tutorial.3.body",
+            "tutorial.4.body",
+            "tutorial.5.body",
+            "tutorial.6.body",
+            "tutorial.7.body",
+        };
+        private static readonly string[] TutorialBodyFallbacks =
         {
             "Commonspoly es un juego cooperativo. La comunidad debe organizarse para ampliar y sostener los bienes comunes, fortalecer el bienestar y construir legitimidad. La partida se desarrolla durante un máximo de 20 rondas. Las condiciones exactas de victoria o derrota dependen del reglamento seleccionado.",
             "BIENESTAR representa la capacidad material para afrontar decisiones y situaciones. LEGITIMIDAD expresa el reconocimiento y la fuerza colectiva. Observá los indicadores de cada participante y los objetivos compartidos: una decisión puede beneficiar a una persona y afectar al conjunto.",
@@ -476,7 +495,7 @@ namespace Commonspoly.Presentation
             "En tu turno, usá LANZAR DADO para moverte por el tablero. Al llegar a una casilla, leé la información y resolvé la decisión que aparezca. Algunas acciones son obligatorias y otras opcionales. En partidas locales, respetá el orden de participantes; en modo individual, la IA controla los demás personajes.",
             "Las cartas de situación y globales introducen efectos y decisiones. También pueden aparecer crisis y acontecimientos climáticos con duración limitada. Revisá sus avisos en el tablero y el panel de acontecimientos activos. El HISTORIAL conserva los cambios observados durante esta partida.",
             "El Ágora reúne decisiones de alcance colectivo. Según la situación, podrás votar, impulsar una insurrección o decidir cómo actuar. Las consultas vecinales y las acciones solidarias requieren mirar el estado de la comunidad, no solamente los recursos propios.",
-            "Usá HISTORIAL para revisar acontecimientos anteriores. La pestaña COMUNIDAD muestra participantes, recursos e indicadores; DECISIONES reúne las acciones disponibles. Teclado: TAB para recorrer, ENTER o ESPACIO para activar, ESC para pausa. Con mando: cruceta para recorrer, A para activar y START para pausa."
+            "Usá HISTORIAL para revisar acontecimientos anteriores. La pestaña COMUNIDAD muestra participantes, recursos e indicadores; DECISIONES reúne las acciones disponibles. Teclado: TAB para recorrer, ENTER o ESPACIO para activar, ESC para pausa. Con mando: cruceta para recorrer, A para activar y START para pausa.",
         };
 
         private void ToggleTutorial()
@@ -488,13 +507,13 @@ namespace Commonspoly.Presentation
 
         private void ChangeTutorialPage(int delta)
         {
-            _tutorialPage = Mathf.Clamp(_tutorialPage + delta, 0, TutorialTitles.Length - 1);
+            _tutorialPage = Mathf.Clamp(_tutorialPage + delta, 0, TutorialTitleKeys.Length - 1);
             Render();
         }
 
         private void BuildTutorialOverlay()
         {
-            var page = Mathf.Clamp(_tutorialPage, 0, TutorialTitles.Length - 1);
+            var page = Mathf.Clamp(_tutorialPage, 0, TutorialTitleKeys.Length - 1);
             var overlay = new VisualElement { name = "CommonspolyTutorialOverlay" };
             overlay.style.position = Position.Absolute;
             overlay.style.left = new Length(_compactLayout ? 5 : 22, LengthUnit.Percent);
@@ -514,10 +533,10 @@ namespace Commonspoly.Presentation
             overlay.style.borderBottomColor = AccentColor;
             overlay.style.borderLeftColor = AccentColor;
             overlay.style.borderRightColor = AccentColor;
-            overlay.Add(MakeLabel(L("hud.guide", "GUÍA DE JUEGO") + " · " + (page + 1) + " / " + TutorialTitles.Length,
+            overlay.Add(MakeLabel(L("hud.guide", "GUÍA DE JUEGO") + " · " + (page + 1) + " / " + TutorialTitleKeys.Length,
                 10, true, MutedColor));
-            overlay.Add(MakeLabel(TutorialTitles[page], 20, true, AccentColor));
-            var body = MakeLabel(TutorialBodies[page], 13, false, TextColor);
+            overlay.Add(MakeLabel(L(TutorialTitleKeys[page], TutorialTitleFallbacks[page]), 20, true, AccentColor));
+            var body = MakeLabel(L(TutorialBodyKeys[page], TutorialBodyFallbacks[page]), 13, false, TextColor);
             body.style.marginTop = 12;
             body.style.flexGrow = 1;
             overlay.Add(body);
@@ -527,9 +546,9 @@ namespace Commonspoly.Presentation
             navigation.style.alignItems = Align.Center;
             navigation.Add(MakeButton(L("hud.previous", "← ANTERIOR"), () => ChangeTutorialPage(-1), false, page > 0));
             navigation.Add(MakeButton(L("hud.next", "SIGUIENTE →"), () => ChangeTutorialPage(1), true,
-                page < TutorialTitles.Length - 1));
+                page < TutorialTitleKeys.Length - 1));
             overlay.Add(navigation);
-            overlay.Add(MakeButton("CERRAR AYUDA", ToggleTutorial, false));
+            overlay.Add(MakeButton(L("ui.close_help", "CERRAR AYUDA"), ToggleTutorial, false));
             _root.Add(overlay);
         }
 
