@@ -64,6 +64,13 @@ namespace Commonspoly.Tests
             Assert.AreEqual(
                 "Movement resolved; the tile effect and turn advancement are still pending. · die: 4 · destination: 13",
                 CommonspolySessionStatusText.Localize(movementMessage));
+            Assert.AreEqual(
+                "Mara transformed Parque into a Public Good for 2 Wellbeing.",
+                CommonspolySessionStatusText.Localize("Mara transformó Parque en bien público por 2 Bienestar."));
+            Assert.AreEqual(
+                "Carolina remains detained (2 rounds left) and loses this turn. No tile was found at the current position.",
+                CommonspolySessionStatusText.Localize(
+                    "Carolina continúa detenido (2 rondas restantes); pierde este turno. No se encontró una casilla para la posición actual."));
             Assert.AreEqual("The Tragedy of the Commons privatized 2 selected goods.",
                 CommonspolySessionStatusText.Localize(tragedyMessage));
             Assert.AreEqual(
