@@ -509,8 +509,7 @@ namespace Commonspoly.Presentation
                 { "hud.atmosphere.current", "WEATHER · {0} · intensity {1}" },
                 { "hud.mode.value.Solo", "Solo" },
                 { "hud.mode.value.LocalMultiplayer", "Local multiplayer" },
-                { "hud.mode.value.OnlineMultiplayer", "Online multiplayer" },
-                { "hud.phase.player_turn", "PARTICIPANT TURN" }
+                { "hud.mode.value.OnlineMultiplayer", "Online multiplayer" }
             });
         }
     }
