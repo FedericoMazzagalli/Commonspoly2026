@@ -54,3 +54,10 @@ The localization resolver and extensible catalog registration are in place. Only
 - Stable board tile codes are the translation identifiers; tile IDs, codes, rules and effects are not translated or modified.
 - English board display names are supplied for the full board catalog through `CommonspolyBoardText`. The resolver checks the active locale catalog first, so community and future language packs can add `board.<CODE>.name` entries without changing gameplay data.
 - Spanish remains the source fallback for locales without a reviewed translation. Board descriptions, card copy and rule/event prose are still pending full catalog migration; do not treat the board as fully localized yet.
+
+## Board descriptions and decision panels
+
+- English descriptions now cover all 57 stable board tile codes through `CommonspolyBoardText.Description`.
+- The Bureaucracy and Tragedy of the Commons selection lists display each candidate tile's localized description as supporting context.
+- Custom locale catalogs can override any entry with `board.<CODE>.description`; otherwise the source Spanish description is retained for unsupported languages.
+- Tile descriptions are presentation copy only. No gameplay effect, cost, eligibility rule or board coordinate is changed by localization.
