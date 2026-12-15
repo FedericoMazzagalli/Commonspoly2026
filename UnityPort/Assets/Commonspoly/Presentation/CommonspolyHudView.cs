@@ -406,7 +406,9 @@ namespace Commonspoly.Presentation
                     var previous = _historySnapshot.Tiles.FirstOrDefault(item => item.Id == tile.Id);
                     if (previous == null || previous.State == tile.State) continue;
                     AddHistoryEntry(L("history.good.transformed", "TRANSFORMACIÓN DE BIEN"),
-                        CommonspolyBoardText.Name(tile) + " · " + GoodStateLabel(previous.State) + " → " + GoodStateLabel(tile.State) + ".");
+                        CommonspolyLocalization.Format("history.good.transformed.detail",
+                            "{0} · {1} → {2}.", CommonspolyBoardText.Name(tile),
+                            GoodStateLabel(previous.State), GoodStateLabel(tile.State)));
                 }
             }
 
@@ -450,8 +452,9 @@ namespace Commonspoly.Presentation
 
         private void AddHistoryEntry(string heading, string details)
         {
-            _eventHistory.Insert(0, "R" + (_session != null && _session.State != null ? _session.State.Round : 1) +
-                " · " + heading + "\n" + details);
+            var round = _session != null && _session.State != null ? _session.State.Round : 1;
+            var roundLabel = CommonspolyLocalization.Format("history.entry.round", "Ronda {0}", round);
+            _eventHistory.Insert(0, roundLabel + " · " + heading + "\n" + details);
             if (_eventHistory.Count > MaxHistoryEntries)
                 _eventHistory.RemoveRange(MaxHistoryEntries, _eventHistory.Count - MaxHistoryEntries);
         }
@@ -1227,7 +1230,8 @@ namespace Commonspoly.Presentation
                     return CommonspolyLocalization.Format("hud.result.details.defeat",
                         "Fin de las 20 rondas. Quedan {0} bienes en manos privadas. Los Especuladores han frenado la transformación radical.", privateCount);
                 default:
-                    return string.IsNullOrEmpty(state.ResultDetails) ? string.Empty : state.ResultDetails;
+                    return L("hud.result.details.unavailable",
+                        "El resultado de la partida no tiene una explicación disponible.");
             }
         }
 
