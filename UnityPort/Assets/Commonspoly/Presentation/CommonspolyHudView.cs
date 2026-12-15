@@ -680,7 +680,7 @@ namespace Commonspoly.Presentation
             panel.style.paddingRight = 12;
             panel.style.paddingTop = 12;
             panel.style.paddingBottom = 12;
-            panel.style.backgroundColor = HighContrast ? Color.black : PanelColor;
+            panel.style.backgroundColor = CommonspolyAccessibility.HighContrast ? Color.black : PanelColor;
             panel.style.borderTopLeftRadius = 10;
             panel.style.borderTopRightRadius = 10;
             panel.style.borderBottomLeftRadius = 10;
@@ -1037,7 +1037,7 @@ namespace Commonspoly.Presentation
         private static VisualElement MakeCard()
         {
             var card = new VisualElement();
-            card.style.backgroundColor = HighContrast ? new Color(0.02f, 0.02f, 0.02f, 1f) : CardColor;
+            card.style.backgroundColor = CommonspolyAccessibility.HighContrast ? new Color(0.02f, 0.02f, 0.02f, 1f) : CardColor;
             card.style.paddingLeft = 10;
             card.style.paddingRight = 10;
             card.style.paddingTop = 8;
