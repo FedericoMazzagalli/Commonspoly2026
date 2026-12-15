@@ -28,6 +28,8 @@ namespace Commonspoly.Core.Rules
         public bool Success;
         public string ErrorCode;
         public string Message;
+        public string MessageKey;
+        public string[] MessageArguments;
         public GameState State;
         public TurnFlowStage Stage;
         public MovementResolution Movement;
@@ -144,8 +146,10 @@ namespace Commonspoly.Core.Rules
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
             if (result.GameOver)
-                return FromState(result.State, result.Message);
-            return AdvanceAfterDecision(result.State, result.Message);
+                return FromState(result.State, result.Message,
+                    messageKey: result.MessageKey, messageArguments: result.MessageArguments);
+            return AdvanceAfterDecision(result.State, result.Message,
+                result.MessageKey, result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveBureaucracy(GameState source, int targetTileId)
@@ -160,7 +164,8 @@ namespace Commonspoly.Core.Rules
                     return AdvanceAfterDecision(source, result.Message);
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
             }
-            return AdvanceAfterDecision(result.State, result.Message);
+            return AdvanceAfterDecision(result.State, result.Message,
+                result.MessageKey, result.MessageArguments);
         }
 
         public static TurnFlowResult ResolveCrowdfunding(GameState source, string recipientId, int amount)
@@ -242,28 +247,36 @@ namespace Commonspoly.Core.Rules
             return FromState(result.State, result.Message);
         }
 
-        private static TurnFlowResult AdvanceAfterDecision(GameState state, string decisionMessage)
+        private static TurnFlowResult AdvanceAfterDecision(
+            GameState state, string decisionMessage, string messageKey = null,
+            string[] messageArguments = null)
         {
             if (state == null)
                 return TurnFlowResult.Fail("STATE_NULL", "No hay partida cargada.", null);
             if (state.Phase == GamePhase.GameOver)
-                return FromState(state, decisionMessage);
+                return FromState(state, decisionMessage,
+                    messageKey: messageKey, messageArguments: messageArguments);
             var advanced = TurnCycleRules.AdvancePlayer(state);
             if (!advanced.Success)
                 return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
-            return FromState(advanced.State, decisionMessage);
+            return FromState(advanced.State, decisionMessage,
+                messageKey: messageKey, messageArguments: messageArguments);
         }
 
         private static TurnFlowResult FromState(
             GameState state,
             string message,
             MovementResolution movement = null,
-            LandingResolution landing = null)
+            LandingResolution landing = null,
+            string messageKey = null,
+            string[] messageArguments = null)
         {
             return new TurnFlowResult
             {
                 Success = true,
                 Message = message,
+                MessageKey = messageKey,
+                MessageArguments = messageArguments,
                 State = state,
                 Stage = StageFor(state),
                 Movement = movement,
