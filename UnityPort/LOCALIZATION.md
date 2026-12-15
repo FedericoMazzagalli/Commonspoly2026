@@ -47,13 +47,13 @@ This is an extensible target list, not a claim that translations or fonts are al
 
 ## Current implementation boundary
 
-The localization resolver and extensible catalog registration are in place. Only the starter interface vocabulary is currently cataloged; the existing HUD and tutorial have not yet been fully migrated to localization keys. No additional language should be advertised as fully translated until its catalog and QA checklist are complete.
+The localization resolver and extensible catalog registration are in place. The main menu, online lobby, major HUD panels, tutorial, history, card display, board text and environmental event messaging have partial or substantial Spanish/English coverage, but some rule explanations, source-provided labels and platform prompts still require migration and review. No additional language should be advertised as fully translated until its catalog and QA checklist are complete.
 
 ## Board content localization status
 
 - Stable board tile codes are the translation identifiers; tile IDs, codes, rules and effects are not translated or modified.
 - English board display names are supplied for the full board catalog through `CommonspolyBoardText`. The resolver checks the active locale catalog first, so community and future language packs can add `board.<CODE>.name` entries without changing gameplay data.
-- Spanish remains the source fallback for locales without a reviewed translation. Board descriptions, card copy and rule/event prose are still pending full catalog migration; do not treat the board as fully localized yet.
+- Spanish remains the source fallback for locales without a reviewed translation. Board names and descriptions have English presentation coverage; card copy and rule/event prose have separate coverage described below. Do not treat the entire board experience as fully localized for every locale.
 
 ## Board descriptions and decision panels
 
@@ -152,3 +152,12 @@ The localization resolver and extensible catalog registration are in place. Only
 - CommonspolyCardText.HasEnglishTranslation(cardId, field) and EnglishFieldCount(cardId) provide deterministic coverage checks for future editor validation and translation-pack QA.
 - The HUD requests only fields displayed for each card type. These helpers do not change card effects, triggers, IDs, or numeric values.
 - Accessibility labels currently have translation keys in the built-in catalogs; configurable text scaling and high-contrast rendering remain separate implementation work and are not claimed as complete.
+
+
+## Runtime accessibility controls
+
+- The in-game HUD exposes persistent text-size decrease/increase controls. The scale is clamped from 85% to 150%, applied to HUD labels and buttons, and saved with PlayerPrefs.
+- A persistent high-contrast toggle changes HUD text to white, panels/cards to black and action buttons to high-contrast black/yellow combinations. Focus indication remains a distinct yellow outline.
+- The controls are available during regular play and are labeled with Spanish/English tooltips. The selected settings are restored from PlayerPrefs when the HUD is rebuilt.
+- These are initial HUD-level accessibility options, not a complete accessibility system. Menu-wide scaling, configurable font families, color-blind palettes, full screen-reader semantics, subtitle controls, and mirrored RTL layout remain future work.
+- Keyboard/controller focus traversal is already present in the HUD; it still needs end-to-end validation with actual devices and platform builds.
