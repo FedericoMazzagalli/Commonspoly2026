@@ -114,3 +114,11 @@ The localization resolver and extensible catalog registration are in place. Only
 - Match start, round start/progression, good-state transformation and new-round history headings now resolve through localization keys.
 - The desktop keyboard, controller and camera guidance is now catalog-driven instead of embedded directly in the HUD.
 - Spanish and English starter entries are included. The game result enum/details and other dynamic participant-specific descriptions still need complete translation coverage.
+
+
+## Result and participant enum labels
+
+- End-of-match result categories (no result, collective victory, draw and defeat) now use localized catalog keys.
+- Participant control type distinguishes a human person from AI in the active-player and participant panels.
+- Good categories used in Agora decisions and remaining phase fallback labels now resolve through the locale catalog.
+- Spanish and English starter entries are provided. Dynamic result details remain authored by game rules and require a separate message-key/parameter migration; they are not assumed translated by this enum pass.
