@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
+using Commonspoly.Core.Data;
 using Commonspoly.Presentation;
 using NUnit.Framework;
 using UnityEngine;
@@ -119,6 +120,57 @@ namespace Commonspoly.Tests
             CommonspolyLocalization.SetLocale("es_AR", false);
             Assert.AreEqual("es-AR", CommonspolyLocalization.CurrentLocale);
             Assert.IsFalse(CommonspolyLocalization.IsRightToLeft);
+        }
+
+        [Test]
+        public void EnglishBoardPresentation_CoversAllFiftySevenTiles()
+        {
+            var tiles = BoardTileCatalog.CreateInitialTiles();
+            Assert.AreEqual(BoardTileCatalog.ExpectedNodeCount, tiles.Count);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            foreach (var tile in tiles)
+            {
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyBoardText.Name(tile)),
+                    "Missing English board name for " + tile.Code);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyBoardText.Description(tile)),
+                    "Missing English board description for " + tile.Code);
+            }
+
+            var start = tiles.Find(tile => tile.Code == "SALIDA");
+            Assert.AreEqual("START", CommonspolyBoardText.Name(start));
+            Assert.AreEqual("Starting point for all Characters and Speculators.",
+                CommonspolyBoardText.Description(start));
+
+            var commons = tiles.Find(tile => tile.Code == "COOPERATIVA");
+            Assert.AreEqual("Cooperative", CommonspolyBoardText.Name(commons));
+            Assert.That(CommonspolyBoardText.Description(commons), Does.Contain("Inalienable Common Good"));
+        }
+
+        [Test]
+        public void BuiltInTutorialCatalogs_ContainAllSevenSectionsInSpanishAndEnglish()
+        {
+            for (var page = 1; page <= 7; page++)
+            {
+                var titleKey = "tutorial." + page + ".title";
+                var bodyKey = "tutorial." + page + ".body";
+
+                CommonspolyLocalization.SetLocale("es", false);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get(titleKey)),
+                    "Missing Spanish tutorial title: " + titleKey);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get(bodyKey)),
+                    "Missing Spanish tutorial body: " + bodyKey);
+
+                CommonspolyLocalization.SetLocale("en", false);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get(titleKey)),
+                    "Missing English tutorial title: " + titleKey);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CommonspolyLocalization.Get(bodyKey)),
+                    "Missing English tutorial body: " + bodyKey);
+            }
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("COLLECTIVE GOAL", CommonspolyLocalization.Get("tutorial.1.title"));
+            Assert.AreEqual("IN-GAME HELP", CommonspolyLocalization.Get("tutorial.7.title"));
         }
 
         [Test]
