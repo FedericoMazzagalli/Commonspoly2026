@@ -499,7 +499,6 @@ namespace Commonspoly.Presentation
                 { "lobby.status.failed", "Connection or authentication failed." },
                 { "lobby.status.disconnected", "Disconnected." },
                 // Additional HUD navigation and atmospheric status labels.
-                { "hud.community", "COMMUNITY" },
                 { "hud.decisions", "DECISIONS" },
                 { "hud.game_over", "MATCH FINISHED" },
                 { "hud.impact", "IMPACT" },
