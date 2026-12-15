@@ -516,7 +516,8 @@ namespace Commonspoly.Presentation.Board
                 tile.X, boardHeight * 0.485f + 0.002f, tile.Z) + offset;
             var startPosition = targetPosition;
             var shouldAnimate = false;
-            if (previousState != null && previousState.Speculators != null)
+            if (previousState != null && previousState.Speculators != null &&
+                previousState.Tiles != null)
             {
                 var previousSpeculator = previousState.Speculators.Find(item => item.Id == speculator.Id);
                 if (previousSpeculator != null && previousSpeculator.Position != speculator.Position)
@@ -729,6 +730,7 @@ namespace Commonspoly.Presentation.Board
 
             // Keep a restrained, readable finish across Built-in and URP shaders.
             var isHighlight = key.IndexOf("highlight", StringComparison.Ordinal) >= 0;
+            var isPulse = key.StartsWith("effect_pulse_", StringComparison.Ordinal);
             var isToken = key.StartsWith("player_", StringComparison.Ordinal) ||
                           key.StartsWith("speculator", StringComparison.Ordinal) ||
                           key == "token_base";
@@ -737,7 +739,7 @@ namespace Commonspoly.Presentation.Board
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smoothness);
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
-            if (isHighlight && material.HasProperty("_EmissionColor"))
+            if ((isHighlight || isPulse) && material.HasProperty("_EmissionColor"))
             {
                 material.SetColor("_EmissionColor", color * 0.32f);
                 material.EnableKeyword("_EMISSION");
