@@ -428,7 +428,7 @@ namespace Commonspoly.Presentation
             if (_historySnapshot.Round != state.Round)
                 AddHistoryEntry(L("history.round.new", "NUEVA RONDA"), CommonspolyLocalization.Format("history.round.progress", "La partida avanza a la ronda {0} / 20.", state.Round));
             if (_historySnapshot.Phase != GamePhase.GameOver && state.Phase == GamePhase.GameOver)
-                AddHistoryEntry(L("hud.game_over", "PARTIDA FINALIZADA"), state.Result + " · " + (state.ResultDetails ?? string.Empty));
+                AddHistoryEntry(L("hud.game_over", "PARTIDA FINALIZADA"), GetLocalizedResultDetails(state));
 
             _historySnapshot = state.DeepClone();
         }
@@ -749,8 +749,8 @@ namespace Commonspoly.Presentation
                     player.IsDetained ? L("hud.detained_status", "DETENIDA · ") + player.DetentionRoundsLeft : GetEnumLabel("hud.controller.value.", player.Controller.ToString()),
                     9, false, MutedColor));
                 row.Add(identity);
-                row.Add(MakeLabel("B " + player.Wellness + "   L " + player.Legitimacy +
-                    "   R " + player.NeighborhoodReputation, 10, true, TextColor));
+                row.Add(MakeLabel(L("hud.metric.wellbeing.short", "B") + " " + player.Wellness + "   " + L("hud.metric.legitimacy.short", "L") + " " + player.Legitimacy +
+                    "   " + L("hud.metric.reputation.short", "R") + " " + player.NeighborhoodReputation, 10, true, TextColor));
                 content.Add(row);
             }
 
@@ -1001,7 +1001,7 @@ namespace Commonspoly.Presentation
             overlay.Add(MakeLabel("COMMONSPOLY", 24, true, AccentColor));
             overlay.Add(MakeLabel(L("hud.game_over", "PARTIDA FINALIZADA"), 14, true, TextColor));
             overlay.Add(MakeLabel(GetEnumLabel("hud.result.value.", state.Result.ToString()), 22, true, TextColor));
-            overlay.Add(MakeLabel(state.ResultDetails ?? string.Empty, 12, false, MutedColor));
+            overlay.Add(MakeLabel(GetLocalizedResultDetails(state), 12, false, MutedColor));
             overlay.Add(MakeButton(L("hud.main_menu", "VOLVER AL MENÚ PRINCIPAL"), ReturnToMainMenu, true));
             _root.Add(overlay);
         }
@@ -1161,6 +1161,26 @@ namespace Commonspoly.Presentation
         {
             if (string.IsNullOrEmpty(value)) return string.Empty;
             return L(keyPrefix + value, value);
+        }
+
+        private static string GetLocalizedResultDetails(GameState state)
+        {
+            if (state == null) return string.Empty;
+            var resources = state.Tiles.Where(t =>
+                t.Category == TileCategory.Resource || t.Category == TileCategory.AgoraEntry).ToList();
+            var privateCount = resources.Count(t => t.State == GoodState.Private);
+            switch (state.Result)
+            {
+                case GameResult.Victory:
+                    return L("hud.result.details.victory", "¡Victoria Comunitaria Total! Todos los bienes transformables se han convertido en Bienes Comunes.");
+                case GameResult.Draw:
+                    return L("hud.result.details.draw", "¡Empate social! No quedan bienes privados, aunque aún conviven bienes públicos y comunes.");
+                case GameResult.Defeat:
+                    return CommonspolyLocalization.Format("hud.result.details.defeat",
+                        "Fin de las 20 rondas. Quedan {0} bienes en manos privadas. Los Especuladores han frenado la transformación radical.", privateCount);
+                default:
+                    return string.IsNullOrEmpty(state.ResultDetails) ? string.Empty : state.ResultDetails;
+            }
         }
 
         private static string GetPhaseLabel(GamePhase phase)
