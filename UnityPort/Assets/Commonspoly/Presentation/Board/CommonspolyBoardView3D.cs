@@ -452,6 +452,11 @@ namespace Commonspoly.Presentation.Board
             token.transform.SetParent(_tokenRoot, false);
             token.transform.localPosition = startPosition;
 
+            var visualRoot = new GameObject("Token_Visual").transform;
+            visualRoot.SetParent(token.transform, false);
+            var idle = visualRoot.gameObject.AddComponent<CommonspolyTokenIdle>();
+            idle.Configure(0.018f, 1.7f, 9f, playerIndex * 0.83f);
+
             var playerColor = ParseColor(player.Color, Color.cyan);
             var baseMaterial = GetMaterial("token_base", new Color(0.055f, 0.075f, 0.08f));
             var bodyMaterial = GetMaterial("player_" + player.Id, playerColor);
@@ -460,24 +465,24 @@ namespace Commonspoly.Presentation.Board
             var headMaterial = GetMaterial(
                 "player_head_" + player.Id, Color.Lerp(playerColor, Color.white, 0.62f));
 
-            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Pawn_Base",
+            CreateTokenPart(visualRoot, PrimitiveType.Cylinder, "Pawn_Base",
                 new Vector3(0f, 0.055f, 0f),
                 new Vector3(tokenRadius * 1.30f, 0.055f, tokenRadius * 1.30f), baseMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Pawn_Base_Rim",
+            CreateTokenPart(visualRoot, PrimitiveType.Cylinder, "Pawn_Base_Rim",
                 new Vector3(0f, 0.112f, 0f),
                 new Vector3(tokenRadius * 1.12f, 0.020f, tokenRadius * 1.12f), trimMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Capsule, "Pawn_Body",
+            CreateTokenPart(visualRoot, PrimitiveType.Capsule, "Pawn_Body",
                 new Vector3(0f, tokenHeight * 0.43f, 0f),
                 new Vector3(tokenRadius * 0.78f, tokenHeight * 0.30f, tokenRadius * 0.78f),
                 bodyMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Pawn_Collar",
+            CreateTokenPart(visualRoot, PrimitiveType.Cylinder, "Pawn_Collar",
                 new Vector3(0f, tokenHeight * 0.69f, 0f),
                 new Vector3(tokenRadius * 0.42f, 0.035f, tokenRadius * 0.42f),
                 trimMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Sphere, "Pawn_Head",
+            CreateTokenPart(visualRoot, PrimitiveType.Sphere, "Pawn_Head",
                 new Vector3(0f, tokenHeight * 0.88f, 0f),
                 Vector3.one * (tokenRadius * 0.72f), headMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Sphere, "Pawn_Front_Emblem",
+            CreateTokenPart(visualRoot, PrimitiveType.Sphere, "Pawn_Front_Emblem",
                 new Vector3(0f, tokenHeight * 0.44f, tokenRadius * 0.305f),
                 Vector3.one * (tokenRadius * 0.20f), trimMaterial, true);
 
@@ -510,31 +515,36 @@ namespace Commonspoly.Presentation.Board
             token.transform.localPosition = new Vector3(
                 tile.X, boardHeight * 0.485f + 0.002f, tile.Z) + offset;
 
+            var visualRoot = new GameObject("Speculator_Visual").transform;
+            visualRoot.SetParent(token.transform, false);
+            var idle = visualRoot.gameObject.AddComponent<CommonspolyTokenIdle>();
+            idle.Configure(0.012f, 1.15f, 5f, speculatorIndex * 1.31f);
+
             var darkMaterial = GetMaterial("speculator_base", new Color(0.035f, 0.025f, 0.04f));
             var bodyMaterial = GetMaterial("speculator_" + speculator.Id, visualColor);
             var accentMaterial = GetMaterial(
                 "speculator_accent_" + speculator.Id,
                 Color.Lerp(visualColor, new Color(1f, 0.22f, 0.12f), 0.45f));
 
-            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Speculator_Base",
+            CreateTokenPart(visualRoot, PrimitiveType.Cylinder, "Speculator_Base",
                 new Vector3(0f, 0.055f, 0f),
                 new Vector3(0.34f, 0.055f, 0.34f), darkMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Cylinder, "Speculator_Red_Ring",
+            CreateTokenPart(visualRoot, PrimitiveType.Cylinder, "Speculator_Red_Ring",
                 new Vector3(0f, 0.115f, 0f),
                 new Vector3(0.29f, 0.025f, 0.29f), accentMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Capsule, "Speculator_Body",
+            CreateTokenPart(visualRoot, PrimitiveType.Capsule, "Speculator_Body",
                 new Vector3(0f, 0.34f, 0f),
                 new Vector3(0.20f, 0.25f, 0.20f), bodyMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Sphere, "Speculator_Head",
+            CreateTokenPart(visualRoot, PrimitiveType.Sphere, "Speculator_Head",
                 new Vector3(0f, 0.62f, 0f),
                 Vector3.one * 0.26f, darkMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Cube, "Speculator_Visor",
+            CreateTokenPart(visualRoot, PrimitiveType.Cube, "Speculator_Visor",
                 new Vector3(0f, 0.64f, 0.115f),
                 new Vector3(0.19f, 0.045f, 0.035f), accentMaterial, false);
-            CreateTokenPart(token.transform, PrimitiveType.Cube, "Speculator_Shoulder_Left",
+            CreateTokenPart(visualRoot, PrimitiveType.Cube, "Speculator_Shoulder_Left",
                 new Vector3(-0.19f, 0.43f, 0f),
                 new Vector3(0.10f, 0.11f, 0.12f), accentMaterial, true);
-            CreateTokenPart(token.transform, PrimitiveType.Cube, "Speculator_Shoulder_Right",
+            CreateTokenPart(visualRoot, PrimitiveType.Cube, "Speculator_Shoulder_Right",
                 new Vector3(0.19f, 0.43f, 0f),
                 new Vector3(0.10f, 0.11f, 0.12f), accentMaterial, true);
         }
