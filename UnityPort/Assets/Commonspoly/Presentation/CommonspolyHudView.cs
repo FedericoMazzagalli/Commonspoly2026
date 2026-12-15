@@ -380,7 +380,7 @@ namespace Commonspoly.Presentation
             if (_historySnapshot == null)
             {
                 _historySnapshot = state.DeepClone();
-                AddHistoryEntry("PARTIDA INICIADA", "Comienza la ronda " + state.Round + ".");
+                AddHistoryEntry(L("history.match.started", "PARTIDA INICIADA"), CommonspolyLocalization.Format("history.round.started", "Comienza la ronda {0}.", state.Round));
                 return;
             }
 
@@ -390,7 +390,7 @@ namespace Commonspoly.Presentation
                 {
                     var previous = _historySnapshot.Tiles.FirstOrDefault(item => item.Id == tile.Id);
                     if (previous == null || previous.State == tile.State) continue;
-                    AddHistoryEntry("TRANSFORMACIÓN DE BIEN",
+                    AddHistoryEntry(L("history.good.transformed", "TRANSFORMACIÓN DE BIEN"),
                         CommonspolyBoardText.Name(tile) + " · " + GoodStateLabel(previous.State) + " → " + GoodStateLabel(tile.State) + ".");
                 }
             }
@@ -426,9 +426,9 @@ namespace Commonspoly.Presentation
             }
 
             if (_historySnapshot.Round != state.Round)
-                AddHistoryEntry("NUEVA RONDA", "La partida avanza a la ronda " + state.Round + " / 20.");
+                AddHistoryEntry(L("history.round.new", "NUEVA RONDA"), CommonspolyLocalization.Format("history.round.progress", "La partida avanza a la ronda {0} / 20.", state.Round));
             if (_historySnapshot.Phase != GamePhase.GameOver && state.Phase == GamePhase.GameOver)
-                AddHistoryEntry("PARTIDA FINALIZADA", state.Result + " · " + (state.ResultDetails ?? string.Empty));
+                AddHistoryEntry(L("hud.game_over", "PARTIDA FINALIZADA"), state.Result + " · " + (state.ResultDetails ?? string.Empty));
 
             _historySnapshot = state.DeepClone();
         }
@@ -1009,9 +1009,8 @@ namespace Commonspoly.Presentation
         private void BuildCameraHint()
         {
             if (_compactLayout) return;
-            var hintText = _compactLayout
-                ? "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar · ESC: pausa"
-                : "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar · ESC: pausa     MANDO · Cruceta: recorrer · A: activar · START: pausa     CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer";
+            var hintText = L("hud.controls.desktop",
+                "TECLADO · TAB / MAYÚS+TAB: recorrer · ENTER/ESPACIO: activar · ESC: pausa     MANDO · Cruceta: recorrer · A: activar · START: pausa     CÁMARA · Botón derecho: rotar · Botón central: desplazar · Rueda: zoom · INICIO: restablecer");
             var hint = MakeLabel(hintText, 9, false, MutedColor);
             hint.style.position = Position.Absolute;
             hint.style.left = 14;
