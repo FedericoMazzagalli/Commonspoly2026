@@ -213,3 +213,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - `CommonspolyLocalizationTests` adds Unity Editor regression coverage for built-in Spanish/English starter keys, exact-locale and parent-locale lookup, Spanish default fallback, caller fallback/key fallback, underscore-to-hyphen locale normalization, right-to-left metadata, optional preference persistence, and locale-aware parameter formatting.
 - The tests register isolated `qa` and `fr-FR` catalogs at runtime; they do not edit built-in translations or gameplay data.
 - These are committed test cases, not a passing test report. They still require execution in the Unity Editor/Test Runner on the declared Unity version.
+
+
+## Player-facing online error messages
+
+- Online-lobby rejection codes and exception details are no longer inserted directly into player-facing status text.
+- `CommonspolyNetworkErrorText` groups known diagnostics into localized categories (connection, authentication, room state, full room, permissions, selection and invalid input), with a safe generic fallback for unknown codes.
+- Raw diagnostic details remain available through the existing `LobbyError` event for logging and troubleshooting.
+- Action-rejection status copy is localized and does not expose action IDs or backend reason codes.
+- Editor regression tests cover representative Spanish and English mappings and verify that unknown backend details are not shown to players. They are committed source tests and have not yet been executed in Unity Editor.
