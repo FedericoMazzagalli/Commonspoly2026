@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using Commonspoly.Core.Domain;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
+
+namespace Commonspoly.Presentation
+{
+    /// <summary>Main menu for solo, pass-and-play local matches and the optional online lobby.</summary>
+    [RequireComponent(typeof(UIDocument))]
+    public sealed class CommonspolyMainMenuView : MonoBehaviour
+    {
+        public const string MainMenuScenePath = "Assets/Scenes/CommonspolyMainMenu.unity";
+        public const string GameplayScenePath = "Assets/Scenes/CommonspolyPrototype.unity";
+        public const string OnlineScenePath = "Assets/Scenes/CommonspolyOnline.unity";
+
+        private static readonly string[] PlayerCountChoices = { "2", "3", "4", "5", "6", "7", "8" };
+        private static readonly string[] DifficultyChoices = { "En transición", "Comúnlandia", "Mad Max" };
+
+        private UIDocument _document;
+        private DropdownField _playerCount;
+        private DropdownField _difficulty;
+        private Button _soloButton;
+        private Button _localButton;
+        private Button _onlineButton;
+        private Label _status;
+
+        public event Action<GameMode> ModeSelected;
+        public event Action<string> LaunchRejected;
+
+        public static string ResolveScenePath(GameMode mode)
+        {
+            return mode == GameMode.OnlineMultiplayer ? OnlineScenePath : GameplayScenePath;
+        }
+
+        private void Awake()
+        {
+            _document = GetComponent<UIDocument>();
+            BuildInterface();
+        }
+
+        private void OnEnable()
+        {
+            if (_document == null) _document = GetComponent<UIDocument>();
+            if (_document != null && _document.rootVisualElement.childCount == 0)
+                BuildInterface();
+        }
+
+        private void OnDestroy()
+        {
+            CommonspolyGameLaunchConfiguration.Clear();
+        }
+
+        private void BuildInterface()
+        {
+            if (_document == null) return;
+            VisualElement root = _document.rootVisualElement;
+            root.Clear();
+            root.style.flexGrow = 1;
+            root.style.backgroundColor = new Color(0.035f, 0.055f, 0.065f);
+            root.style.justifyContent = Justify.Center;
+            root.style.alignItems = Align.Center;
+            root.style.paddingLeft = 24;
+            root.style.paddingRight = 24;
+            root.style.paddingTop = 24;
+            root.style.paddingBottom = 24;
+
+            var content = new VisualElement();
+            content.style.width = new Length(100, LengthUnit.Percent);
+            content.style.maxWidth = 760;
+            content.style.alignItems = Align.Stretch;
+            root.Add(content);
+
+            var title = MakeLabel("COMMONSPOLY", 42, true, new Color(0.95f, 0.72f, 0.22f));
+            title.style.unityTextAlign = TextAnchor.MiddleCenter;
+            title.style.marginBottom = 4;
+            content.Add(title);
+
+            var subtitle = MakeLabel("JUGAR EN COMUNIDAD", 15, true, Color.white);
+            subtitle.style.unityTextAlign = TextAnchor.MiddleCenter;
+            subtitle.style.letterSpacing = 2;
+            subtitle.style.marginBottom = 22;
+            content.Add(subtitle);
+
+            var setup = MakePanel();
+            setup.Add(MakeLabel("CONFIGURACIÓN DE PARTIDA", 14, true,
+                new Color(0.95f, 0.72f, 0.22f)));
+            _playerCount = new DropdownField(
+                "Participantes locales", new List<string>(PlayerCountChoices), 2);
+            _playerCount.tooltip = "Cantidad de personajes que participan en la partida local.";
+            setup.Add(_playerCount);
+            _difficulty = new DropdownField(
+                "Dificultad", new List<string>(DifficultyChoices), 0);
+            setup.Add(_difficulty);
+            content.Add(setup);
+
+            var modes = MakePanel();
+            modes.Add(MakeLabel("ELEGÍ CÓMO JUGAR", 14, true,
+                new Color(0.95f, 0.72f, 0.22f)));
+            _soloButton = MakeButton("JUGAR SOLO", StartSolo, true);
+            modes.Add(_soloButton);
+            modes.Add(MakeLabel(
+                "Una persona juega junto a participantes controlados por la IA.",
+                12, false, new Color(0.68f, 0.75f, 0.78f)));
+
+            _localButton = MakeButton("MULTIJUGADOR LOCAL", StartLocal, false);
+            modes.Add(_localButton);
+            modes.Add(MakeLabel(
+                "De 2 a 8 participantes en el mismo dispositivo, por turnos.",
+                12, false, new Color(0.68f, 0.75f, 0.78f)));
+
+            _onlineButton = MakeButton("MULTIJUGADOR ONLINE", OpenOnline, false);
+#if !COMMONSPOLY_FIREBASE_UNITY
+            _onlineButton.SetEnabled(false);
+#endif
+            modes.Add(_onlineButton);
+#if COMMONSPOLY_FIREBASE_UNITY
+            modes.Add(MakeLabel(
+                "Vestíbulo online · requiere proyecto Firebase configurado y cuentas verificadas.",
+                12, false, new Color(0.68f, 0.75f, 0.78f)));
+#else
+            modes.Add(MakeLabel(
+                "Online todavía no disponible en esta compilación: falta integrar Firebase App, Auth y Firestore.",
+                12, false, new Color(0.88f, 0.72f, 0.50f)));
+#endif
+            content.Add(modes);
+
+            _status = MakeLabel("Elegí una modalidad para comenzar.", 13, true,
+                new Color(0.55f, 0.86f, 0.67f));
+            _status.style.marginTop = 12;
+            _status.style.unityTextAlign = TextAnchor.MiddleCenter;
+            content.Add(_status);
+        }
+
+        private void StartSolo() { StartLocalMode(GameMode.Solo, 4, 1); }
+
+        private void StartLocal()
+        {
+            int count;
+            if (!int.TryParse(_playerCount.value, out count))
+            {
+                RejectLaunch("PLAYER_COUNT_INVALID");
+                return;
+            }
+            StartLocalMode(GameMode.LocalMultiplayer, count, count);
+        }
+
+        private void StartLocalMode(GameMode mode, int players, int humans)
+        {
+            string rejection;
+            if (!CommonspolyGameLaunchConfiguration.TryQueue(
+                mode, players, humans, ResolveDifficulty(_difficulty.value), out rejection))
+            {
+                RejectLaunch(rejection);
+                return;
+            }
+
+            string targetScene = ResolveScenePath(mode);
+            if (!Application.CanStreamedLevelBeLoaded(targetScene))
+            {
+                CommonspolyGameLaunchConfiguration.Clear();
+                RejectLaunch("GAMEPLAY_SCENE_NOT_IN_BUILD_SETTINGS");
+                return;
+            }
+
+            _status.text = mode == GameMode.Solo
+                ? "Preparando partida individual…"
+                : "Preparando partida local para " + players + " participantes…";
+            ModeSelected?.Invoke(mode);
+            SceneManager.LoadScene(targetScene);
+        }
+
+        private void OpenOnline()
+        {
+#if COMMONSPOLY_FIREBASE_UNITY
+            CommonspolyGameLaunchConfiguration.Clear();
+            if (!Application.CanStreamedLevelBeLoaded(OnlineScenePath))
+            {
+                RejectLaunch("ONLINE_SCENE_NOT_IN_BUILD_SETTINGS");
+                return;
+            }
+            _status.text = "Abriendo el vestíbulo online…";
+            ModeSelected?.Invoke(GameMode.OnlineMultiplayer);
+            SceneManager.LoadScene(OnlineScenePath);
+#else
+            RejectLaunch("ONLINE_REQUIRES_FIREBASE_UNITY_CONFIGURATION");
+#endif
+        }
+
+        private void RejectLaunch(string reason)
+        {
+            string safeReason = string.IsNullOrWhiteSpace(reason)
+                ? "GAME_LAUNCH_REJECTED" : reason;
+            if (_status != null) _status.text = "No se pudo iniciar: " + safeReason;
+            LaunchRejected?.Invoke(safeReason);
+        }
+
+        private static DifficultyLevel ResolveDifficulty(string value)
+        {
+            if (value == "Comúnlandia") return DifficultyLevel.Comunlandia;
+            if (value == "Mad Max") return DifficultyLevel.MadMax;
+            return DifficultyLevel.InTransition;
+        }
+
+        private static VisualElement MakePanel()
+        {
+            var panel = new VisualElement();
+            panel.style.paddingLeft = 18;
+            panel.style.paddingRight = 18;
+            panel.style.paddingTop = 16;
+            panel.style.paddingBottom = 16;
+            panel.style.marginBottom = 12;
+            panel.style.backgroundColor = new Color(0.085f, 0.12f, 0.13f);
+            panel.style.borderTopLeftRadius = 10;
+            panel.style.borderTopRightRadius = 10;
+            panel.style.borderBottomLeftRadius = 10;
+            panel.style.borderBottomRightRadius = 10;
+            return panel;
+        }
+
+        private static Label MakeLabel(string value, int size, bool bold, Color color)
+        {
+            var label = new Label(value);
+            label.style.fontSize = size;
+            label.style.color = color;
+            label.style.marginBottom = 6;
+            label.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            return label;
+        }
+
+        private static Button MakeButton(string title, Action callback, bool primary)
+        {
+            var button = new Button(callback) { text = title };
+            button.style.minHeight = 48;
+            button.style.marginTop = 8;
+            button.style.marginBottom = 8;
+            button.style.paddingLeft = 16;
+            button.style.paddingRight = 16;
+            button.style.backgroundColor = primary
+                ? new Color(0.72f, 0.48f, 0.12f)
+                : new Color(0.17f, 0.25f, 0.27f);
+            button.style.color = Color.white;
+            button.style.unityFontStyleAndWeight = FontStyle.Bold;
+            return button;
+        }
+    }
+}
