@@ -37,6 +37,41 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void SessionStatusText_LocalizesDynamicGameplayNarratives()
+        {
+            const string resourceMessage =
+                "Mara transformó \"Parque\" en Bien Común por 3 Bienestar. (+1 Legitimidad: Agitación Cultural)";
+            const string donationMessage =
+                "Sol donó 2 Bienestar a Luna en Crowdfunding (+4 Legitimidad, +1 Reputación Vecinal).";
+            const string movementMessage =
+                "Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno. Dado: 4 · destino: 13.";
+            const string tragedyMessage = "La Tragedia privatizó 2 bienes seleccionados.";
+            const string voteMessage =
+                "Sofía (TRUSTED · confianza 82%, peso 1.5x) votó in-situ (+2 Bienestar, +3 Legitimidad, +2 Reputación Vecinal · quórum 1.50/2.0). ¡Quórum alcanzado! Se consolidó un nuevo Bien Común.";
+
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual(resourceMessage, CommonspolySessionStatusText.Localize(resourceMessage));
+            Assert.AreEqual(donationMessage, CommonspolySessionStatusText.Localize(donationMessage));
+            Assert.AreEqual(tragedyMessage, CommonspolySessionStatusText.Localize(tragedyMessage));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual(
+                "Mara transformed \"Parque\" into Common Good for 3 Wellbeing. (+1 Legitimacy: Cultural Agitation)",
+                CommonspolySessionStatusText.Localize(resourceMessage));
+            Assert.AreEqual(
+                "Sol donated 2 Wellbeing to Luna through Crowdfunding (+4 Legitimacy, +1 Neighborhood Reputation).",
+                CommonspolySessionStatusText.Localize(donationMessage));
+            Assert.AreEqual(
+                "Movement resolved; the tile effect and turn advancement are still pending. · die: 4 · destination: 13",
+                CommonspolySessionStatusText.Localize(movementMessage));
+            Assert.AreEqual("The Tragedy of the Commons privatized 2 selected goods.",
+                CommonspolySessionStatusText.Localize(tragedyMessage));
+            Assert.AreEqual(
+                "Sofía (TRUSTED · 82% trust, 1.5x weight) voted in person (+2 Wellbeing, +3 Legitimacy, +2 Neighborhood Reputation · quorum 1.50/2.0). Quorum reached! A new Common Good was established.",
+                CommonspolySessionStatusText.Localize(voteMessage));
+        }
+
+        [Test]
         public void NetworkErrorText_MapsKnownCodesAndHidesUnknownBackendDetails()
         {
             CommonspolyLocalization.SetLocale("es", false);
