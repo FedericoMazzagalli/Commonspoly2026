@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 
 namespace Commonspoly.Presentation
 {
@@ -53,6 +54,21 @@ namespace Commonspoly.Presentation
                 { "No quedan bienes comunes elegibles para privatizar.", "session.status.no_tragedy_targets" }
             };
 
+        private static string LocalizeBonus(string bonus)
+        {
+            switch (bonus)
+            {
+                case " (+1 Legitimidad: Agitación Cultural)":
+                    return CommonspolyLocalization.Get("session.status.bonus.cultural", bonus);
+                case " (+1 Legitimidad: Sabiduría Ancestral)":
+                    return CommonspolyLocalization.Get("session.status.bonus.ancestral", bonus);
+                case " (+1 Bienestar: Economía Ecofeminista)":
+                    return CommonspolyLocalization.Get("session.status.bonus.ecofeminist", bonus);
+                default:
+                    return bonus;
+            }
+        }
+
         public static string Localize(string message)
         {
             if (string.IsNullOrEmpty(message)) return message ?? string.Empty;
@@ -60,6 +76,74 @@ namespace Commonspoly.Presentation
             string key;
             if (ExactKeys.TryGetValue(message, out key))
                 return CommonspolyLocalization.Get(key, message);
+
+            var roll = Regex.Match(message,
+                @"^(?<base>El participante entró al Ágora Central; falta resolver la asamblea\.|Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno\.) Dado: (?<dice>\d+) · destino: (?<destination>\d+)\.$");
+            if (roll.Success)
+                return CommonspolyLocalization.Format("session.status.roll_destination",
+                    "{0} · dado: {1} · destino: {2}",
+                    Localize(roll.Groups["base"].Value), roll.Groups["dice"].Value,
+                    roll.Groups["destination"].Value);
+
+            var detained = Regex.Match(message,
+                @"^(?<player>.+?) continúa detenido \((?<rounds>\d+) rondas restantes\); pierde este turno\. (?<details>.*)$");
+            if (detained.Success)
+                return CommonspolyLocalization.Format("session.status.detained_skip",
+                    "{0} continúa detenido ({1} rondas restantes); pierde este turno. {2}",
+                    detained.Groups["player"].Value, detained.Groups["rounds"].Value,
+                    Localize(detained.Groups["details"].Value));
+
+            var commonization = Regex.Match(message,
+                "^(.+?) transformó \"(.+?)\" en (Bien Común|Bien Público) por (\\d+) Bienestar\\.(.*)$");
+            if (commonization.Success)
+            {
+                var stateKey = commonization.Groups[3].Value == "Bien Común"
+                    ? "session.status.state.common" : "session.status.state.public";
+                var stateLabel = CommonspolyLocalization.Get(stateKey, commonization.Groups[3].Value);
+                var bonus = LocalizeBonus(commonization.Groups[5].Value);
+                return CommonspolyLocalization.Format("session.status.transform",
+                    "{0} transformó \"{1}\" en {2} por {3} Bienestar.{4}",
+                    commonization.Groups[1].Value, commonization.Groups[2].Value, stateLabel,
+                    commonization.Groups[4].Value, bonus);
+            }
+
+            var publicGood = Regex.Match(message,
+                "^(.+?) transformó (.+?) en bien público por (\\d+) Bienestar\\.$");
+            if (publicGood.Success)
+                return CommonspolyLocalization.Format("session.status.public_transform",
+                    "{0} transformó {1} en bien público por {2} Bienestar.",
+                    publicGood.Groups[1].Value, publicGood.Groups[2].Value,
+                    publicGood.Groups[3].Value);
+
+            var crowdfunding = Regex.Match(message,
+                "^(.+?) donó (\\d+) Bienestar a (.+?) en Crowdfunding \\(\\+(\\d+) Legitimidad, \\+(\\d+) Reputación Vecinal\\)\\.$");
+            if (crowdfunding.Success)
+                return CommonspolyLocalization.Format("session.status.crowdfunding",
+                    "{0} donó {1} Bienestar a {2} en Crowdfunding (+{3} Legitimidad, +{4} Reputación Vecinal).",
+                    crowdfunding.Groups[1].Value, crowdfunding.Groups[2].Value,
+                    crowdfunding.Groups[3].Value, crowdfunding.Groups[4].Value,
+                    crowdfunding.Groups[5].Value);
+
+            var tragedy = Regex.Match(message, "^La Tragedia privatizó (\\d+) bienes seleccionados\\.$");
+            if (tragedy.Success)
+                return CommonspolyLocalization.Format("session.status.tragedy",
+                    "La Tragedia privatizó {0} bienes seleccionados.", tragedy.Groups[1].Value);
+
+            var neighborhoodVote = Regex.Match(message,
+                @"^(?<player>.+?) \((?<tier>[A-Z_]+) · confianza (?<trust>\d+)%, peso (?<weight>[\d.,]+)x\) votó in-situ \(\+2 Bienestar, \+(?<legitimacy>\d+) Legitimidad, \+2 Reputación Vecinal · quórum (?<accumulated>[\d.,]+)/(?<required>[\d.,]+)\)\.(?<outcome>.*)$");
+            if (neighborhoodVote.Success)
+            {
+                var outcome = neighborhoodVote.Groups["outcome"].Value.Contains("¡Quórum alcanzado!")
+                    ? CommonspolyLocalization.Get("session.status.neighborhood_quorum_reached",
+                        " ¡Quórum alcanzado! Se consolidó un nuevo Bien Común.")
+                    : string.Empty;
+                return CommonspolyLocalization.Format("session.status.neighborhood_vote",
+                    "{0} ({1} · confianza {2}%, peso {3}x) votó in-situ (+2 Bienestar, +{4} Legitimidad, +2 Reputación Vecinal · quórum {5}/{6}).{7}",
+                    neighborhoodVote.Groups["player"].Value, neighborhoodVote.Groups["tier"].Value,
+                    neighborhoodVote.Groups["trust"].Value, neighborhoodVote.Groups["weight"].Value,
+                    neighborhoodVote.Groups["legitimacy"].Value, neighborhoodVote.Groups["accumulated"].Value,
+                    neighborhoodVote.Groups["required"].Value, outcome);
+            }
 
             if (message.StartsWith("El anfitrión rechazó la acción:", StringComparison.Ordinal))
                 return CommonspolyLocalization.Get("session.status.host_rejected", "El anfitrión rechazó la acción.");
