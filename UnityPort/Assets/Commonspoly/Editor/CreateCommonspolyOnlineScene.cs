@@ -21,6 +21,12 @@ namespace Commonspoly.Editor
         [MenuItem("Commonspoly/Online/Create Online Lobby Scene")]
         public static void CreateScene()
         {
+            CreateScene(true);
+        }
+
+        /// <summary>Creates the scene without a modal dialog when called from batch builds.</summary>
+        public static void CreateScene(bool showDialog)
+        {
             EnsureFolders();
             PanelSettings panelSettings = GetOrCreatePanelSettings();
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -61,12 +67,15 @@ namespace Commonspoly.Editor
                 ? "Firebase bootstrap included. Configure Firebase App/Auth/Firestore and verified email accounts."
                 : "Firebase bootstrap was not included. Install Firebase Unity SDK and define COMMONSPOLY_FIREBASE_UNITY to enable it.";
 
+            if (showDialog)
+            {
             EditorUtility.DisplayDialog(
                 "Commonspoly Online",
                 "Se creó Assets/Scenes/CommonspolyOnline.unity con el tablero 3D y un vestíbulo independiente.\n\n" +
                 firebaseMessage + "\n\n" +
                 "La conexión real requiere el proyecto Firebase y sus reglas configuradas.",
                 "Aceptar");
+            }
         }
 
         private static void EnsureFolders()
