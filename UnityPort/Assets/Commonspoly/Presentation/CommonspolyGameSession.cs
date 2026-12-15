@@ -200,7 +200,7 @@ namespace Commonspoly.Presentation
             _tragedySelection.Clear();
             _onlineReplica = false;
             _networkLaunchPending = true;
-            SetStatus("Preparando partida online; esperando confirmación del servidor.")
+            SetStatus("Preparando partida online; esperando confirmación del servidor.");
             _nextBotActionTime = Time.unscaledTime + 0.5f;
             RefreshView();
             return true;
@@ -211,7 +211,7 @@ namespace Commonspoly.Presentation
             if (_networkLaunchPending == pending) return;
             _networkLaunchPending = pending;
             if (!pending)
-                SetStatus("Partida online iniciada.")
+                SetStatus("Partida online iniciada.");
             RefreshView();
         }
 
@@ -223,7 +223,7 @@ namespace Commonspoly.Presentation
             _onlineReplica = false;
             _pendingChoice = PendingChoice.None;
             _tragedySelection.Clear();
-            SetStatus("No se pudo iniciar la partida online. La sala sigue en espera.")
+            SetStatus("No se pudo iniciar la partida online. La sala sigue en espera.");
             RefreshView();
         }
 
@@ -255,7 +255,7 @@ namespace Commonspoly.Presentation
                     if (rescue.Success)
                     {
                         State = rescue.State;
-                        SetStatus(rescue.Message)
+                        SetStatus(rescue.Message);
                         player = State.ActivePlayer;
                     }
                 }
@@ -271,7 +271,7 @@ namespace Commonspoly.Presentation
             if (shortcut.Success)
             {
                 State = shortcut.State;
-                SetStatus(shortcut.Message)
+                SetStatus(shortcut.Message);
                 if (State.PendingAgoraVote)
                     _pendingChoice = PendingChoice.AgoraVote;
                 else if (State.Phase == GamePhase.RoundTransition)
@@ -288,14 +288,14 @@ namespace Commonspoly.Presentation
             var result = _rules.TryRollAndMove(State);
             if (!result.Success)
             {
-                SetStatus(result.Message)
+                SetStatus(result.Message);
                 return;
             }
 
             State = result.State;
             if (result.Movement == null)
             {
-                SetStatus(result.Message)
+                SetStatus(result.Message);
                 if (State.PendingDetentionRescue)
                     _pendingChoice = PendingChoice.Rescue;
                 else if (State.Phase == GamePhase.RoundTransition)
@@ -305,7 +305,7 @@ namespace Commonspoly.Presentation
             }
 
             SetStatus(result.Message + " Dado: " + result.Movement.DiceValue +
-                      " · destino: " + result.Movement.ToPosition + ".")
+                      " · destino: " + result.Movement.ToPosition + ".");
 
             if (_board != null)
                 _board.PlayDiceRoll(result.Movement.DiceValue);
@@ -333,7 +333,7 @@ namespace Commonspoly.Presentation
                     if (botVote.Success)
                     {
                         State = botVote.State;
-                        SetStatus(botVote.Message)
+                        SetStatus(botVote.Message);
                         if (State.Phase == GamePhase.GameOver)
                         {
                             RefreshView();
@@ -344,7 +344,7 @@ namespace Commonspoly.Presentation
                 else
                 {
                     _pendingChoice = PendingChoice.NeighborhoodVote;
-                    SetStatus("Llegaste a una urna vecinal. Tu reputación determina el peso de tu voto.")
+                    SetStatus("Llegaste a una urna vecinal. Tu reputación determina el peso de tu voto.");
                     RefreshView();
                     return;
                 }
@@ -436,7 +436,7 @@ namespace Commonspoly.Presentation
             var result = _rules.ResolveTragedyVote(State, targets);
             if (!result.Success)
             {
-                SetStatus(result.Message)
+                SetStatus(result.Message);
                 RefreshView();
                 return;
             }
@@ -453,7 +453,7 @@ namespace Commonspoly.Presentation
         {
             if (State == null || State.NeighborhoodDecision != null) return;
             State = NeighborhoodDecisionRules.Create(State);
-            SetStatus("Referéndum vecinal convocado. Las urnas habilitadas son las casillas 4, 14, 24 y 31.")
+            SetStatus("Referéndum vecinal convocado. Las urnas habilitadas son las casillas 4, 14, 24 y 31.");
             RefreshView();
         }
 
@@ -463,11 +463,11 @@ namespace Commonspoly.Presentation
             var vote = NeighborhoodDecisionRules.CastCurrentPlayerVote(State);
             if (!vote.Success)
             {
-                SetStatus(vote.Message)
+                SetStatus(vote.Message);
                 return;
             }
             State = vote.State;
-            SetStatus(vote.Message)
+            SetStatus(vote.Message);
             _pendingChoice = PendingChoice.None;
             if (State.Phase == GamePhase.GameOver)
             {
@@ -496,12 +496,12 @@ namespace Commonspoly.Presentation
             var result = _rules.TryAdvanceTurn(State);
             if (!result.Success)
             {
-                SetStatus(result.Message)
+                SetStatus(result.Message);
                 RefreshView();
                 return;
             }
             State = result.State;
-            SetStatus(result.Message)
+            SetStatus(result.Message);
             if (State.Phase == GamePhase.RoundTransition)
                 FinishRound();
             else if (State.PendingDetentionRescue)
@@ -523,7 +523,7 @@ namespace Commonspoly.Presentation
         {
             if (result == null || !result.Success)
             {
-                SetStatus(result == null ? "No se recibió un resultado de turno." : result.Message)
+                SetStatus(result == null ? "No se recibió un resultado de turno." : result.Message);
                 RefreshView();
                 return;
             }
@@ -620,14 +620,14 @@ namespace Commonspoly.Presentation
             {
                 SetStatus(_networkActionPending
                     ? "El anfitrión aceptó la acción. Sincronizando el tablero…"
-                    : "El anfitrión confirmó la acción.")
+                    : "El anfitrión confirmó la acción.");
             }
             else if (result.Status == NetworkActionResultStatus.Rejected)
             {
                 _networkActionPending = false;
                 _pendingNetworkActionId = null;
                 SetStatus("El anfitrión rechazó la acción: " +
-                    (result.Code ?? "ACTION_REJECTED"))
+                    (result.Code ?? "ACTION_REJECTED"));
             }
             else if (result.Status == NetworkActionResultStatus.Failed)
             {
@@ -636,7 +636,7 @@ namespace Commonspoly.Presentation
                 // blind retry that could duplicate the turn action.
                 SetStatus("No se pudo verificar el recibo (" +
                     (result.Code ?? "RECEIPT_CHANNEL_FAILED") +
-                    "). Esperando sincronización del tablero…")
+                    "). Esperando sincronización del tablero…");
             }
             else
             {
@@ -652,14 +652,14 @@ namespace Commonspoly.Presentation
 
             if (_networkActionPending)
             {
-                SetStatus("La acción anterior sigue pendiente de confirmación del anfitrión.")
+                SetStatus("La acción anterior sigue pendiente de confirmación del anfitrión.");
                 RefreshView();
                 return true;
             }
 
             if (_networkBridge == null)
             {
-                SetStatus("No está conectado el puente de red de esta partida.")
+                SetStatus("No está conectado el puente de red de esta partida.");
                 RefreshView();
                 return true;
             }
@@ -668,12 +668,12 @@ namespace Commonspoly.Presentation
             string actionId;
             string rejection;
             if (!_networkBridge.TrySendGuestAction(kind, payloadText, out actionId, out rejection))
-                SetStatus("No se pudo enviar la acción: " + (rejection ?? "ERROR_DE_RED"))
+                SetStatus("No se pudo enviar la acción: " + (rejection ?? "ERROR_DE_RED"));
             else
             {
                 _networkActionPending = true;
                 _pendingNetworkActionId = actionId;
-                SetStatus("Acción enviada al anfitrión. Esperando confirmación…")
+                SetStatus("Acción enviada al anfitrión. Esperando confirmación…");
             }
 
             RefreshView();
@@ -690,7 +690,7 @@ namespace Commonspoly.Presentation
                 _pendingNetworkActionId = null;
             }
             if (_onlineReplica)
-                SetStatus("Partida online sincronizada con el anfitrión.")
+                SetStatus("Partida online sincronizada con el anfitrión.");
             RefreshView();
         }
 
@@ -758,7 +758,7 @@ namespace Commonspoly.Presentation
 
             SetStatus(warnings != null && warnings.Count > 0
                 ? "Estado online actualizado; hay datos extendidos que el protocolo actual no transmite."
-                : "Estado online actualizado desde el anfitrión (versión " + snapshot.StateVersion + ").")
+                : "Estado online actualizado desde el anfitrión (versión " + snapshot.StateVersion + ").");
             RefreshView();
             return true;
         }
@@ -990,7 +990,7 @@ namespace Commonspoly.Presentation
             var next = State.DeepClone();
             next.Players.First(p => p.Id == playerId).Controller = controller;
             State = next;
-            SetStatus(player.Name + " vuelve a estar controlada por " + controller + ".")
+            SetStatus(player.Name + " vuelve a estar controlada por " + controller + ".");
             RefreshView();
             return true;
         }
@@ -1003,7 +1003,7 @@ namespace Commonspoly.Presentation
                 rejection = result == null ? "TURN_RESULT_MISSING" :
                     (string.IsNullOrEmpty(result.ErrorCode) ? "TURN_ACTION_REJECTED" : result.ErrorCode);
                 if (result != null && !string.IsNullOrEmpty(result.Message))
-                    SetStatus(result.Message)
+                    SetStatus(result.Message);
                 RefreshView();
                 return false;
             }
@@ -1021,13 +1021,13 @@ namespace Commonspoly.Presentation
             {
                 rejection = vote == null ? "NEIGHBORHOOD_VOTE_RESULT_MISSING" :
                     (string.IsNullOrEmpty(vote.ErrorCode) ? "NEIGHBORHOOD_VOTE_REJECTED" : vote.ErrorCode);
-                if (vote != null && !string.IsNullOrEmpty(vote.Message)) SetStatus(vote.Message)
+                if (vote != null && !string.IsNullOrEmpty(vote.Message)) SetStatus(vote.Message);
                 RefreshView();
                 return false;
             }
 
             State = vote.State;
-            SetStatus(vote.Message)
+            SetStatus(vote.Message);
             _pendingChoice = PendingChoice.None;
             if (State.Phase == GamePhase.GameOver)
                 RefreshView();
@@ -1046,13 +1046,13 @@ namespace Commonspoly.Presentation
                 rejection = result == null ? "AGORA_RULE_RESULT_MISSING" :
                     (string.IsNullOrEmpty(result.ErrorCode) ? "AGORA_ACTION_REJECTED" : result.ErrorCode);
                 if (result != null && !string.IsNullOrEmpty(result.Message))
-                    SetStatus(result.Message)
+                    SetStatus(result.Message);
                 RefreshView();
                 return false;
             }
 
             State = result.State;
-            SetStatus(result.Message)
+            SetStatus(result.Message);
             _pendingChoice = State.PendingAgoraVote ? PendingChoice.AgoraVote : PendingChoice.None;
             RefreshView();
             return true;
@@ -1119,7 +1119,7 @@ namespace Commonspoly.Presentation
         public string StatusMessageKey => _statusMessageKey;
         public string[] StatusMessageArguments => _statusMessageArguments;
 
-        private void SetStatus(string message)
+        private void SetStatus(string message);
         {
             _status = message ?? string.Empty;
             _statusMessageKey = null;
@@ -1162,12 +1162,12 @@ namespace Commonspoly.Presentation
             if (State == null || State.Phase == GamePhase.GameOver) return;
             IsPaused = paused;
             if (_networkBridge != null)
-                SetStatus(paused ? "Partida pausada localmente." : "Partida reanudada.")
+                SetStatus(paused ? "Partida pausada localmente." : "Partida reanudada.");
         }
 
-        public void UiSetStatus(string message)
+        public void UiSetStatus(string message);
         {
-            SetStatus(message ?? string.Empty)
+            SetStatus(message ?? string.Empty);
             RefreshView();
         }
 
@@ -1351,7 +1351,7 @@ namespace Commonspoly.Presentation
             var details = string.IsNullOrWhiteSpace(tile.Description)
                 ? tile.DisplayName
                 : tile.DisplayName + " — " + tile.Description;
-            SetStatus(details + "  ·  Casilla " + tile.Id + " (" + tile.Category + ").")
+            SetStatus(details + "  ·  Casilla " + tile.Id + " (" + tile.Category + ").");
             if (_hud != null) _hud.Render();
         }
 
@@ -1451,7 +1451,7 @@ namespace Commonspoly.Presentation
         {
             if (!UiCanSendDiagnosticAgoraRejection)
             {
-                SetStatus("La prueba requiere turno propio sincronizado y personaje fuera del Ágora.")
+                SetStatus("La prueba requiere turno propio sincronizado y personaje fuera del Ágora.");
                 RefreshView();
                 return;
             }
