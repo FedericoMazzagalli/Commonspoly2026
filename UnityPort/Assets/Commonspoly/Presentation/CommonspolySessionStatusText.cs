@@ -91,7 +91,7 @@ namespace Commonspoly.Presentation
                     fallbackTemplate = "Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno. Dado: {0} · destino: {1}.";
                     break;
                 default:
-                    if (messageKey.StartsWith("game.card.effect.", StringComparison.Ordinal))
+                    if (messageKey.StartsWith("game.", StringComparison.Ordinal))
                         fallbackTemplate = fallbackMessage ?? string.Empty;
                     else
                         return Localize(fallbackMessage);
@@ -119,6 +119,12 @@ namespace Commonspoly.Presentation
                 arguments[3] = string.IsNullOrEmpty(bonusKey)
                     ? string.Empty
                     : CommonspolyLocalization.Get(bonusKey, string.Empty);
+            }
+
+            if (messageKey == "game.agora.insurrection" && arguments.Length > 1)
+            {
+                var categoryId = Convert.ToString(arguments[1], CultureInfo.InvariantCulture);
+                arguments[1] = CommonspolyLocalization.Get("good.type." + categoryId, categoryId);
             }
 
             if ((messageKey == "game.neighborhood.vote" ||
