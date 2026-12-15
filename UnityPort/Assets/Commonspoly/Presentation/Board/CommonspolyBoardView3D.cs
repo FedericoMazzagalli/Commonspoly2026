@@ -182,6 +182,8 @@ namespace Commonspoly.Presentation.Board
 
             var minX = float.PositiveInfinity;
             var maxX = float.NegativeInfinity;
+            var minY = float.PositiveInfinity;
+            var maxY = float.NegativeInfinity;
             var minZ = float.PositiveInfinity;
             var maxZ = float.NegativeInfinity;
 
@@ -189,20 +191,33 @@ namespace Commonspoly.Presentation.Board
             {
                 var halfWidth = Mathf.Max(0.1f, tile.Width) * 0.5f;
                 var halfDepth = Mathf.Max(0.1f, tile.Depth) * 0.5f;
-                var radians = tile.Rotation * Mathf.Deg2Rad;
-                var extentX = Mathf.Abs(Mathf.Cos(radians)) * halfWidth +
-                              Mathf.Abs(Mathf.Sin(radians)) * halfDepth;
-                var extentZ = Mathf.Abs(Mathf.Sin(radians)) * halfWidth +
-                              Mathf.Abs(Mathf.Cos(radians)) * halfDepth;
-                minX = Mathf.Min(minX, tile.X - extentX);
-                maxX = Mathf.Max(maxX, tile.X + extentX);
-                minZ = Mathf.Min(minZ, tile.Z - extentZ);
-                maxZ = Mathf.Max(maxZ, tile.Z + extentZ);
+                var rotation = Quaternion.Euler(0f, tile.Rotation, 0f);
+                var corners = new[]
+                {
+                    new Vector3(-halfWidth, 0f, -halfDepth),
+                    new Vector3(-halfWidth, 0f, halfDepth),
+                    new Vector3(halfWidth, 0f, -halfDepth),
+                    new Vector3(halfWidth, 0f, halfDepth)
+                };
+
+                foreach (var corner in corners)
+                {
+                    var world = transform.TransformPoint(
+                        new Vector3(tile.X, 0f, tile.Z) + rotation * corner);
+                    minX = Mathf.Min(minX, world.x);
+                    maxX = Mathf.Max(maxX, world.x);
+                    minY = Mathf.Min(minY, world.y);
+                    maxY = Mathf.Max(maxY, world.y);
+                    minZ = Mathf.Min(minZ, world.z);
+                    maxZ = Mathf.Max(maxZ, world.z);
+                }
             }
 
             var bounds = new Bounds(
-                new Vector3((minX + maxX) * 0.5f, 0f, (minZ + maxZ) * 0.5f),
-                new Vector3(Mathf.Max(1f, maxX - minX), boardHeight, Mathf.Max(1f, maxZ - minZ)));
+                new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f,
+                    (minZ + maxZ) * 0.5f),
+                new Vector3(Mathf.Max(1f, maxX - minX),
+                    Mathf.Max(boardHeight, maxY - minY), Mathf.Max(1f, maxZ - minZ)));
             var mainCamera = Camera.main;
             if (mainCamera == null) return;
             var controller = mainCamera.GetComponent<CommonspolyCameraController>();
