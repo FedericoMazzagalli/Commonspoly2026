@@ -604,6 +604,34 @@ namespace Commonspoly.Presentation.Board
             }
         }
 
+        public void PlayDiceRoll(int diceValue)
+        {
+            if (!Application.isPlaying || _effectRoot == null) return;
+
+            var callout = new GameObject("Dice Roll Callout");
+            callout.transform.SetParent(_effectRoot, false);
+            callout.transform.localPosition = new Vector3(0f, boardHeight + 1.05f, 0f);
+            callout.transform.localRotation = Quaternion.identity;
+
+            var label = callout.AddComponent<TextMesh>();
+            label.text = "DADO  ·  " + Mathf.Max(1, diceValue);
+            label.anchor = TextAnchor.MiddleCenter;
+            label.alignment = TextAlignment.Center;
+            label.fontSize = 72;
+            label.characterSize = 0.10f;
+            label.fontStyle = FontStyle.Bold;
+            label.color = new Color(1f, 0.88f, 0.34f);
+
+            var renderer = callout.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+            }
+
+            callout.AddComponent<CommonspolyDiceCallout>();
+        }
+
         private void SpawnBoardPulse(Vector3 localPosition, Color color, float radius)
         {
             if (!Application.isPlaying || _effectRoot == null) return;
