@@ -99,3 +99,11 @@ The localization resolver and extensible catalog registration are in place. Only
 
 - Good-state labels in the event history, the shared PASS action, cooperative-game subtitle and all primary game-phase labels now resolve through localization keys.
 - English starter translations are included; all values remain overrideable through locale catalogs.
+
+
+## HUD navigation and live status labels
+
+- Mobile navigation tabs, end-of-match heading, impact heading and the roll-dice action now resolve through localization keys.
+- The top-bar mode, difficulty and ruleset values use locale-key lookups, preserving the enum text as a safe fallback until a reviewed translation is supplied.
+- Active crisis/weather summaries and current weather intensity use locale-aware formatting, including number formatting through the selected culture.
+- English starter strings were added for these labels and summary templates. This is a partial HUD migration; remaining participant-specific dynamic phrases, result details, camera hints and other rule copy still require catalog coverage.
