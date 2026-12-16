@@ -301,7 +301,7 @@ namespace Commonspoly.Presentation
                 if (State.PendingDetentionRescue)
                     _pendingChoice = PendingChoice.Rescue;
                 else if (State.Phase == GamePhase.RoundTransition)
-                    FinishRound();
+                    FinishRoundPreservingNotices(result.AdditionalMessages);
                 RefreshView();
                 return;
             }
@@ -507,7 +507,7 @@ namespace Commonspoly.Presentation
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
             if (State.Phase == GamePhase.RoundTransition)
-                FinishRound();
+                FinishRoundPreservingNotices(result.AdditionalMessages);
             else if (State.PendingDetentionRescue)
                 _pendingChoice = PendingChoice.Rescue;
             RefreshView();
@@ -516,6 +516,18 @@ namespace Commonspoly.Presentation
         private void FinishRound()
         {
             ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
+        }
+
+        private void FinishRoundPreservingNotices(IEnumerable<RuleMessage> additionalMessages)
+        {
+            var retained = additionalMessages == null
+                ? new List<RuleMessage>()
+                : new List<RuleMessage>(additionalMessages);
+            FinishRound();
+            if (retained.Count == 0) return;
+
+            _statusAdditionalMessages = retained;
+            RefreshView();
         }
 
         private void AcknowledgeGlobalCard()
@@ -562,7 +574,7 @@ namespace Commonspoly.Presentation
                     _pendingChoice = PendingChoice.Rescue;
                     break;
                 case TurnFlowStage.RoundTransition:
-                    FinishRound();
+                    FinishRoundPreservingNotices(result.AdditionalMessages);
                     return;
             }
 
