@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Randomness;
@@ -16,7 +17,9 @@ namespace Commonspoly.Core.Rules
                 return RuleResult.Fail("NO_PLAYERS", "No hay participantes.", source);
 
             var nextIndex = source.ActivePlayerIndex + 1;
-            var eventState = AdvanceDynamicEvents(source);
+            var eventAdvance = AdvanceDynamicEvents(source);
+            var eventState = eventAdvance.State;
+            RuleResult result;
 
             if (nextIndex < source.Players.Count)
             {
@@ -24,28 +27,40 @@ namespace Commonspoly.Core.Rules
                 next.ActivePlayerIndex = nextIndex;
                 next.CurrentDiceRoll = null;
                 next.Phase = GamePhase.PlayerTurnReady;
-                return RuleResult.Ok(
+                result = RuleResult.Ok(
                     "Turno del siguiente participante.", next, "game.turn.next_player",
                     next.ActivePlayer.Name);
             }
+            else
+            {
+                var speculators = SpeculatorTurnRules.Execute(eventState);
+                if (!speculators.Success)
+                    return RuleResult.Fail(speculators.ErrorCode, speculators.Message, source);
+                result = RuleResult.Ok(speculators.Message, speculators.State,
+                    speculators.MessageKey, speculators.MessageArguments);
+            }
 
-            var speculators = SpeculatorTurnRules.Execute(eventState);
-            if (!speculators.Success)
-                return RuleResult.Fail(speculators.ErrorCode, speculators.Message, source);
-            return RuleResult.Ok(speculators.Message, speculators.State,
-                speculators.MessageKey, speculators.MessageArguments);
+            result.AdditionalMessages.AddRange(eventAdvance.AdditionalMessages);
+            return result;
         }
 
-        private static GameState AdvanceDynamicEvents(GameState source)
+        private sealed class DynamicEventAdvance
         {
-            var next = source.DeepClone();
+            public GameState State;
+            public readonly List<RuleMessage> AdditionalMessages = new List<RuleMessage>();
+        }
+
+        private static DynamicEventAdvance AdvanceDynamicEvents(GameState source)
+        {
+            var advance = new DynamicEventAdvance { State = source.DeepClone() };
+            var next = advance.State;
             if (next.Ruleset == RulesetMode.Official)
             {
                 next.ActiveCrisis = null;
                 next.TurnsSinceLastCrisis = 0;
                 next.ActiveWeatherEvent = null;
                 next.TurnsSinceLastWeatherEvent = 0;
-                return next;
+                return advance;
             }
 
             var random = new DeterministicRandom(next.RandomState);
@@ -58,6 +73,9 @@ namespace Commonspoly.Core.Rules
             next.ActiveCrisis = crisis.Next;
             next.TurnsSinceLastCrisis = crisis.TurnsSinceLast;
             next.LastCrisisId = crisis.LastCrisisId;
+            if (!string.IsNullOrWhiteSpace(crisis.MessageKey))
+                advance.AdditionalMessages.Add(new RuleMessage(
+                    crisis.MessageKey, crisis.MessageArguments));
 
             var weather = DynamicWeatherRules.EvaluateTurn(
                 next.ActiveWeatherEvent,
@@ -70,8 +88,12 @@ namespace Commonspoly.Core.Rules
             next.ActiveWeatherEvent = weather.Next;
             next.TurnsSinceLastWeatherEvent = weather.TurnsSinceLast;
             next.LastWeatherKind = weather.LastKind;
+            if (!string.IsNullOrWhiteSpace(weather.MessageKey))
+                advance.AdditionalMessages.Add(new RuleMessage(
+                    weather.MessageKey, weather.MessageArguments));
+
             next.RandomState = random.State;
-            return next;
+            return advance;
         }
 
         public static RuleResult ResolveDetentionRescue(GameState source, string rescuerId, string victimId)
