@@ -317,3 +317,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - Editor regression tests cover Spanish-to-English re-rendering for a crisis start and a weather-event end. They are committed source tests and have not yet been executed in Unity Editor.
 - No random-state consumption, event scheduling, duration, severity, affected tile, resource modifier, turn order or other gameplay rule is changed.
 
+## Structured crisis and dynamic-weather lifecycle notices
+
+- Crisis and weather rule results now expose stable lifecycle keys for event activation and expiration: `game.crisis.started`, `game.crisis.ended`, `game.weather.started` and `game.weather.ended`.
+- Crisis notices carry the stable crisis ID, canonical Spanish title fallback and remaining-turn count. Weather notices carry the stable weather kind, title fallback, affected tile IDs, remaining turns and the unlock-cost/yield changes.
+- `TurnCycleRules` collects both event notices in deterministic order (crisis, then weather), including when both events change during the same turn transition. The random generator is consumed exactly as before; notice creation does not draw random values.
+- `GameTurnCoordinator` transports secondary notices alongside the main turn/landing result. The session retains them and the HUD resolves them using the active catalog, including localized affected-tile names.
+- Built-in Spanish and English strings cover the four lifecycle notices. Other locale packs can override the same keys without changing event IDs or mechanics.
+- Editor regression cases cover crisis/weather expiry, simultaneous lifecycle changes through the turn coordinator, catalog coverage and Spanish/English presentation. These are committed source tests, not executed Unity test results.
+- This migration does not change crisis/weather probability, cooldown, event selection, duration, severity, affected tiles, numerical modifiers, turn order or deterministic random-state progression.
+
