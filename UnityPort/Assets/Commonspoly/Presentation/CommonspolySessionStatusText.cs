@@ -91,6 +91,7 @@ namespace Commonspoly.Presentation
                     break;
 
                 case "game.weather.started":
+                {
                     if (args.Length < 6) return string.Empty;
                     if (!Enum.TryParse(args[0], true, out weatherKind))
                         return string.Empty;
@@ -118,8 +119,10 @@ namespace Commonspoly.Presentation
                         args[5]
                     };
                     break;
+                }
 
                 case "game.weather.ended":
+                {
                     if (args.Length < 2) return string.Empty;
                     if (!Enum.TryParse(args[0], true, out weatherKind))
                         return string.Empty;
@@ -130,6 +133,7 @@ namespace Commonspoly.Presentation
                         CommonspolyEnvironmentalText.WeatherTitle(weatherKind, args[1])
                     };
                     break;
+                }
 
                 default:
                     return string.Empty;
