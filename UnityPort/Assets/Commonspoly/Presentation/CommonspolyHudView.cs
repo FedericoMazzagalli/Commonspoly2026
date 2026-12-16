@@ -914,6 +914,12 @@ namespace Commonspoly.Presentation
             content.Add(MakeLabel(GetDecisionHeading(state), 15, true, TextColor));
             var localizedStatus = CommonspolySessionStatusText.Localize(
                 _session.StatusMessageKey, _session.StatusMessageArguments, _session.StatusMessage);
+            foreach (var notice in _session.StatusAdditionalMessages)
+            {
+                var noticeText = CommonspolySessionStatusText.LocalizeNotice(notice);
+                if (!string.IsNullOrWhiteSpace(noticeText))
+                    localizedStatus += "\n" + noticeText;
+            }
             content.Add(MakeCardWithText(localizedStatus));
             var choice = _session.PendingChoiceName;
 
