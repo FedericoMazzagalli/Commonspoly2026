@@ -41,6 +41,19 @@ namespace Commonspoly.Core.Rules
         public List<string> SelectedCharacterIds = new List<string>();
     }
 
+    /// <summary>A secondary, structured player-facing notice emitted by a rule transition.</summary>
+    public sealed class RuleMessage
+    {
+        public string MessageKey;
+        public string[] MessageArguments;
+
+        public RuleMessage(string messageKey, params string[] messageArguments)
+        {
+            MessageKey = messageKey;
+            MessageArguments = messageArguments ?? new string[0];
+        }
+    }
+
     public sealed class RuleResult
     {
         public bool Success;
@@ -48,6 +61,7 @@ namespace Commonspoly.Core.Rules
         public string Message;
         public string MessageKey;
         public string[] MessageArguments;
+        public List<RuleMessage> AdditionalMessages = new List<RuleMessage>();
         public GameState State;
         public MovementResolution Movement;
         public static RuleResult Fail(string code, string message, GameState state)
