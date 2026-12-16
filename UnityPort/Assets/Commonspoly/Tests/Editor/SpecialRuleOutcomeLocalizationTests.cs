@@ -272,5 +272,65 @@ namespace Commonspoly.Tests
             Assert.AreEqual("game.turn.round_started", round.MessageKey);
             Assert.AreEqual("2", round.MessageArguments[0]);
         }
+
+        [Test]
+        public void EnvironmentalHistoryRendersAgainUsingTheActiveLocale()
+        {
+            var entry = CommonspolyHistoryEntry.Environmental(
+                4,
+                "history.crisis.started", "NUEVA CRISIS", "NEW CRISIS",
+                "history.event.remaining",
+                "{0} · {1} turnos restantes.",
+                "{0} · {1} turns remaining.",
+                false,
+                "crisis_urban_bubble",
+                DynamicWeatherEventKind.Drought,
+                "Burbuja Especulativa Urbana",
+                3,
+                false);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanish = entry.Render();
+            StringAssert.Contains("Ronda 4", spanish);
+            StringAssert.Contains("NUEVA CRISIS", spanish);
+            StringAssert.Contains("Burbuja Especulativa Urbana", spanish);
+            StringAssert.Contains("3 turnos restantes", spanish);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var english = entry.Render();
+            StringAssert.Contains("Round 4", english);
+            StringAssert.Contains("NEW CRISIS", english);
+            StringAssert.Contains("Urban Speculative Bubble", english);
+            StringAssert.Contains("3 turns remaining", english);
+        }
+
+        [Test]
+        public void WeatherHistoryKeepsItsStableKindAndLocalizesLifecycle()
+        {
+            var entry = CommonspolyHistoryEntry.Environmental(
+                7,
+                "history.weather.ended", "FIN DE EVENTO CLIMÁTICO", "WEATHER EVENT ENDED",
+                "history.event.ended.detail",
+                "{0} · acontecimiento finalizado o reemplazado.",
+                "{0} · event ended or replaced.",
+                true,
+                "weather_torrentialrain_7_12",
+                DynamicWeatherEventKind.TorrentialRain,
+                "Lluvia Torrencial",
+                0,
+                true);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanish = entry.Render();
+            StringAssert.Contains("FIN DE EVENTO CLIMÁTICO", spanish);
+            StringAssert.Contains("Lluvia Torrencial", spanish);
+            StringAssert.Contains("acontecimiento finalizado", spanish);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var english = entry.Render();
+            StringAssert.Contains("WEATHER EVENT ENDED", english);
+            StringAssert.Contains("Torrential Rain", english);
+            StringAssert.Contains("event ended or replaced", english);
+        }
     }
 }
