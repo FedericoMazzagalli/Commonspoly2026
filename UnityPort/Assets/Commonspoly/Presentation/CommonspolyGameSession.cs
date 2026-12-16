@@ -296,7 +296,8 @@ namespace Commonspoly.Presentation
             State = result.State;
             if (result.Movement == null)
             {
-                SetStatus(result.Message);
+                SetStructuredStatus(result.Message, result.MessageKey,
+                    result.MessageArguments, result.AdditionalMessages);
                 if (State.PendingDetentionRescue)
                     _pendingChoice = PendingChoice.Rescue;
                 else if (State.Phase == GamePhase.RoundTransition)
