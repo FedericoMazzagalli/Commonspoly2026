@@ -307,3 +307,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - The turn coordinator preserves landing message metadata whether the landing ends the current turn or opens a pending choice.
 - English and Spanish built-in entries cover all migrated tile outcomes. Gameplay values and landing/decision flow are unchanged.
 - Editor tests cover catalog completeness and representative START, Bank and Common Good outcomes. They remain unexecuted until run in Unity Editor.
+
+## Semantic environmental history entries
+
+- Crisis and dynamic-weather history now stores stable event identifiers, event kind, round and remaining-turn values rather than freezing a translated title and sentence when the event is first recorded.
+- The HUD resolves the lifecycle heading, crisis/weather title and parameterized detail when the history is displayed. Existing history entries can therefore be rendered again after the player changes locale.
+- Crisis identity is compared by stable crisis ID; weather identity is compared by the event ID. This avoids treating a translation change as a new environmental event.
+- Literal history entries for other gameplay events continue to use their existing presentation text. This pass specifically makes crisis and weather history locale-switch-safe.
+- Editor regression tests cover Spanish-to-English re-rendering for a crisis start and a weather-event end. They are committed source tests and have not yet been executed in Unity Editor.
+- No random-state consumption, event scheduling, duration, severity, affected tile, resource modifier, turn order or other gameplay rule is changed.
+
