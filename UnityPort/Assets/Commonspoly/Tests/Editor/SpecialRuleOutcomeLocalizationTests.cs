@@ -366,6 +366,44 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void DynamicEventTriggerResultsCarryStructuredLifecycleKeys()
+        {
+            CrisisTurnResult triggeredCrisis = null;
+            for (uint seed = 1; seed <= 1000 && triggeredCrisis == null; seed++)
+            {
+                var candidate = CrisisRules.EvaluateTurn(
+                    null, 10, 4, null,
+                    new Commonspoly.Core.Randomness.DeterministicRandom(seed));
+                if (candidate.Triggered != null) triggeredCrisis = candidate;
+            }
+            Assert.IsNotNull(triggeredCrisis, "A seeded crisis should trigger within the deterministic sample.");
+            Assert.AreEqual("game.crisis.started", triggeredCrisis.MessageKey);
+            Assert.AreEqual(3, triggeredCrisis.MessageArguments.Length);
+            Assert.AreEqual(triggeredCrisis.Triggered.Id, triggeredCrisis.MessageArguments[0]);
+            Assert.AreEqual(triggeredCrisis.Triggered.Title, triggeredCrisis.MessageArguments[1]);
+
+            WeatherTurnResult triggeredWeather = null;
+            var tiles = NewState().Tiles;
+            var weatherConfig = new WeatherAdvancedConfig
+            {
+                EventFrequencyMultiplier = 2.0,
+                MinCooldownTurns = 1
+            };
+            for (uint seed = 1; seed <= 1000 && triggeredWeather == null; seed++)
+            {
+                var candidate = DynamicWeatherRules.EvaluateTurn(
+                    null, 10, tiles, 4, null, weatherConfig,
+                    new Commonspoly.Core.Randomness.DeterministicRandom(seed));
+                if (candidate.Triggered != null) triggeredWeather = candidate;
+            }
+            Assert.IsNotNull(triggeredWeather, "A seeded weather event should trigger within the deterministic sample.");
+            Assert.AreEqual("game.weather.started", triggeredWeather.MessageKey);
+            Assert.AreEqual(6, triggeredWeather.MessageArguments.Length);
+            Assert.AreEqual(triggeredWeather.Triggered.Kind.ToString(), triggeredWeather.MessageArguments[0]);
+            Assert.AreEqual(triggeredWeather.Triggered.Title, triggeredWeather.MessageArguments[1]);
+        }
+
+        [Test]
         public void TurnCoordinatorPreservesSimultaneousCrisisAndWeatherNotices()
         {
             var state = NewState();
