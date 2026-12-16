@@ -13,6 +13,8 @@ namespace Commonspoly.Core.Rules
         public DynamicWeatherEvent Expired;
         public int TurnsSinceLast;
         public DynamicWeatherEventKind? LastKind;
+        public string MessageKey;
+        public string[] MessageArguments;
     }
 
     public static class DynamicWeatherRules
@@ -107,7 +109,12 @@ namespace Commonspoly.Core.Rules
                 if (remaining <= 0)
                     return new WeatherTurnResult
                     {
-                        Next = null, Expired = current, TurnsSinceLast = 0, LastKind = lastKind
+                        Next = null, Expired = current, TurnsSinceLast = 0, LastKind = lastKind,
+                        MessageKey = "game.weather.ended",
+                        MessageArguments = new[]
+                        {
+                            current.Kind.ToString(), current.Title
+                        }
                     };
                 var continuing = current.Clone();
                 continuing.TurnsRemaining = remaining;
@@ -173,7 +180,23 @@ namespace Commonspoly.Core.Rules
             };
             return new WeatherTurnResult
             {
-                Next = weather, Triggered = weather, TurnsSinceLast = 0, LastKind = chosen.Kind
+                Next = weather,
+                Triggered = weather,
+                TurnsSinceLast = 0,
+                LastKind = chosen.Kind,
+                MessageKey = "game.weather.started",
+                MessageArguments = new[]
+                {
+                    chosen.Kind.ToString(),
+                    chosen.Title,
+                    string.Join(",", affectedIds.Select(id =>
+                        id.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray()),
+                    weather.TurnsRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    (chosen.UnlockCostDelta > 0 ? "+" : string.Empty) +
+                        chosen.UnlockCostDelta.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    (chosen.ResourceYieldDelta > 0 ? "+" : string.Empty) +
+                        chosen.ResourceYieldDelta.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }
             };
         }
 
