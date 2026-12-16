@@ -90,7 +90,12 @@ export const en: TranslationDict = {
     muteAudio: 'Mute audio',
     enableAudio: 'Enable audio',
     accessibilityBtn: 'Accessibility',
-    accessibilityTooltip: 'Accessibility & Color-Vision Modes'
+    accessibilityTooltip: 'Accessibility & Color-Vision Modes',
+    share: 'Share',
+    shared: 'Shared',
+    linkCopied: 'Link copied',
+    shareTitle: 'Commonspoly - Green Edition',
+    shareText: 'Play Commonspoly, the cooperative commons board game.'
   },
   setup: {
     officialPrep: 'Official Setup · Commonspoly Original Edition',

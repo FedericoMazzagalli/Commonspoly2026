@@ -6,6 +6,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    base: '/Commonspoly2026/',
     plugins: [
       react(),
       tailwindcss(),
@@ -13,7 +14,7 @@ export default defineConfig(() => {
         registerType: 'prompt',
         includeAssets: ['apple-touch-icon.png', 'icon.svg', 'og-image.jpg'],
         manifest: {
-          id: '/',
+          id: '/Commonspoly2026/',
           name: 'Commonspoly Edición Verde',
           short_name: 'Commonspoly',
           description:
@@ -21,23 +22,23 @@ export default defineConfig(() => {
           theme_color: '#064e3b',
           background_color: '#0f172a',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: '/Commonspoly2026/',
+          scope: '/Commonspoly2026/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: './pwa-192x192.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: './pwa-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: './pwa-maskable-512x512.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -47,20 +48,20 @@ export default defineConfig(() => {
             {
               name: 'Partida Rápida',
               short_name: 'Jugar',
-              url: '/?action=quick-start',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: '/Commonspoly2026/?action=quick-start',
+              icons: [{ src: './pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Reto Diario',
               short_name: 'Reto Diario',
-              url: '/?action=daily-challenge',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: '/Commonspoly2026/?action=daily-challenge',
+              icons: [{ src: './pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Manual de Reglas',
               short_name: 'Reglas',
-              url: '/?action=rules',
-              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+              url: '/Commonspoly2026/?action=rules',
+              icons: [{ src: './pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
         },

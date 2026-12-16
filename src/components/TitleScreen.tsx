@@ -4,8 +4,8 @@
  * llamadas a la acción primarias y atajos de teclado.
  */
 
-import React, { useEffect } from 'react';
-import { Play, Sparkles, BookOpen, Users, Volume2, VolumeX, Trophy, RotateCcw, Trash2, Globe, CloudSun, BarChart3, Accessibility, Calendar, Wifi, Layers } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Play, Sparkles, BookOpen, Users, Volume2, VolumeX, Trophy, RotateCcw, Trash2, Globe, CloudSun, BarChart3, Accessibility, Calendar, Wifi, Layers, Share2, Check } from 'lucide-react';
 import { playSound } from '../utils/audio';
 import {
   SavedGameMetadata,
@@ -80,6 +80,35 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   accessibilityModeLabel
 }) => {
   const { t } = useTranslation();
+  const [shareStatus, setShareStatus] = useState<'idle' | 'shared' | 'copied'>('idle');
+
+  const handleShare = async () => {
+    const shareData = {
+      title: t('title.shareTitle'),
+      text: t('title.shareText'),
+      url: window.location.href
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        setShareStatus('shared');
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareStatus('copied');
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      try {
+        await navigator.clipboard?.writeText(window.location.href);
+        setShareStatus('copied');
+      } catch {
+        setShareStatus('idle');
+      }
+    }
+
+    window.setTimeout(() => setShareStatus('idle'), 2200);
+  };
 
   // Atajo de teclado: Barra espaciadora o Enter para comenzar
   useEffect(() => {
@@ -112,6 +141,26 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <LanguageSelector variant="pill" />
+          <button
+            type="button"
+            onClick={handleShare}
+            className="min-h-[44px] px-3 flex items-center justify-center gap-1.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-teal-500/70 text-slate-200 hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            title={t('title.share')}
+            aria-label={t('title.share')}
+          >
+            {shareStatus === 'idle' ? (
+              <Share2 className="w-4 h-4 text-teal-300 shrink-0" />
+            ) : (
+              <Check className="w-4 h-4 text-emerald-300 shrink-0" />
+            )}
+            <span className="hidden sm:inline">
+              {shareStatus === 'copied'
+                ? t('title.linkCopied')
+                : shareStatus === 'shared'
+                  ? t('title.shared')
+                  : t('title.share')}
+            </span>
+          </button>
           {onOpenAccessibility && (
             <button
               type="button"

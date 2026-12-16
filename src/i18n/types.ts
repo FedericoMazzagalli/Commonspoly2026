@@ -120,6 +120,11 @@ export interface TranslationDict {
     enableAudio: string;
     accessibilityBtn: string;
     accessibilityTooltip: string;
+    share: string;
+    shared: string;
+    linkCopied: string;
+    shareTitle: string;
+    shareText: string;
   };
   setup: {
     officialPrep: string;
