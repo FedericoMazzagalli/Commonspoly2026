@@ -332,5 +332,125 @@ namespace Commonspoly.Tests
             StringAssert.Contains("Torrential Rain", english);
             StringAssert.Contains("event ended or replaced", english);
         }
+
+        [Test]
+        public void DynamicEventRuleResultsCarryStructuredLifecycleKeys()
+        {
+            var crisis = CrisisRules.RecreateForSnapshot("crisis_urban_bubble", 1, 3);
+            var crisisResult = CrisisRules.EvaluateTurn(
+                crisis, 0, 3, crisis.Id,
+                new Commonspoly.Core.Randomness.DeterministicRandom(11u));
+            Assert.IsNull(crisisResult.Next);
+            Assert.AreEqual("game.crisis.ended", crisisResult.MessageKey);
+            CollectionAssert.AreEqual(
+                new[] { "crisis_urban_bubble", crisis.Title },
+                crisisResult.MessageArguments);
+
+            var weather = new DynamicWeatherEvent
+            {
+                Id = "weather_test_1",
+                Kind = DynamicWeatherEventKind.TorrentialRain,
+                Title = "Lluvia Torrencial",
+                TurnsRemaining = 1,
+                TotalTurns = 4
+            };
+            var weatherResult = DynamicWeatherRules.EvaluateTurn(
+                weather, 0, NewState().Tiles, 3, weather.Kind,
+                new WeatherAdvancedConfig { EventFrequencyMultiplier = 0.0 },
+                new Commonspoly.Core.Randomness.DeterministicRandom(12u));
+            Assert.IsNull(weatherResult.Next);
+            Assert.AreEqual("game.weather.ended", weatherResult.MessageKey);
+            CollectionAssert.AreEqual(
+                new[] { "TorrentialRain", "Lluvia Torrencial" },
+                weatherResult.MessageArguments);
+        }
+
+        [Test]
+        public void TurnCoordinatorPreservesSimultaneousCrisisAndWeatherNotices()
+        {
+            var state = NewState();
+            state.Ruleset = RulesetMode.Expanded;
+            state.ActivePlayer.Position = 0;
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActiveCrisis = CrisisRules.RecreateForSnapshot(
+                "crisis_urban_bubble", 1, state.Round);
+            state.ActiveWeatherEvent = new DynamicWeatherEvent
+            {
+                Id = "weather_test_expiring",
+                Kind = DynamicWeatherEventKind.FrostWave,
+                Title = "Temporal de Nieve y Helada",
+                TurnsRemaining = 1,
+                TotalTurns = 3
+            };
+            state.WeatherAdvancedConfig = new WeatherAdvancedConfig
+            {
+                EventFrequencyMultiplier = 0.0
+            };
+
+            var result = GameTurnCoordinator.ResolvePlayerLanding(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.tile.start", result.MessageKey);
+            Assert.AreEqual(2, result.AdditionalMessages.Count);
+            Assert.AreEqual("game.crisis.ended", result.AdditionalMessages[0].MessageKey);
+            Assert.AreEqual("game.weather.ended", result.AdditionalMessages[1].MessageKey);
+            Assert.IsNull(result.State.ActiveCrisis);
+            Assert.IsNull(result.State.ActiveWeatherEvent);
+        }
+
+        [Test]
+        public void DynamicEventNoticesHaveSpanishAndEnglishTranslations()
+        {
+            var keys = new[]
+            {
+                "game.crisis.started",
+                "game.crisis.ended",
+                "game.weather.started",
+                "game.weather.ended",
+                "environment.tiles.none"
+            };
+
+            foreach (var locale in new[] { "es", "en" })
+            {
+                CommonspolyLocalization.SetLocale(locale, false);
+                foreach (var key in keys)
+                    Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(key, "__missing__"),
+                        locale + ": " + key);
+            }
+        }
+
+        [Test]
+        public void StructuredCrisisAndWeatherNoticesRenderInTheActiveLanguage()
+        {
+            var state = NewState();
+            var tile = state.Tiles.First(t => t.Category == TileCategory.Resource);
+            var crisisNotice = new RuleMessage(
+                "game.crisis.started",
+                "crisis_urban_bubble", "Burbuja Especulativa Urbana", "3");
+            var weatherNotice = new RuleMessage(
+                "game.weather.started",
+                "Drought", "Sequía Prolongada",
+                tile.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "4", "+2", "-1");
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanishCrisis = CommonspolySessionStatusText.LocalizeNotice(crisisNotice);
+            StringAssert.Contains("Nueva crisis", spanishCrisis);
+            StringAssert.Contains("Burbuja Especulativa Urbana", spanishCrisis);
+            var spanishWeather = CommonspolySessionStatusText.LocalizeNotice(weatherNotice);
+            StringAssert.Contains("Nuevo evento climático", spanishWeather);
+            StringAssert.Contains("Sequía Prolongada", spanishWeather);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var englishCrisis = CommonspolySessionStatusText.LocalizeNotice(crisisNotice);
+            StringAssert.Contains("New crisis", englishCrisis);
+            StringAssert.Contains("Urban Speculative Bubble", englishCrisis);
+            var englishWeather = CommonspolySessionStatusText.LocalizeNotice(weatherNotice);
+            StringAssert.Contains("New weather event", englishWeather);
+            StringAssert.Contains("Prolonged Drought", englishWeather);
+            StringAssert.Contains(CommonspolyBoardText.Name(tile), englishWeather);
+            StringAssert.Contains("+2", englishWeather);
+            StringAssert.Contains("-1", englishWeather);
+        }
     }
 }
