@@ -64,6 +64,7 @@ namespace Commonspoly.Presentation
         private string _status = "Partida preparada.";
         private string _statusMessageKey;
         private string[] _statusMessageArguments;
+        private List<RuleMessage> _statusAdditionalMessages = new List<RuleMessage>();
         private string _lastCardText = string.Empty;
         private string _lastPresentedSituationCardId = string.Empty;
         private string _lastPresentedGlobalCardId = string.Empty;
@@ -306,7 +307,7 @@ namespace Commonspoly.Presentation
 
             SetStructuredStatus(result.Message + " Dado: " + result.Movement.DiceValue +
                 " · destino: " + result.Movement.ToPosition + ".",
-                result.MessageKey, result.MessageArguments);
+                result.MessageKey, result.MessageArguments, result.AdditionalMessages);
 
             if (_board != null)
                 _board.PlayDiceRoll(result.Movement.DiceValue);
@@ -502,7 +503,8 @@ namespace Commonspoly.Presentation
                 return;
             }
             State = result.State;
-            SetStatus(result.Message);
+            SetStructuredStatus(result.Message, result.MessageKey,
+                result.MessageArguments, result.AdditionalMessages);
             if (State.Phase == GamePhase.RoundTransition)
                 FinishRound();
             else if (State.PendingDetentionRescue)
@@ -530,7 +532,8 @@ namespace Commonspoly.Presentation
             }
 
             State = result.State;
-            SetStructuredStatus(result.Message, result.MessageKey, result.MessageArguments);
+            SetStructuredStatus(result.Message, result.MessageKey,
+                result.MessageArguments, result.AdditionalMessages);
             _pendingChoice = PendingChoice.None;
 
             switch (result.Stage)
@@ -1119,20 +1122,29 @@ namespace Commonspoly.Presentation
         public string StatusMessage => _status ?? string.Empty;
         public string StatusMessageKey => _statusMessageKey;
         public string[] StatusMessageArguments => _statusMessageArguments;
+        public IReadOnlyList<RuleMessage> StatusAdditionalMessages => _statusAdditionalMessages;
 
         private void SetStatus(string message)
         {
             _status = message ?? string.Empty;
             _statusMessageKey = null;
             _statusMessageArguments = null;
+            _statusAdditionalMessages.Clear();
         }
 
-        private void SetStructuredStatus(string fallbackMessage, string messageKey, string[] messageArguments)
+        private void SetStructuredStatus(
+            string fallbackMessage,
+            string messageKey,
+            string[] messageArguments,
+            IEnumerable<RuleMessage> additionalMessages = null)
         {
             _status = fallbackMessage ?? string.Empty;
             _statusMessageKey = messageKey;
             _statusMessageArguments = messageArguments == null
                 ? null : (string[])messageArguments.Clone();
+            _statusAdditionalMessages = additionalMessages == null
+                ? new List<RuleMessage>()
+                : new List<RuleMessage>(additionalMessages);
         }
         public bool IsHumanTurnReady => State != null &&
             State.ActivePlayer != null &&
