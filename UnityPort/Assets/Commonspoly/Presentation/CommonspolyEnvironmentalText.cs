@@ -25,7 +25,13 @@ namespace Commonspoly.Presentation
         public static string CrisisTitle(UnexpectedCrisisEvent value)
         {
             if (value == null) return string.Empty;
-            return Resolve("crisis." + value.Id + ".title", value.Title, CrisisEnglishTitle(value.Id));
+            return CrisisTitle(value.Id, value.Title);
+        }
+
+        public static string CrisisTitle(string id, string spanishTitle)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return spanishTitle ?? string.Empty;
+            return Resolve("crisis." + id + ".title", spanishTitle, CrisisEnglishTitle(id));
         }
 
         public static string CrisisDescription(UnexpectedCrisisEvent value)
@@ -37,8 +43,13 @@ namespace Commonspoly.Presentation
         public static string WeatherTitle(DynamicWeatherEvent value)
         {
             if (value == null) return string.Empty;
-            var key = "weather." + value.Kind.ToString().ToLowerInvariant();
-            return Resolve(key + ".title", value.Title, WeatherEnglishTitle(value.Kind));
+            return WeatherTitle(value.Kind, value.Title);
+        }
+
+        public static string WeatherTitle(DynamicWeatherEventKind kind, string spanishTitle)
+        {
+            var key = "weather." + kind.ToString().ToLowerInvariant();
+            return Resolve(key + ".title", spanishTitle, WeatherEnglishTitle(kind));
         }
 
         public static string WeatherDescription(DynamicWeatherEvent value)
@@ -134,6 +145,121 @@ namespace Commonspoly.Presentation
                 case DynamicWeatherEventKind.SolarBloom: return "Kind weather and abundant sunlight revitalize the neighborhood: unlock costs fall by -2 and favored tiles provide +1 additional resource when visited.";
                 default: return null;
             }
+        }
+    }
+
+    /// <summary>
+    /// Semantic HUD history entry. Environmental entries retain stable event identifiers and
+    /// localization templates so the full history can be re-rendered after a locale change.
+    /// </summary>
+    public sealed class CommonspolyHistoryEntry
+    {
+        private readonly int _round;
+        private readonly string _literalHeading;
+        private readonly string _literalDetails;
+        private readonly string _headingKey;
+        private readonly string _headingSpanish;
+        private readonly string _headingEnglish;
+        private readonly string _detailKey;
+        private readonly string _detailSpanish;
+        private readonly string _detailEnglish;
+        private readonly bool _isEnvironmental;
+        private readonly bool _isWeather;
+        private readonly bool _ended;
+        private readonly string _eventId;
+        private readonly DynamicWeatherEventKind _weatherKind;
+        private readonly string _eventTitleSpanish;
+        private readonly int _turnsRemaining;
+
+        private CommonspolyHistoryEntry(
+            int round,
+            string literalHeading,
+            string literalDetails,
+            string headingKey,
+            string headingSpanish,
+            string headingEnglish,
+            string detailKey,
+            string detailSpanish,
+            string detailEnglish,
+            bool isEnvironmental,
+            bool isWeather,
+            bool ended,
+            string eventId,
+            DynamicWeatherEventKind weatherKind,
+            string eventTitleSpanish,
+            int turnsRemaining)
+        {
+            _round = Math.Max(1, round);
+            _literalHeading = literalHeading;
+            _literalDetails = literalDetails;
+            _headingKey = headingKey;
+            _headingSpanish = headingSpanish;
+            _headingEnglish = headingEnglish;
+            _detailKey = detailKey;
+            _detailSpanish = detailSpanish;
+            _detailEnglish = detailEnglish;
+            _isEnvironmental = isEnvironmental;
+            _isWeather = isWeather;
+            _ended = ended;
+            _eventId = eventId;
+            _weatherKind = weatherKind;
+            _eventTitleSpanish = eventTitleSpanish;
+            _turnsRemaining = turnsRemaining;
+        }
+
+        public static CommonspolyHistoryEntry Literal(int round, string heading, string details)
+        {
+            return new CommonspolyHistoryEntry(
+                round, heading ?? string.Empty, details ?? string.Empty,
+                null, null, null, null, null, null,
+                false, false, false, null, DynamicWeatherEventKind.Drought, null, 0);
+        }
+
+        public static CommonspolyHistoryEntry Environmental(
+            int round,
+            string headingKey,
+            string headingSpanish,
+            string headingEnglish,
+            string detailKey,
+            string detailSpanish,
+            string detailEnglish,
+            bool isWeather,
+            string eventId,
+            DynamicWeatherEventKind weatherKind,
+            string eventTitleSpanish,
+            int turnsRemaining,
+            bool ended)
+        {
+            if (string.IsNullOrWhiteSpace(headingKey))
+                throw new ArgumentException("An environmental history heading key is required.", nameof(headingKey));
+            if (string.IsNullOrWhiteSpace(detailKey))
+                throw new ArgumentException("An environmental history detail key is required.", nameof(detailKey));
+            if (string.IsNullOrWhiteSpace(eventTitleSpanish))
+                throw new ArgumentException("An environmental event title fallback is required.", nameof(eventTitleSpanish));
+
+            return new CommonspolyHistoryEntry(
+                round, null, null, headingKey, headingSpanish, headingEnglish,
+                detailKey, detailSpanish, detailEnglish, true, isWeather, ended,
+                eventId, weatherKind, eventTitleSpanish, turnsRemaining);
+        }
+
+        public string Render()
+        {
+            var roundLabel = CommonspolyLocalization.Format("history.entry.round", "Ronda {0}", _round);
+            if (!_isEnvironmental)
+                return roundLabel + " · " + _literalHeading + "\n" + _literalDetails;
+
+            var heading = CommonspolyEnvironmentalText.Ui(_headingKey, _headingSpanish, _headingEnglish);
+            var eventTitle = _isWeather
+                ? CommonspolyEnvironmentalText.WeatherTitle(_weatherKind, _eventTitleSpanish)
+                : CommonspolyEnvironmentalText.CrisisTitle(_eventId, _eventTitleSpanish);
+            var details = _ended
+                ? CommonspolyEnvironmentalText.UiFormat(
+                    _detailKey, _detailSpanish, _detailEnglish, eventTitle)
+                : CommonspolyEnvironmentalText.UiFormat(
+                    _detailKey, _detailSpanish, _detailEnglish, eventTitle, _turnsRemaining);
+
+            return roundLabel + " · " + heading + "\n" + details;
         }
     }
 }
