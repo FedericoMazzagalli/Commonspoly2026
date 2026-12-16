@@ -13,6 +13,8 @@ namespace Commonspoly.Core.Rules
         public UnexpectedCrisisEvent Expired;
         public int TurnsSinceLast;
         public string LastCrisisId;
+        public string MessageKey;
+        public string[] MessageArguments;
     }
 
     public static class CrisisRules
@@ -134,7 +136,9 @@ namespace Commonspoly.Core.Rules
                 if (remaining <= 0)
                     return new CrisisTurnResult
                     {
-                        Next = null, Expired = current, TurnsSinceLast = 0, LastCrisisId = lastCrisisId
+                        Next = null, Expired = current, TurnsSinceLast = 0, LastCrisisId = lastCrisisId,
+                        MessageKey = "game.crisis.ended",
+                        MessageArguments = new[] { current.Id, current.Title }
                     };
 
                 var continuing = current.Clone();
@@ -181,7 +185,14 @@ namespace Commonspoly.Core.Rules
                 Next = crisis,
                 Triggered = crisis,
                 TurnsSinceLast = 0,
-                LastCrisisId = crisis.Id
+                LastCrisisId = crisis.Id,
+                MessageKey = "game.crisis.started",
+                MessageArguments = new[]
+                {
+                    crisis.Id,
+                    crisis.Title,
+                    crisis.TurnsRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                }
             };
         }
     }
