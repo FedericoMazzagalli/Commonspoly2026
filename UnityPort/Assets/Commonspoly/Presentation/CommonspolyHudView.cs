@@ -38,7 +38,7 @@ namespace Commonspoly.Presentation
         private int _gamepadSelection = -1;
         private Vector2 _lastGamepadDirection;
         private float _nextGamepadRepeatTime;
-        private readonly List<string> _eventHistory = new List<string>();
+        private readonly List<CommonspolyHistoryEntry> _eventHistory = new List<CommonspolyHistoryEntry>();
         private GameState _historySnapshot;
         private bool _historyVisible;
         private bool _tutorialVisible;
@@ -414,32 +414,74 @@ namespace Commonspoly.Presentation
 
             var oldCrisis = _historySnapshot.ActiveCrisis;
             var newCrisis = state.ActiveCrisis;
-            if (!SameEnvironmentalEvent(oldCrisis == null ? null : CommonspolyEnvironmentalText.CrisisTitle(oldCrisis),
-                    newCrisis == null ? null : CommonspolyEnvironmentalText.CrisisTitle(newCrisis)))
+            if (!string.Equals(
+                    oldCrisis == null ? null : oldCrisis.Id,
+                    newCrisis == null ? null : newCrisis.Id,
+                    StringComparison.Ordinal))
             {
                 if (oldCrisis != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.ended", "FIN DE CRISIS", "CRISIS ENDED"), CommonspolyEnvironmentalText.UiFormat("history.event.ended.detail", "{0} · acontecimiento finalizado o reemplazado.", "{0} · event ended or replaced.", CommonspolyEnvironmentalText.CrisisTitle(oldCrisis)));
+                    AddEnvironmentalHistoryEntry(
+                        "history.crisis.ended", "FIN DE CRISIS", "CRISIS ENDED",
+                        "history.event.ended.detail",
+                        "{0} · acontecimiento finalizado o reemplazado.",
+                        "{0} · event ended or replaced.",
+                        false, oldCrisis.Id, DynamicWeatherEventKind.Drought,
+                        oldCrisis.Title, 0, true);
                 if (newCrisis != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.started", "NUEVA CRISIS", "NEW CRISIS"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.CrisisTitle(newCrisis), newCrisis.TurnsRemaining));
+                    AddEnvironmentalHistoryEntry(
+                        "history.crisis.started", "NUEVA CRISIS", "NEW CRISIS",
+                        "history.event.remaining",
+                        "{0} · {1} turnos restantes.",
+                        "{0} · {1} turns remaining.",
+                        false, newCrisis.Id, DynamicWeatherEventKind.Drought,
+                        newCrisis.Title, newCrisis.TurnsRemaining, false);
             }
-            else if (newCrisis != null && oldCrisis != null && newCrisis.TurnsRemaining != oldCrisis.TurnsRemaining)
+            else if (newCrisis != null && oldCrisis != null &&
+                     newCrisis.TurnsRemaining != oldCrisis.TurnsRemaining)
             {
-                AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.crisis.updated", "ACTUALIZACIÓN DE CRISIS", "CRISIS UPDATED"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.CrisisTitle(newCrisis), newCrisis.TurnsRemaining));
+                AddEnvironmentalHistoryEntry(
+                    "history.crisis.updated", "ACTUALIZACIÓN DE CRISIS", "CRISIS UPDATED",
+                    "history.event.remaining",
+                    "{0} · {1} turnos restantes.",
+                    "{0} · {1} turns remaining.",
+                    false, newCrisis.Id, DynamicWeatherEventKind.Drought,
+                    newCrisis.Title, newCrisis.TurnsRemaining, false);
             }
 
             var oldWeather = _historySnapshot.ActiveWeatherEvent;
             var newWeather = state.ActiveWeatherEvent;
-            if (!SameEnvironmentalEvent(oldWeather == null ? null : CommonspolyEnvironmentalText.WeatherTitle(oldWeather),
-                    newWeather == null ? null : CommonspolyEnvironmentalText.WeatherTitle(newWeather)))
+            if (!string.Equals(
+                    oldWeather == null ? null : oldWeather.Id,
+                    newWeather == null ? null : newWeather.Id,
+                    StringComparison.Ordinal))
             {
                 if (oldWeather != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.ended", "FIN DE EVENTO CLIMÁTICO", "WEATHER EVENT ENDED"), CommonspolyEnvironmentalText.UiFormat("history.event.ended.detail", "{0} · acontecimiento finalizado o reemplazado.", "{0} · event ended or replaced.", CommonspolyEnvironmentalText.WeatherTitle(oldWeather)));
+                    AddEnvironmentalHistoryEntry(
+                        "history.weather.ended", "FIN DE EVENTO CLIMÁTICO", "WEATHER EVENT ENDED",
+                        "history.event.ended.detail",
+                        "{0} · acontecimiento finalizado o reemplazado.",
+                        "{0} · event ended or replaced.",
+                        true, oldWeather.Id, oldWeather.Kind,
+                        oldWeather.Title, 0, true);
                 if (newWeather != null)
-                    AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.started", "NUEVO EVENTO CLIMÁTICO", "NEW WEATHER EVENT"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.WeatherTitle(newWeather), newWeather.TurnsRemaining));
+                    AddEnvironmentalHistoryEntry(
+                        "history.weather.started", "NUEVO EVENTO CLIMÁTICO", "NEW WEATHER EVENT",
+                        "history.event.remaining",
+                        "{0} · {1} turnos restantes.",
+                        "{0} · {1} turns remaining.",
+                        true, newWeather.Id, newWeather.Kind,
+                        newWeather.Title, newWeather.TurnsRemaining, false);
             }
-            else if (newWeather != null && oldWeather != null && newWeather.TurnsRemaining != oldWeather.TurnsRemaining)
+            else if (newWeather != null && oldWeather != null &&
+                     newWeather.TurnsRemaining != oldWeather.TurnsRemaining)
             {
-                AddHistoryEntry(CommonspolyEnvironmentalText.Ui("history.weather.updated", "ACTUALIZACIÓN CLIMÁTICA", "WEATHER UPDATED"), CommonspolyEnvironmentalText.UiFormat("history.event.remaining", "{0} · {1} turnos restantes.", "{0} · {1} turns remaining.", CommonspolyEnvironmentalText.WeatherTitle(newWeather), newWeather.TurnsRemaining));
+                AddEnvironmentalHistoryEntry(
+                    "history.weather.updated", "ACTUALIZACIÓN CLIMÁTICA", "WEATHER UPDATED",
+                    "history.event.remaining",
+                    "{0} · {1} turnos restantes.",
+                    "{0} · {1} turns remaining.",
+                    true, newWeather.Id, newWeather.Kind,
+                    newWeather.Title, newWeather.TurnsRemaining, false);
             }
 
             if (_historySnapshot.Round != state.Round)
@@ -453,15 +495,36 @@ namespace Commonspoly.Presentation
         private void AddHistoryEntry(string heading, string details)
         {
             var round = _session != null && _session.State != null ? _session.State.Round : 1;
-            var roundLabel = CommonspolyLocalization.Format("history.entry.round", "Ronda {0}", round);
-            _eventHistory.Insert(0, roundLabel + " · " + heading + "\n" + details);
-            if (_eventHistory.Count > MaxHistoryEntries)
-                _eventHistory.RemoveRange(MaxHistoryEntries, _eventHistory.Count - MaxHistoryEntries);
+            _eventHistory.Insert(0, CommonspolyHistoryEntry.Literal(round, heading, details));
+            TrimHistoryEntries();
         }
 
-        private static bool SameEnvironmentalEvent(string left, string right)
+        private void AddEnvironmentalHistoryEntry(
+            string headingKey,
+            string headingSpanish,
+            string headingEnglish,
+            string detailKey,
+            string detailSpanish,
+            string detailEnglish,
+            bool isWeather,
+            string eventId,
+            DynamicWeatherEventKind weatherKind,
+            string eventTitleSpanish,
+            int turnsRemaining,
+            bool ended)
         {
-            return string.Equals(left ?? string.Empty, right ?? string.Empty, StringComparison.Ordinal);
+            var round = _session != null && _session.State != null ? _session.State.Round : 1;
+            _eventHistory.Insert(0, CommonspolyHistoryEntry.Environmental(
+                round, headingKey, headingSpanish, headingEnglish,
+                detailKey, detailSpanish, detailEnglish, isWeather,
+                eventId, weatherKind, eventTitleSpanish, turnsRemaining, ended));
+            TrimHistoryEntries();
+        }
+
+        private void TrimHistoryEntries()
+        {
+            if (_eventHistory.Count > MaxHistoryEntries)
+                _eventHistory.RemoveRange(MaxHistoryEntries, _eventHistory.Count - MaxHistoryEntries);
         }
 
         private static string GoodStateLabel(GoodState state)
@@ -606,7 +669,7 @@ namespace Commonspoly.Presentation
             foreach (var entry in _eventHistory)
             {
                 var card = MakeCard();
-                foreach (var line in entry.Split('\n'))
+                foreach (var line in entry.Render().Split('\n'))
                 {
                     var roundPrefix = L("history.entry.round.prefix", "Ronda");
                     var isRoundMarker = line.StartsWith(roundPrefix, StringComparison.OrdinalIgnoreCase);
