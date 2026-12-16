@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -54,6 +58,95 @@ namespace Commonspoly.Presentation
                 { "El participante no está resolviendo la Tragedia de los Comunes.", "session.status.not_on_tragedy_tile" },
                 { "No quedan bienes comunes elegibles para privatizar.", "session.status.no_tragedy_targets" }
             };
+
+        /// <summary>Localizes one structured event notice emitted by the Core turn rules.</summary>
+        public static string LocalizeNotice(RuleMessage notice)
+        {
+            if (notice == null || string.IsNullOrWhiteSpace(notice.MessageKey))
+                return string.Empty;
+
+            var args = notice.MessageArguments ?? new string[0];
+            string template;
+            object[] values;
+            switch (notice.MessageKey)
+            {
+                case "game.crisis.started":
+                    if (args.Length < 3) return string.Empty;
+                    template = CommonspolyLocalization.Get(
+                        notice.MessageKey, "Nueva crisis: {0}. Duración: {1} turnos.");
+                    values = new object[]
+                    {
+                        CommonspolyEnvironmentalText.CrisisTitle(args[0], args[1]),
+                        args[2]
+                    };
+                    break;
+
+                case "game.crisis.ended":
+                    if (args.Length < 2) return string.Empty;
+                    template = CommonspolyLocalization.Get(
+                        notice.MessageKey, "Finalizó la crisis: {0}.");
+                    values = new object[]
+                    {
+                        CommonspolyEnvironmentalText.CrisisTitle(args[0], args[1])
+                    };
+                    break;
+
+                case "game.weather.started":
+                    if (args.Length < 6) return string.Empty;
+                    DynamicWeatherEventKind weatherKind;
+                    if (!Enum.TryParse(args[0], true, out weatherKind))
+                        return string.Empty;
+                    var affectedNames = new List<string>();
+                    foreach (var id in (args[2] ?? string.Empty).Split(
+                        new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        int tileId;
+                        if (int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out tileId))
+                            affectedNames.Add(CommonspolyBoardText.NameById(tileId));
+                    }
+                    var affected = affectedNames.Count == 0
+                        ? CommonspolyEnvironmentalText.Ui(
+                            "environment.tiles.none", "sin casillas asignadas", "no tiles assigned")
+                        : string.Join(", ", affectedNames.ToArray());
+                    template = CommonspolyLocalization.Get(
+                        notice.MessageKey,
+                        "Nuevo evento climático: {0} · afecta {1} durante {2} turnos (variación de coste {3}; rendimiento {4}).");
+                    values = new object[]
+                    {
+                        CommonspolyEnvironmentalText.WeatherTitle(weatherKind, args[1]),
+                        affected,
+                        args[3],
+                        args[4],
+                        args[5]
+                    };
+                    break;
+
+                case "game.weather.ended":
+                    if (args.Length < 2) return string.Empty;
+                    if (!Enum.TryParse(args[0], true, out weatherKind))
+                        return string.Empty;
+                    template = CommonspolyLocalization.Get(
+                        notice.MessageKey, "Finalizó el evento climático: {0}.");
+                    values = new object[]
+                    {
+                        CommonspolyEnvironmentalText.WeatherTitle(weatherKind, args[1])
+                    };
+                    break;
+
+                default:
+                    return string.Empty;
+            }
+
+            try
+            {
+                return string.Format(CommonspolyLocalization.CultureInfoForCurrentLocale(),
+                    template, values);
+            }
+            catch (FormatException)
+            {
+                return string.Empty;
+            }
+        }
 
         public static string Localize(string messageKey, string[] messageArguments, string fallbackMessage)
         {
