@@ -30,6 +30,7 @@ namespace Commonspoly.Core.Rules
         public string Message;
         public string MessageKey;
         public string[] MessageArguments;
+        public List<RuleMessage> AdditionalMessages = new List<RuleMessage>();
         public GameState State;
         public TurnFlowStage Stage;
         public MovementResolution Movement;
@@ -63,7 +64,10 @@ namespace Commonspoly.Core.Rules
             // A detained player can lose the turn without moving. AdvancePlayer
             // already produced the correct next phase in this branch.
             if (movement.Movement == null)
-                return FromState(movement.State, movement.Message);
+                return FromState(movement.State, movement.Message,
+                    messageKey: movement.MessageKey,
+                    messageArguments: movement.MessageArguments,
+                    additionalMessages: movement.AdditionalMessages);
 
             if (movement.State.Phase == GamePhase.AgoraCouncil)
             {
@@ -84,7 +88,7 @@ namespace Commonspoly.Core.Rules
                 if (!advanced.Success)
                     return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
                 return FromState(advanced.State, landing.Message, movement.Movement, landing,
-                    landing.MessageKey, landing.MessageArguments);
+                    landing.MessageKey, landing.MessageArguments, advanced.AdditionalMessages);
             }
 
             return new TurnFlowResult
@@ -113,7 +117,7 @@ namespace Commonspoly.Core.Rules
                 if (!advanced.Success)
                     return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
                 return FromState(advanced.State, landing.Message, null, landing,
-                    landing.MessageKey, landing.MessageArguments);
+                    landing.MessageKey, landing.MessageArguments, advanced.AdditionalMessages);
             }
 
             return new TurnFlowResult
@@ -277,7 +281,8 @@ namespace Commonspoly.Core.Rules
             if (!advanced.Success)
                 return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
             return FromState(advanced.State, decisionMessage,
-                messageKey: messageKey, messageArguments: messageArguments);
+                messageKey: messageKey, messageArguments: messageArguments,
+                additionalMessages: advanced.AdditionalMessages);
         }
 
         private static TurnFlowResult FromState(
@@ -286,7 +291,8 @@ namespace Commonspoly.Core.Rules
             MovementResolution movement = null,
             LandingResolution landing = null,
             string messageKey = null,
-            string[] messageArguments = null)
+            string[] messageArguments = null,
+            List<RuleMessage> additionalMessages = null)
         {
             return new TurnFlowResult
             {
@@ -294,6 +300,8 @@ namespace Commonspoly.Core.Rules
                 Message = message,
                 MessageKey = messageKey,
                 MessageArguments = messageArguments,
+                AdditionalMessages = additionalMessages == null
+                    ? new List<RuleMessage>() : new List<RuleMessage>(additionalMessages),
                 State = state,
                 Stage = StageFor(state),
                 Movement = movement,
