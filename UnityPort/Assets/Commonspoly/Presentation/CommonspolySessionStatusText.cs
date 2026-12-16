@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using Commonspoly.Core.Domain;
-using Commonspoly.Core.Rules;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
 
 namespace Commonspoly.Presentation
 {
@@ -68,6 +66,7 @@ namespace Commonspoly.Presentation
             var args = notice.MessageArguments ?? new string[0];
             string template;
             object[] values;
+            DynamicWeatherEventKind weatherKind;
             switch (notice.MessageKey)
             {
                 case "game.crisis.started":
@@ -93,7 +92,6 @@ namespace Commonspoly.Presentation
 
                 case "game.weather.started":
                     if (args.Length < 6) return string.Empty;
-                    DynamicWeatherEventKind weatherKind;
                     if (!Enum.TryParse(args[0], true, out weatherKind))
                         return string.Empty;
                     var affectedNames = new List<string>();
