@@ -254,9 +254,6 @@ namespace Commonspoly.Presentation
 
         private void ResumeSavedGame()
         {
-            if (_status != null)
-                _status.text = L("menu.resume.start", "Reanudando la partida guardada…");
-
             GameState savedState;
             string error;
             if (!CommonspolyLocalSaveStore.TryLoad(out savedState, out error, true))
@@ -272,6 +269,11 @@ namespace Commonspoly.Presentation
                 RefreshSavedGameResumeState();
                 return;
             }
+
+            if (_status != null)
+                _status.text = CommonspolyLocalization.Format(
+                    "menu.resume.start", "Reanudando la partida guardada · ronda {0}…",
+                    savedState.Round);
 
             string scenePath = ResolveScenePath(savedState.Mode);
             int sceneBuildIndex;
