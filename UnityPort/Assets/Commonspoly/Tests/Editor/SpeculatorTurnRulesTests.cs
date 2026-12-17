@@ -138,6 +138,23 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Execute_TransformsPublicGoodToPrivateWhenPressureSucceeds()
+        {
+            var seed = FindSeedForTilePressure();
+            var state = NewState(seed);
+            AddSpeculator(state, 1, 0);
+            state.Tiles.Single(t => t.Id == 2).State = GoodState.Public;
+
+            var result = SpeculatorTurnRules.Execute(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(GoodState.Private, result.State.Tiles.Single(t => t.Id == 2).State);
+            Assert.AreEqual(SpeculatorActionKind.BuyTile, result.Actions.Single().Kind);
+            Assert.AreEqual(GoodState.Public, result.Actions.Single().PreviousTileState);
+            Assert.AreEqual(GoodState.Private, result.Actions.Single().NextTileState);
+        }
+
+        [Test]
         public void Execute_TransformsCommonGoodToPublicWhenPressureSucceeds()
         {
             var seed = FindSeedForTilePressure();
