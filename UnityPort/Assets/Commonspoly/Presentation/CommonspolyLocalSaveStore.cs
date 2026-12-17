@@ -198,6 +198,11 @@ namespace Commonspoly.Presentation
                     tile.Id == state.ActivePlayer.Position && tile.Category == TileCategory.Situation) &&
                 string.IsNullOrEmpty(state.CurrentSituationCardId))
                 throw new InvalidOperationException("SAVE_SITUATION_CARD_MISSING");
+            if (state.Phase == GamePhase.RoundTransition &&
+                (state.PendingDetentionRescue || state.PendingAgoraVote ||
+                 !string.IsNullOrEmpty(state.CurrentGlobalCardId) ||
+                 !string.IsNullOrEmpty(state.CurrentSituationCardId)))
+                throw new InvalidOperationException("SAVE_ROUND_TRANSITION_HAS_PENDING_DECISION");
 
             GameStateSaveData data = ToSaveData(state);
             var envelope = new SaveEnvelope
@@ -426,6 +431,11 @@ namespace Commonspoly.Presentation
             if ((GamePhase)data.phase == GamePhase.GlobalCard &&
                 string.IsNullOrEmpty(data.currentGlobalCardId))
                 return Fail("SAVE_GLOBAL_CARD_MISSING", out error);
+            if ((GamePhase)data.phase == GamePhase.RoundTransition &&
+                (data.pendingDetentionRescue || data.pendingAgoraVote ||
+                 !string.IsNullOrEmpty(data.currentGlobalCardId) ||
+                 !string.IsNullOrEmpty(data.currentSituationCardId)))
+                return Fail("SAVE_ROUND_TRANSITION_HAS_PENDING_DECISION", out error);
             if (data.activeWeatherEvent != null &&
                 (!IsEnumValue<DynamicWeatherEventKind>((int)data.activeWeatherEvent.Kind) ||
                  !IsEnumValue<WeatherType>((int)data.activeWeatherEvent.WeatherType) ||
