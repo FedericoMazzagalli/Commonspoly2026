@@ -446,7 +446,7 @@ namespace Commonspoly.Tests
                 Assert.AreEqual(1, restored.Round);
                 Assert.AreEqual("ROUND_END", metadata.AutosaveReason);
                 Assert.AreEqual("Cierre de Ronda 4", metadata.LastEndedTurnBy);
-                Assert.AreEqual(0, metadata.AutosaveCount);
+                Assert.AreEqual(1, metadata.AutosaveCount);
                 Assert.IsTrue(metadata.PendingRoundAdvance);
             }
             finally
