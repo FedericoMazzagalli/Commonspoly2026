@@ -192,7 +192,7 @@ namespace Commonspoly.Presentation
             return JsonUtility.ToJson(envelope, false);
         }
 
-        public static bool TryDeserialize(string json, out GameState state, out string error)
+        public static bool TryDeserialize(string json, out GameState state, out string error, bool force = false)
         {
             state = null;
             error = null;
@@ -208,6 +208,11 @@ namespace Commonspoly.Presentation
                 if (envelope == null || envelope.schemaVersion != CurrentSchemaVersion)
                 {
                     error = "SAVE_SCHEMA_UNSUPPORTED";
+                    return false;
+                }
+                if (!force && !envelope.autoResumeOnReload)
+                {
+                    error = "SAVE_AUTO_RESUME_DISABLED";
                     return false;
                 }
                 if (envelope.state == null)
@@ -591,7 +596,7 @@ namespace Commonspoly.Presentation
             }
         }
 
-        public static bool TryLoad(out GameState state, out string error)
+        public static bool TryLoad(out GameState state, out string error, bool force = false)
         {
             state = null;
             error = null;
@@ -603,7 +608,7 @@ namespace Commonspoly.Presentation
                     return false;
                 }
                 return CommonspolyGameSaveCodec.TryDeserialize(
-                    PlayerPrefs.GetString(PlayerPrefsKey), out state, out error);
+                    PlayerPrefs.GetString(PlayerPrefsKey), out state, out error, force);
             }
             catch (Exception exception)
             {
