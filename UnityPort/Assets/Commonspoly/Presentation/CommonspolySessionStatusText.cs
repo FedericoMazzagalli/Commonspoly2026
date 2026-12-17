@@ -213,6 +213,12 @@ namespace Commonspoly.Presentation
             string fallbackTemplate;
             switch (messageKey)
             {
+                case "game.card.global.drawn":
+                    fallbackTemplate = "Carta global robada; pendiente de aplicar.";
+                    break;
+                case "game.card.situation.drawn":
+                    fallbackTemplate = "Carta de situación robada; pendiente de resolución.";
+                    break;
                 case "game.resource.commonized":
                     fallbackTemplate = "{0} transformó \"{1}\" en Bien Común por {2} Bienestar.{3}";
                     break;
