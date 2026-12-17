@@ -664,18 +664,18 @@ namespace Commonspoly.Presentation
 
         private void ResolveRescue(string rescuerId, string victimId)
         {
-            if (State != null && State.Phase == GamePhase.SpeculatorTurn &&
-                State.PendingDetentionRescue)
-                _pendingRoundAdvance = true;
             ApplyTurnFlow(_rules.ResolveDetentionRescue(State, rescuerId, victimId));
+            _pendingRoundAdvance = State != null &&
+                State.Phase == GamePhase.SpeculatorTurn && State.PendingDetentionRescue;
+            SaveLocalCheckpoint();
         }
 
         private void SkipRescue()
         {
-            if (State != null && State.Phase == GamePhase.SpeculatorTurn &&
-                State.PendingDetentionRescue)
-                _pendingRoundAdvance = true;
             ApplyTurnFlow(_rules.SkipDetentionRescue(State));
+            _pendingRoundAdvance = State != null &&
+                State.Phase == GamePhase.SpeculatorTurn && State.PendingDetentionRescue;
+            SaveLocalCheckpoint();
         }
 
         private void AdvanceTurn()
@@ -692,8 +692,8 @@ namespace Commonspoly.Presentation
                 return;
             }
             State = result.State;
-            if (State.Phase == GamePhase.SpeculatorTurn && State.PendingDetentionRescue)
-                _pendingRoundAdvance = true;
+            _pendingRoundAdvance = State.Phase == GamePhase.SpeculatorTurn &&
+                State.PendingDetentionRescue;
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
             SaveLocalCheckpoint(false, "TURN_END", endedTurnBy);
