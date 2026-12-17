@@ -692,6 +692,8 @@ namespace Commonspoly.Presentation
                 return;
             }
             State = result.State;
+            if (State.Phase == GamePhase.SpeculatorTurn && State.PendingDetentionRescue)
+                _pendingRoundAdvance = true;
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
             SaveLocalCheckpoint(false, "TURN_END", endedTurnBy);
@@ -705,8 +707,8 @@ namespace Commonspoly.Presentation
         private void FinishRound()
         {
             int completedRound = State == null ? 0 : State.Round;
-            ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
             _pendingRoundAdvance = false;
+            ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
             if (State != null && State.Phase != GamePhase.GameOver)
                 SaveLocalCheckpoint(false, "ROUND_END",
                     "Cierre de Ronda " + completedRound.ToString(CultureInfo.InvariantCulture));
