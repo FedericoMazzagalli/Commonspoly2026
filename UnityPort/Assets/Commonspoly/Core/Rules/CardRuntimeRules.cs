@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Randomness;
@@ -12,6 +13,7 @@ namespace Commonspoly.Core.Rules
         public string Message;
         public string MessageKey;
         public string[] MessageArguments;
+        public List<RuleMessage> AdditionalMessages = new List<RuleMessage>();
         public GameState State;
         public CardDefinition Card;
         public CardEffectResult Effect;
@@ -64,6 +66,7 @@ namespace Commonspoly.Core.Rules
                 Message = effect.Message,
                 MessageKey = effect.MessageKey,
                 MessageArguments = effect.MessageArguments,
+                AdditionalMessages = new List<RuleMessage>(effect.AdditionalMessages),
                 State = next,
                 Card = card,
                 Effect = effect
@@ -128,6 +131,7 @@ namespace Commonspoly.Core.Rules
                 Message = effect.Message,
                 MessageKey = effect.MessageKey,
                 MessageArguments = effect.MessageArguments,
+                AdditionalMessages = new List<RuleMessage>(effect.AdditionalMessages),
                 State = next,
                 Card = card,
                 Effect = effect
