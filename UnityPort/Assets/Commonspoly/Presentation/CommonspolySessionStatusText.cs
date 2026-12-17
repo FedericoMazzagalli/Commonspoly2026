@@ -121,6 +121,23 @@ namespace Commonspoly.Presentation
                     break;
                 }
 
+                case "game.weather.situation.favorable":
+                case "game.weather.situation.adverse.resilience":
+                case "game.weather.situation.adverse.mitigated":
+                {
+                    if (args.Length < 3) return string.Empty;
+                    var weatherName = LocalizeWeatherContext(args);
+                    if (string.IsNullOrWhiteSpace(weatherName)) return string.Empty;
+                    var fallback = notice.MessageKey == "game.weather.situation.favorable"
+                        ? "Clima óptimo ({0}): bonificación de éxito +1 recurso."
+                        : notice.MessageKey == "game.weather.situation.adverse.resilience"
+                            ? "Clima adverso ({0}): superado con resiliencia vecinal."
+                            : "Clima adverso ({0}): desafío superado con mitigación parcial.";
+                    template = CommonspolyLocalization.Get(notice.MessageKey, fallback);
+                    values = new object[] { weatherName };
+                    break;
+                }
+
                 case "game.weather.ended":
                 {
                     if (args.Length < 2) return string.Empty;
@@ -148,6 +165,27 @@ namespace Commonspoly.Presentation
             {
                 return string.Empty;
             }
+        }
+
+        private static string LocalizeWeatherContext(string[] arguments)
+        {
+            if (arguments == null || arguments.Length < 3) return string.Empty;
+
+            if (string.Equals(arguments[0], "event", StringComparison.OrdinalIgnoreCase))
+            {
+                DynamicWeatherEventKind kind;
+                if (!Enum.TryParse(arguments[1], true, out kind)) return string.Empty;
+                return CommonspolyEnvironmentalText.WeatherTitle(kind, arguments[2]);
+            }
+
+            if (string.Equals(arguments[0], "condition", StringComparison.OrdinalIgnoreCase))
+            {
+                WeatherType type;
+                if (!Enum.TryParse(arguments[1], true, out type)) return string.Empty;
+                return CommonspolyEnvironmentalText.WeatherConditionTitle(type);
+            }
+
+            return string.Empty;
         }
 
         public static string Localize(string messageKey, string[] messageArguments, string fallbackMessage)
