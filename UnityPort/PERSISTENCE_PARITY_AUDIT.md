@@ -125,3 +125,29 @@ The Unity port also cannot directly consume the original browser payload: its sc
 Introduce an explicit save context at the session boundary with a closed reason enum (CHECKPOINT, TURN_END, ROUND_END, GAME_OVER, MANUAL). Increment the lifecycle counter only for the three lifecycle reasons, preserve it across primary/backup recovery, and capture the ended-turn player ID at the actual turn transition. Derive pendingRoundAdvance from the domain phase rather than storing a second potentially contradictory flag. Add round-trip, migration-default, backup-recovery, and reason-transition tests before exposing these values in the main-menu metadata panel.
 
 This review is a source-level parity audit only. It does not claim that Unity compilation, Editor tests, or target-platform builds were executed.
+## Source-level metadata contract — verified against the original implementation
+
+The original implementation has now been inspected at the exact write boundary in src/utils/gameStorage.ts and at the autosave scheduling points in src/store/gameEngine.ts. This supersedes the earlier shorthand that described lastEndedTurnBy as a player ID: it is a display label/name in the source implementation, not a stable player identifier.
+
+| Field / behavior | Exact source contract | Unity port gap / constraint |
+|---|---|---|
+| autosaveReason | TURN_END, ROUND_END, GAME_OVER, MANUAL, CHECKPOINT. | Unity currently writes only implicit lifecycle checkpoints; explicit reason propagation is not implemented. |
+| autosaveCount | Increments only for TURN_END, ROUND_END, GAME_OVER; CHECKPOINT and MANUAL preserve the prior count. | Must be read from the prior valid envelope and carried forward across primary/backup recovery. |
+| lastEndedTurnBy | Set from endedTurnBy at the turn/ronda/game-over scheduling site; otherwise preserve the previous label. Source values include player display names and system labels such as Especuladores and Victoria Comunitaria. | Do not model this as a PlayerState ID. Use an opaque display label unless a separate stable ID is explicitly added. |
+| pendingRoundAdvance | Separate boolean from the engine ref; it is passed into storage independently of the visible phase. | It cannot safely be inferred solely from GamePhase.RoundTransition. The Unity rules/session need an explicit equivalent of the pending-advance latch or a proven one-to-one state mapping. |
+| compact snapshots | Source writes playerStats and tileOwnership snapshots in addition to the full state. | Unity has full player/tile records but no matching summary DTO; summaries should be derived from the authoritative state when needed, not treated as a second source of truth. |
+| size limits | Source bounds logs (600), speculator action logs (120), chat (40), and replay frames (MAX_REPLAY_FRAMES). | Unity currently persists speculator action logs but does not carry equivalent chat/replay payloads in GameState. A reduced-size retry requires explicit optional-data priorities and must not drop authoritative state. |
+
+### Verified autosave scheduling points
+
+Source scheduling sites in gameEngine.ts are: game-start CHECKPOINT (line 687), GAME_OVER at victory/round-20 closure (lines 822 and 869), TURN_END for speculators (line 2727), ROUND_END (line 2802), and TURN_END for a player turn (line 2986). A beforeunload safety write uses CHECKPOINT (gameStorage scheduling effect). These are semantic reasons, not synonyms for every file write.
+
+### Implementation guardrails
+
+1. Preserve the source reason enum and count semantics exactly; do not increment for pause, focus loss, quit, initial startup, or manual save.
+2. Preserve lastEndedTurnBy as a label for parity, and only set it at the same semantic transition as the source.
+3. Model pending round advance as an explicit latch if Unity requires it; do not conflate it with RoundTransition without proving equivalence in rules tests.
+4. Treat player/tile summaries as derived display metadata. The serialized GameState remains authoritative.
+5. If storage is full, never discard core GameState, deck/RNG state, unresolved choices, or the current authoritative card reference. Any compact retry may remove only optional presentation/history data that Unity actually owns.
+
+This is a source inspection and parity specification update, not an implementation claim. Unity compilation, NUnit execution, browser storage tests, and platform builds remain unrun.
