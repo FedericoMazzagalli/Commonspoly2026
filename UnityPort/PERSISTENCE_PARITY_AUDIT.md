@@ -177,3 +177,11 @@ A final comparison against the original scheduling sites corrected the display l
 - Game over: `Victoria Comunitaria` for victory; `Cierre de Ronda 20` for the round-limit result.
 
 A checkpoint with no new label preserves the last label, matching the source storage helper. The separate `pendingRoundAdvance` latch is true only while a speculator detention rescue is pending (`SpeculatorTurn && PendingDetentionRescue`) and is cleared as soon as rescue/skip resolves. Unity's subsequent `RoundTransition` is a separate state-machine step and is never used to fabricate the latch.
+
+### Recovery and transition verification — 2026-12-17
+
+A further source-level review of the Unity session confirms that `AdvanceTurn` records `TURN_END`, and when that transition reaches `RoundTransition`, `FinishRound` separately records `ROUND_END` after applying the round boundary. These are two distinct source-defined lifecycle events, not duplicate writes of the same event. `FinishRound` suppresses its `ROUND_END` write if the resulting state is `GameOver`; the terminal transition is instead recorded as `GAME_OVER` by the turn-flow handler. Rescue resolution and skip write ordinary `CHECKPOINT` saves and therefore do not increment the lifecycle counter.
+
+A regression test now covers migration of a legacy PlayerPrefs envelope containing non-default metadata (`ROUND_END`, label, count, and pending-round latch). It verifies that the metadata is returned from `TryLoad`, the persistent file is created, and the legacy key is removed after successful migration.
+
+Current validation remains source-level only. The new NUnit test has been added but has not been executed in Unity; compilation, Editor/NUnit execution, browser IndexedDB tests, and target-platform builds are still pending.
