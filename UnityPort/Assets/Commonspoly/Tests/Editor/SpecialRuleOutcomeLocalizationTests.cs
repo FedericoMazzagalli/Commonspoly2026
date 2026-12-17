@@ -553,9 +553,10 @@ namespace Commonspoly.Tests
             var state = NewState();
             state.WeatherMode = WeatherMode.Rain;
             var environment = state.Tiles.Where(t => t.GoodType == GoodType.Environment).ToList();
-            Assert.IsNotEmpty(environment);
+            Assert.GreaterOrEqual(environment.Count, 2);
+            foreach (var tile in environment) tile.State = GoodState.Private;
             environment[0].State = GoodState.Common;
-            if (environment.Count > 1) environment[1].State = GoodState.Common;
+            environment[1].State = GoodState.Common;
             var weather = WeatherRules.ResolveWeather(state);
 
             CommonspolyLocalization.SetLocale("es", false);
