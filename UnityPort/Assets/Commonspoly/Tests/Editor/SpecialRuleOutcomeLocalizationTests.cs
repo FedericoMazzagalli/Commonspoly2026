@@ -745,7 +745,22 @@ namespace Commonspoly.Tests
             CommonspolyLocalization.SetLocale("en", false);
             Assert.AreEqual("Neighborhood referendum participation",
                 CommonspolyReputationText.LocalizeReason(entry));
+
+            var agoraPlayer = NewState().Players[0];
+            ReputationRules.ApplyDelta(agoraPlayer, 1, "Sostuvo el Ágora esperando refuerzos", 2,
+                "reputation.reason.agora_stay", new string[0]);
+            ReputationRules.ApplyDelta(agoraPlayer, 3, "Insurrección colectiva en el Ágora Central", 3,
+                "reputation.reason.agora_insurrection", new string[0]);
+            Assert.AreEqual("Kept the Agora assembly going while waiting for reinforcements",
+                CommonspolyReputationText.LocalizeReason(agoraPlayer.ReputationHistory[0]));
+            Assert.AreEqual("Collective uprising in the Central Agora",
+                CommonspolyReputationText.LocalizeReason(agoraPlayer.ReputationHistory[1]));
+
             CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Sostuvo el Ágora esperando refuerzos",
+                CommonspolyReputationText.LocalizeReason(agoraPlayer.ReputationHistory[0]));
+            Assert.AreEqual("Insurrección colectiva en el Ágora Central",
+                CommonspolyReputationText.LocalizeReason(agoraPlayer.ReputationHistory[1]));
             Assert.AreEqual("Participación en referéndum barrial",
                 CommonspolyReputationText.LocalizeReason(entry));
 
