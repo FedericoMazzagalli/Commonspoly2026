@@ -63,6 +63,7 @@ namespace Commonspoly.Presentation
             if (savedState.Mode != GameMode.Solo && savedState.Mode != GameMode.LocalMultiplayer)
                 return Reject("RESUME_MODE_UNSUPPORTED", out rejection);
             if (savedState.Phase == GamePhase.Title || savedState.Phase == GamePhase.Setup ||
+                savedState.Phase == GamePhase.GameOver ||
                 !Enum.IsDefined(typeof(GamePhase), savedState.Phase))
                 return Reject("RESUME_PHASE_UNSUPPORTED", out rejection);
             if (!Enum.IsDefined(typeof(DifficultyLevel), savedState.Difficulty))
