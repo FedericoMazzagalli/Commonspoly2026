@@ -1,0 +1,571 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
+using UnityEngine;
+
+namespace Commonspoly.Presentation
+{
+    /// <summary>
+    /// Versioned local save codec. JsonUtility only sees DTOs whose fields are Unity-serializable;
+    /// nullable domain values are represented by an explicit presence flag plus a primitive value.
+    /// Card behavior is never serialized: stable card IDs are stored for catalog rehydration.
+    /// </summary>
+    public static class CommonspolyGameSaveCodec
+    {
+        public const int CurrentSchemaVersion = 1;
+
+        [Serializable]
+        private sealed class SaveEnvelope
+        {
+            public int schemaVersion;
+            public string savedAtUtc;
+            public bool autoResumeOnReload;
+            public GameStateSaveData state;
+        }
+
+        [Serializable]
+        private sealed class GameStateSaveData
+        {
+            public int phase;
+            public int mode;
+            public int round;
+            public int activePlayerIndex;
+            public bool hasCurrentDiceRoll;
+            public int currentDiceRoll;
+            public int difficulty;
+            public int ruleset;
+            public InitialDifficultyRolls setupRolls;
+            public PlayerSaveData[] players;
+            public SpeculatorState[] speculators;
+            public BoardTileSaveData[] tiles;
+            public int result;
+            public string resultDetails;
+            public string randomSeed;
+            public string randomState;
+            public string[] globalDeckIds;
+            public int globalDeckCursor;
+            public string currentGlobalCardId;
+            public string[] situationDeckIds;
+            public int situationDeckCursor;
+            public string currentSituationCardId;
+            public SpeculatorActionSaveData[] speculatorActionLogs;
+            public bool pendingDetentionRescue;
+            public bool pendingAgoraVote;
+            public CrisisSaveData activeCrisis;
+            public int turnsSinceLastCrisis;
+            public string lastCrisisId;
+            public DynamicWeatherEvent activeWeatherEvent;
+            public int turnsSinceLastWeatherEvent;
+            public bool hasLastWeatherKind;
+            public int lastWeatherKind;
+            public WeatherAdvancedConfig weatherAdvancedConfig;
+            public int weatherMode;
+            public double weatherIntensity;
+            public NeighborhoodDecisionState neighborhoodDecision;
+        }
+
+        [Serializable]
+        private sealed class PlayerSaveData
+        {
+            public string id;
+            public string name;
+            public string bio;
+            public string identityTag;
+            public bool hasCitizenship;
+            public string socialClass;
+            public string color;
+            public string accentColor;
+            public int care;
+            public int occupy;
+            public int share;
+            public int regenerate;
+            public string uniqueBonusId;
+            public string uniqueBonusTitle;
+            public string uniqueBonusShortLabel;
+            public string uniqueBonusDescription;
+            public bool hasUniqueBonusGoodType;
+            public int uniqueBonusGoodType;
+            public int wellness;
+            public int legitimacy;
+            public int position;
+            public bool isDetained;
+            public int detentionRoundsLeft;
+            public bool inAgora;
+            public int roundsInAgora;
+            public int controller;
+            public int neighborhoodReputation;
+            public ReputationEvent[] reputationHistory;
+        }
+
+        [Serializable]
+        private sealed class BoardTileSaveData
+        {
+            public int id;
+            public string code;
+            public string displayName;
+            public string description;
+            public int category;
+            public bool hasGoodType;
+            public int goodType;
+            public int state;
+            public bool hasExplicitState;
+            public int specialType;
+            public string transformedById;
+            public string transformedByName;
+            public bool hasTransformedAtRound;
+            public int transformedAtRound;
+            public string columnId;
+            public bool hasColumnIndex;
+            public int columnIndex;
+            public float x;
+            public float z;
+            public float width;
+            public float depth;
+            public float rotation;
+        }
+
+        [Serializable]
+        private sealed class SpeculatorActionSaveData
+        {
+            public string id;
+            public int round;
+            public int speculatorId;
+            public string speculatorName;
+            public string speculatorColor;
+            public int kind;
+            public int fromTileId;
+            public int toTileId;
+            public string tileName;
+            public int diceRoll;
+            public bool hasPreviousTileState;
+            public int previousTileState;
+            public bool hasNextTileState;
+            public int nextTileState;
+            public string targetPlayerName;
+            public bool hasDeltaPoints;
+            public int deltaPoints;
+            public bool hasDetentionRounds;
+            public int detentionRounds;
+            public string details;
+        }
+
+        [Serializable]
+        private sealed class CrisisSaveData
+        {
+            public string id;
+            public string title;
+            public string description;
+            public bool hasAffectedGoodType;
+            public int affectedGoodType;
+            public bool affectsAllGoods;
+            public int unlockCostDelta;
+            public int commonYieldDelta;
+            public int turnsRemaining;
+            public int totalTurns;
+            public int severity;
+            public int triggeredAtRound;
+        }
+
+        public static string Serialize(GameState state, bool autoResumeOnReload = true)
+        {
+            if (state == null) throw new ArgumentNullException(nameof(state));
+            GameStateSaveData data = ToSaveData(state);
+            var envelope = new SaveEnvelope
+            {
+                schemaVersion = CurrentSchemaVersion,
+                savedAtUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                autoResumeOnReload = autoResumeOnReload,
+                state = data
+            };
+            return JsonUtility.ToJson(envelope, false);
+        }
+
+        public static bool TryDeserialize(string json, out GameState state, out string error)
+        {
+            state = null;
+            error = null;
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                error = "SAVE_EMPTY";
+                return false;
+            }
+
+            try
+            {
+                SaveEnvelope envelope = JsonUtility.FromJson<SaveEnvelope>(json);
+                if (envelope == null || envelope.schemaVersion != CurrentSchemaVersion)
+                {
+                    error = "SAVE_SCHEMA_UNSUPPORTED";
+                    return false;
+                }
+                if (envelope.state == null)
+                {
+                    error = "SAVE_STATE_MISSING";
+                    return false;
+                }
+
+                GameState candidate;
+                if (!TryFromSaveData(envelope.state, out candidate, out error))
+                    return false;
+
+                RuleResult validation = new BasicGameRules().ValidateState(candidate);
+                if (!validation.Success)
+                {
+                    error = "SAVE_STATE_INVALID:" + validation.ErrorCode;
+                    return false;
+                }
+
+                state = candidate;
+                return true;
+            }
+            catch (Exception exception)
+            {
+                error = "SAVE_DECODE_FAILED:" + exception.GetType().Name;
+                return false;
+            }
+        }
+
+        private static GameStateSaveData ToSaveData(GameState state)
+        {
+            if (state.Players == null || state.Speculators == null || state.Tiles == null ||
+                state.GlobalDeckIds == null || state.SituationDeckIds == null ||
+                state.SpeculatorActionLogs == null)
+                throw new ArgumentException("Game state contains a missing required collection.", nameof(state));
+
+            return new GameStateSaveData
+            {
+                phase = (int)state.Phase,
+                mode = (int)state.Mode,
+                round = state.Round,
+                activePlayerIndex = state.ActivePlayerIndex,
+                hasCurrentDiceRoll = state.CurrentDiceRoll.HasValue,
+                currentDiceRoll = state.CurrentDiceRoll.GetValueOrDefault(),
+                difficulty = (int)state.Difficulty,
+                ruleset = (int)state.Ruleset,
+                setupRolls = state.SetupRolls == null ? null : state.SetupRolls.Clone(),
+                players = state.Players.Select(ToSaveData).ToArray(),
+                speculators = state.Speculators.Select(CloneSpeculator).ToArray(),
+                tiles = state.Tiles.Select(ToSaveData).ToArray(),
+                result = (int)state.Result,
+                resultDetails = state.ResultDetails,
+                randomSeed = state.RandomSeed.ToString(CultureInfo.InvariantCulture),
+                randomState = state.RandomState.ToString(CultureInfo.InvariantCulture),
+                globalDeckIds = state.GlobalDeckIds.ToArray(),
+                globalDeckCursor = state.GlobalDeckCursor,
+                currentGlobalCardId = state.CurrentGlobalCardId,
+                situationDeckIds = state.SituationDeckIds.ToArray(),
+                situationDeckCursor = state.SituationDeckCursor,
+                currentSituationCardId = state.CurrentSituationCardId,
+                speculatorActionLogs = state.SpeculatorActionLogs.Select(ToSaveData).ToArray(),
+                pendingDetentionRescue = state.PendingDetentionRescue,
+                pendingAgoraVote = state.PendingAgoraVote,
+                activeCrisis = state.ActiveCrisis == null ? null : ToSaveData(state.ActiveCrisis),
+                turnsSinceLastCrisis = state.TurnsSinceLastCrisis,
+                lastCrisisId = state.LastCrisisId,
+                activeWeatherEvent = state.ActiveWeatherEvent == null ? null : state.ActiveWeatherEvent.Clone(),
+                turnsSinceLastWeatherEvent = state.TurnsSinceLastWeatherEvent,
+                hasLastWeatherKind = state.LastWeatherKind.HasValue,
+                lastWeatherKind = state.LastWeatherKind.HasValue ? (int)state.LastWeatherKind.Value : 0,
+                weatherAdvancedConfig = state.WeatherAdvancedConfig == null ? null : state.WeatherAdvancedConfig.Clone(),
+                weatherMode = (int)state.WeatherMode,
+                weatherIntensity = state.WeatherIntensity,
+                neighborhoodDecision = state.NeighborhoodDecision == null ? null : state.NeighborhoodDecision.Clone()
+            };
+        }
+
+        private static PlayerSaveData ToSaveData(PlayerState player)
+        {
+            if (player == null) throw new ArgumentException("Game state contains a null player.");
+            return new PlayerSaveData
+            {
+                id = player.Id, name = player.Name, bio = player.Bio, identityTag = player.IdentityTag,
+                hasCitizenship = player.HasCitizenship, socialClass = player.SocialClass,
+                color = player.Color, accentColor = player.AccentColor,
+                care = player.Care, occupy = player.Occupy, share = player.Share, regenerate = player.Regenerate,
+                uniqueBonusId = player.UniqueBonusId, uniqueBonusTitle = player.UniqueBonusTitle,
+                uniqueBonusShortLabel = player.UniqueBonusShortLabel, uniqueBonusDescription = player.UniqueBonusDescription,
+                hasUniqueBonusGoodType = player.UniqueBonusGoodType.HasValue,
+                uniqueBonusGoodType = player.UniqueBonusGoodType.HasValue ? (int)player.UniqueBonusGoodType.Value : 0,
+                wellness = player.Wellness, legitimacy = player.Legitimacy, position = player.Position,
+                isDetained = player.IsDetained, detentionRoundsLeft = player.DetentionRoundsLeft,
+                inAgora = player.InAgora, roundsInAgora = player.RoundsInAgora,
+                controller = (int)player.Controller, neighborhoodReputation = player.NeighborhoodReputation,
+                reputationHistory = player.ReputationHistory == null ? new ReputationEvent[0] : player.ReputationHistory.ToArray()
+            };
+        }
+
+        private static BoardTileSaveData ToSaveData(BoardTile tile)
+        {
+            if (tile == null) throw new ArgumentException("Game state contains a null board tile.");
+            return new BoardTileSaveData
+            {
+                id = tile.Id, code = tile.Code, displayName = tile.DisplayName, description = tile.Description,
+                category = (int)tile.Category, hasGoodType = tile.GoodType.HasValue,
+                goodType = tile.GoodType.HasValue ? (int)tile.GoodType.Value : 0,
+                state = (int)tile.State, hasExplicitState = tile.HasExplicitState, specialType = (int)tile.SpecialType,
+                transformedById = tile.TransformedById, transformedByName = tile.TransformedByName,
+                hasTransformedAtRound = tile.TransformedAtRound.HasValue,
+                transformedAtRound = tile.TransformedAtRound.GetValueOrDefault(),
+                columnId = tile.ColumnId, hasColumnIndex = tile.ColumnIndex.HasValue,
+                columnIndex = tile.ColumnIndex.GetValueOrDefault(),
+                x = tile.X, z = tile.Z, width = tile.Width, depth = tile.Depth, rotation = tile.Rotation
+            };
+        }
+
+        private static SpeculatorActionSaveData ToSaveData(SpeculatorActionRecord action)
+        {
+            if (action == null) throw new ArgumentException("Game state contains a null speculator action.");
+            return new SpeculatorActionSaveData
+            {
+                id = action.Id, round = action.Round, speculatorId = action.SpeculatorId,
+                speculatorName = action.SpeculatorName, speculatorColor = action.SpeculatorColor,
+                kind = (int)action.Kind, fromTileId = action.FromTileId, toTileId = action.ToTileId,
+                tileName = action.TileName, diceRoll = action.DiceRoll,
+                hasPreviousTileState = action.PreviousTileState.HasValue,
+                previousTileState = action.PreviousTileState.HasValue ? (int)action.PreviousTileState.Value : 0,
+                hasNextTileState = action.NextTileState.HasValue,
+                nextTileState = action.NextTileState.HasValue ? (int)action.NextTileState.Value : 0,
+                targetPlayerName = action.TargetPlayerName,
+                hasDeltaPoints = action.DeltaPoints.HasValue, deltaPoints = action.DeltaPoints.GetValueOrDefault(),
+                hasDetentionRounds = action.DetentionRounds.HasValue, detentionRounds = action.DetentionRounds.GetValueOrDefault(),
+                details = action.Details
+            };
+        }
+
+        private static CrisisSaveData ToSaveData(UnexpectedCrisisEvent crisis)
+        {
+            return new CrisisSaveData
+            {
+                id = crisis.Id, title = crisis.Title, description = crisis.Description,
+                hasAffectedGoodType = crisis.AffectedGoodType.HasValue,
+                affectedGoodType = crisis.AffectedGoodType.HasValue ? (int)crisis.AffectedGoodType.Value : 0,
+                affectsAllGoods = crisis.AffectsAllGoods, unlockCostDelta = crisis.UnlockCostDelta,
+                commonYieldDelta = crisis.CommonYieldDelta, turnsRemaining = crisis.TurnsRemaining,
+                totalTurns = crisis.TotalTurns, severity = (int)crisis.Severity, triggeredAtRound = crisis.TriggeredAtRound
+            };
+        }
+
+        private static SpeculatorState CloneSpeculator(SpeculatorState source)
+        {
+            if (source == null) throw new ArgumentException("Game state contains a null speculator.");
+            return new SpeculatorState { Id = source.Id, Position = source.Position, Name = source.Name, Color = source.Color };
+        }
+
+        private static bool TryFromSaveData(GameStateSaveData data, out GameState state, out string error)
+        {
+            state = null;
+            error = null;
+            uint seed, randomState;
+            if (!TryParseUInt(data.randomSeed, out seed) || !TryParseUInt(data.randomState, out randomState))
+                return Fail("SAVE_RANDOM_STATE_INVALID", out error);
+            if (!IsEnumValue<GamePhase>(data.phase) || !IsEnumValue<GameMode>(data.mode) ||
+                !IsEnumValue<DifficultyLevel>(data.difficulty) || !IsEnumValue<RulesetMode>(data.ruleset) ||
+                !IsEnumValue<GameResult>(data.result) || !IsEnumValue<WeatherMode>(data.weatherMode))
+                return Fail("SAVE_ENUM_INVALID", out error);
+            if (data.setupRolls == null || data.players == null || data.players.Length < 2 ||
+                data.players.Length > 8 || data.speculators == null || data.speculators.Length > 3 ||
+                data.tiles == null || data.globalDeckIds == null || data.situationDeckIds == null ||
+                data.speculatorActionLogs == null)
+                return Fail("SAVE_COLLECTION_INVALID", out error);
+            if (data.round < 1 || data.round > 20 || data.activePlayerIndex < 0 ||
+                data.activePlayerIndex >= data.players.Length ||
+                data.globalDeckCursor < 0 || data.globalDeckCursor > data.globalDeckIds.Length ||
+                data.situationDeckCursor < 0 || data.situationDeckCursor > data.situationDeckIds.Length)
+                return Fail("SAVE_INDEX_INVALID", out error);
+            if (data.hasCurrentDiceRoll && (data.currentDiceRoll < 1 || data.currentDiceRoll > 6))
+                return Fail("SAVE_DICE_INVALID", out error);
+            if (data.hasLastWeatherKind && !IsEnumValue<DynamicWeatherEventKind>(data.lastWeatherKind))
+                return Fail("SAVE_WEATHER_KIND_INVALID", out error);
+
+            var players = data.players.Select(FromSaveData).ToArray();
+            if (players.Any(p => p == null))
+                return Fail("SAVE_PLAYER_INVALID", out error);
+            var tiles = data.tiles.Select(FromSaveData).ToArray();
+            if (tiles.Any(t => t == null))
+                return Fail("SAVE_TILE_INVALID", out error);
+            var actions = data.speculatorActionLogs.Select(FromSaveData).ToArray();
+            if (actions.Any(a => a == null))
+                return Fail("SAVE_ACTION_INVALID", out error);
+
+            var stateCandidate = new GameState
+            {
+                Phase = (GamePhase)data.phase, Mode = (GameMode)data.mode,
+                Round = data.round, ActivePlayerIndex = data.activePlayerIndex,
+                CurrentDiceRoll = data.hasCurrentDiceRoll ? (int?)data.currentDiceRoll : null,
+                Difficulty = (DifficultyLevel)data.difficulty, Ruleset = (RulesetMode)data.ruleset,
+                SetupRolls = data.setupRolls.Clone(), Players = players,
+                Speculators = data.speculators.Select(CloneSpeculator).ToList(),
+                Tiles = tiles, Result = (GameResult)data.result, ResultDetails = data.resultDetails,
+                RandomSeed = seed, RandomState = randomState,
+                GlobalDeckIds = data.globalDeckIds.ToList(), GlobalDeckCursor = data.globalDeckCursor,
+                CurrentGlobalCardId = data.currentGlobalCardId,
+                SituationDeckIds = data.situationDeckIds.ToList(), SituationDeckCursor = data.situationDeckCursor,
+                CurrentSituationCardId = data.currentSituationCardId,
+                SpeculatorActionLogs = actions.ToList(),
+                PendingDetentionRescue = data.pendingDetentionRescue, PendingAgoraVote = data.pendingAgoraVote,
+                ActiveCrisis = data.activeCrisis == null ? null : FromSaveData(data.activeCrisis),
+                TurnsSinceLastCrisis = data.turnsSinceLastCrisis, LastCrisisId = data.lastCrisisId,
+                ActiveWeatherEvent = data.activeWeatherEvent == null ? null : data.activeWeatherEvent.Clone(),
+                TurnsSinceLastWeatherEvent = data.turnsSinceLastWeatherEvent,
+                LastWeatherKind = data.hasLastWeatherKind ? (DynamicWeatherEventKind?)data.lastWeatherKind : null,
+                WeatherAdvancedConfig = data.weatherAdvancedConfig == null ? null : data.weatherAdvancedConfig.Clone(),
+                WeatherMode = (WeatherMode)data.weatherMode, WeatherIntensity = data.weatherIntensity,
+                NeighborhoodDecision = data.neighborhoodDecision == null ? null : data.neighborhoodDecision.Clone()
+            };
+
+            if (!stateCandidate.SetupRolls.Equals(data.setupRolls))
+            {
+                // InitialDifficultyRolls is a value container; the clone above is authoritative.
+            }
+            state = stateCandidate;
+            return true;
+        }
+
+        private static PlayerState FromSaveData(PlayerSaveData data)
+        {
+            if (data == null || !IsEnumValue<ControllerType>(data.controller) ||
+                (data.hasUniqueBonusGoodType && !IsEnumValue<GoodType>(data.uniqueBonusGoodType)))
+                return null;
+            return new PlayerState
+            {
+                Id = data.id, Name = data.name, Bio = data.bio, IdentityTag = data.identityTag,
+                HasCitizenship = data.hasCitizenship, SocialClass = data.socialClass,
+                Color = data.color, AccentColor = data.accentColor,
+                Care = data.care, Occupy = data.occupy, Share = data.share, Regenerate = data.regenerate,
+                UniqueBonusId = data.uniqueBonusId, UniqueBonusTitle = data.uniqueBonusTitle,
+                UniqueBonusShortLabel = data.uniqueBonusShortLabel, UniqueBonusDescription = data.uniqueBonusDescription,
+                UniqueBonusGoodType = data.hasUniqueBonusGoodType ? (GoodType?)data.uniqueBonusGoodType : null,
+                Wellness = data.wellness, Legitimacy = data.legitimacy, Position = data.position,
+                IsDetained = data.isDetained, DetentionRoundsLeft = data.detentionRoundsLeft,
+                InAgora = data.inAgora, RoundsInAgora = data.roundsInAgora,
+                Controller = (ControllerType)data.controller,
+                NeighborhoodReputation = data.neighborhoodReputation,
+                ReputationHistory = data.reputationHistory == null ? new System.Collections.Generic.List<ReputationEvent>() : data.reputationHistory.ToList()
+            };
+        }
+
+        private static BoardTile FromSaveData(BoardTileSaveData data)
+        {
+            if (data == null || !IsEnumValue<TileCategory>(data.category) ||
+                !IsEnumValue<GoodState>(data.state) || !IsEnumValue<SpecialTileType>(data.specialType) ||
+                (data.hasGoodType && !IsEnumValue<GoodType>(data.goodType)))
+                return null;
+            return new BoardTile
+            {
+                Id = data.id, Code = data.code, DisplayName = data.displayName, Description = data.description,
+                Category = (TileCategory)data.category,
+                GoodType = data.hasGoodType ? (GoodType?)data.goodType : null,
+                State = (GoodState)data.state, HasExplicitState = data.hasExplicitState,
+                SpecialType = (SpecialTileType)data.specialType,
+                TransformedById = data.transformedById, TransformedByName = data.transformedByName,
+                TransformedAtRound = data.hasTransformedAtRound ? (int?)data.transformedAtRound : null,
+                ColumnId = data.columnId, ColumnIndex = data.hasColumnIndex ? (int?)data.columnIndex : null,
+                X = data.x, Z = data.z, Width = data.width, Depth = data.depth, Rotation = data.rotation
+            };
+        }
+
+        private static SpeculatorActionRecord FromSaveData(SpeculatorActionSaveData data)
+        {
+            if (data == null || !IsEnumValue<SpeculatorActionKind>(data.kind) ||
+                (data.hasPreviousTileState && !IsEnumValue<GoodState>(data.previousTileState)) ||
+                (data.hasNextTileState && !IsEnumValue<GoodState>(data.nextTileState)))
+                return null;
+            return new SpeculatorActionRecord
+            {
+                Id = data.id, Round = data.round, SpeculatorId = data.speculatorId,
+                SpeculatorName = data.speculatorName, SpeculatorColor = data.speculatorColor,
+                Kind = (SpeculatorActionKind)data.kind, FromTileId = data.fromTileId, ToTileId = data.toTileId,
+                TileName = data.tileName, DiceRoll = data.diceRoll,
+                PreviousTileState = data.hasPreviousTileState ? (GoodState?)data.previousTileState : null,
+                NextTileState = data.hasNextTileState ? (GoodState?)data.nextTileState : null,
+                TargetPlayerName = data.targetPlayerName,
+                DeltaPoints = data.hasDeltaPoints ? (int?)data.deltaPoints : null,
+                DetentionRounds = data.hasDetentionRounds ? (int?)data.detentionRounds : null,
+                Details = data.details
+            };
+        }
+
+        private static UnexpectedCrisisEvent FromSaveData(CrisisSaveData data)
+        {
+            if (!IsEnumValue<CrisisSeverity>(data.severity) ||
+                (data.hasAffectedGoodType && !IsEnumValue<GoodType>(data.affectedGoodType)))
+                throw new ArgumentException("SAVE_CRISIS_ENUM_INVALID");
+            return new UnexpectedCrisisEvent
+            {
+                Id = data.id, Title = data.title, Description = data.description,
+                AffectedGoodType = data.hasAffectedGoodType ? (GoodType?)data.affectedGoodType : null,
+                AffectsAllGoods = data.affectsAllGoods, UnlockCostDelta = data.unlockCostDelta,
+                CommonYieldDelta = data.commonYieldDelta, TurnsRemaining = data.turnsRemaining,
+                TotalTurns = data.totalTurns, Severity = (CrisisSeverity)data.severity,
+                TriggeredAtRound = data.triggeredAtRound
+            };
+        }
+
+        private static bool TryParseUInt(string value, out uint result)
+        {
+            return uint.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out result);
+        }
+
+        private static bool IsEnumValue<T>(int value) where T : struct
+        {
+            return Enum.IsDefined(typeof(T), value);
+        }
+
+        private static bool Fail(string code, out string error)
+        {
+            error = code;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Small local slot stored with PlayerPrefs so the same API works on desktop,
+    /// Android and WebGL. Online matches must continue to use the server-authoritative room flow.
+    /// </summary>
+    public static class CommonspolyLocalSaveStore
+    {
+        public const string PlayerPrefsKey = "commonspoly_unity_saved_game_v1";
+
+        public static bool HasSave
+        {
+            get { return PlayerPrefs.HasKey(PlayerPrefsKey); }
+        }
+
+        public static bool TrySave(GameState state, out string error)
+        {
+            error = null;
+            try
+            {
+                string json = CommonspolyGameSaveCodec.Serialize(state);
+                PlayerPrefs.SetString(PlayerPrefsKey, json);
+                PlayerPrefs.Save();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                error = "SAVE_WRITE_FAILED:" + exception.GetType().Name;
+                return false;
+            }
+        }
+
+        public static bool TryLoad(out GameState state, out string error)
+        {
+            state = null;
+            error = null;
+            if (!PlayerPrefs.HasKey(PlayerPrefsKey))
+            {
+                error = "SAVE_NOT_FOUND";
+                return false;
+            }
+            return CommonspolyGameSaveCodec.TryDeserialize(PlayerPrefs.GetString(PlayerPrefsKey), out state, out error);
+        }
+
+        public static void Clear()
+        {
+            PlayerPrefs.DeleteKey(PlayerPrefsKey);
+            PlayerPrefs.Save();
+        }
+    }
+}
