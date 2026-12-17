@@ -25,6 +25,17 @@ namespace Commonspoly.Tests
             });
         }
 
+        private static GameState CreateRescuePendingState()
+        {
+            var state = CreateState();
+            state.Phase = GamePhase.SpeculatorTurn;
+            state.PendingDetentionRescue = true;
+            state.ActivePlayerIndex = 1;
+            state.Players[0].IsDetained = true;
+            state.Players[0].DetentionRoundsLeft = 2;
+            return state;
+        }
+
         [Test]
         public void JsonRoundTrip_PreservesPendingChoicesDecksAndDeterministicContinuation()
         {
@@ -428,14 +439,14 @@ namespace Commonspoly.Tests
             try
             {
                 string error;
-                var first = CreateState();
+                var first = CreateRescuePendingState();
                 Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
                     first, "ROUND_END", "Cierre de Ronda 4", true, out error), error);
 
                 var second = first.DeepClone();
                 second.Round = 5;
                 Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
-                    second, "CHECKPOINT", null, false, out error), error);
+                    second, "CHECKPOINT", null, true, out error), error);
 
                 System.IO.File.WriteAllText(
                     CommonspolyLocalSaveStore.PrimarySavePath, "{ corrupt");
@@ -501,6 +512,24 @@ namespace Commonspoly.Tests
                 Assert.AreEqual("ROUND_END", metadata.AutosaveReason);
                 Assert.AreEqual("Cierre de Ronda 1", metadata.LastEndedTurnBy);
                 Assert.AreEqual(1, metadata.AutosaveCount);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
+        public void LocalStore_RejectsPendingRoundAdvanceWhenStateHasNoPendingRescue()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                string error;
+                Assert.IsFalse(CommonspolyLocalSaveStore.TrySave(
+                    CreateState(), "CHECKPOINT", null, true, out error));
+                Assert.AreEqual("SAVE_PENDING_ROUND_ADVANCE_STATE_MISMATCH", error);
+                Assert.IsFalse(CommonspolyLocalSaveStore.HasSave);
             }
             finally
             {
@@ -632,12 +661,7 @@ namespace Commonspoly.Tests
             Assert.AreEqual(7, count);
             Assert.IsFalse(pendingRoundAdvance);
 
-            var rescueState = CreateState();
-            rescueState.Phase = GamePhase.SpeculatorTurn;
-            rescueState.PendingDetentionRescue = true;
-            rescueState.ActivePlayerIndex = 1;
-            rescueState.Players[0].IsDetained = true;
-            rescueState.Players[0].DetentionRoundsLeft = 2;
+            var rescueState = CreateRescuePendingState();
             string pendingJson = CommonspolyGameSaveCodec.Serialize(
                 rescueState, true, "CHECKPOINT", null, 7, true);
             Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
