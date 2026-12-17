@@ -526,7 +526,10 @@ namespace Commonspoly.Tests
         public void WeatherAlertUsesLocalizedTileNamesAndGoodCategories()
         {
             var state = NewState();
-            var tile = state.Tiles.First(t => t.Category == TileCategory.Resource);
+            CommonspolyLocalization.SetLocale("en", false);
+            var tile = state.Tiles.First(t => t.Category == TileCategory.Resource &&
+                !string.Equals(CommonspolyBoardText.Name(t), t.DisplayName,
+                    System.StringComparison.Ordinal));
             var weather = new DynamicWeatherEvent
             {
                 Id = "weather_localization_test",
