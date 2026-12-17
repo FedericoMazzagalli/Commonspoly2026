@@ -26,6 +26,90 @@ namespace Commonspoly.Tests
             });
         }
 
+        private static void ConfigureGoods(GameState state, GoodType type, int commonCount, int privateCount, TileCategory category = TileCategory.Resource)
+        {
+            foreach (var tile in state.Tiles)
+            {
+                tile.GoodType = null;
+                tile.State = GoodState.Private;
+            }
+
+            var selected = state.Tiles.Take(commonCount + privateCount).ToList();
+            for (var i = 0; i < selected.Count; i++)
+            {
+                selected[i].GoodType = type;
+                selected[i].Category = category;
+                selected[i].State = i < commonCount ? GoodState.Common : GoodState.Private;
+            }
+        }
+
+        private static void AssertGlobalOutcome(GameState state, string cardId, string expectedOutcome)
+        {
+            var effect = CardEffectEngine.ApplyGlobal(state, cardId);
+            Assert.IsTrue(effect.Applied, cardId);
+            Assert.AreEqual(expectedOutcome, effect.OutcomeKey, cardId);
+            Assert.AreEqual("game.card.effect." + cardId + "." + expectedOutcome, effect.MessageKey);
+            Assert.IsNotNull(effect.MessageArguments);
+            Assert.AreEqual(0, effect.AdditionalMessages.Count,
+                "Global card outcomes currently have no secondary notices; do not silently imply otherwise.");
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(
+                effect.MessageKey, effect.MessageArguments, effect.Message);
+            Assert.IsNotEmpty(rendered, cardId);
+            Assert.AreNotEqual(effect.Message, rendered,
+                "English must use the registered outcome template: " + effect.MessageKey);
+            StringAssert.DoesNotContain("game.card.effect.", rendered);
+        }
+
+        [Test]
+        public void GlobalCardConditionalOutcomesAreLocalizedForEverySuccessFailureAndSafetyBranch()
+        {
+            var state = NewState();
+            ConfigureGoods(state, GoodType.Environment, 3, 0);
+            AssertGlobalOutcome(state, "g_clima", "success");
+            ConfigureGoods(state, GoodType.Environment, 0, 3);
+            AssertGlobalOutcome(state, "g_clima", "fail");
+
+            ConfigureGoods(state, GoodType.Knowledge, 2, 0);
+            AssertGlobalOutcome(state, "g_ciencia_abierta", "success");
+            ConfigureGoods(state, GoodType.Knowledge, 0, 2);
+            AssertGlobalOutcome(state, "g_ciencia_abierta", "fail");
+
+            ConfigureGoods(state, GoodType.Resource, 6, 0);
+            AssertGlobalOutcome(state, "g_auditoria_deuda", "success");
+            ConfigureGoods(state, GoodType.Resource, 0, 6);
+            AssertGlobalOutcome(state, "g_auditoria_deuda", "fail");
+
+            foreach (var player in state.Players) player.Wellness = 4;
+            AssertGlobalOutcome(state, "g_agua_comun", "boosted");
+            foreach (var player in state.Players) player.Wellness = 5;
+            AssertGlobalOutcome(state, "g_agua_comun", "stable");
+
+            ConfigureGoods(state, GoodType.Urban, 2, 0);
+            AssertGlobalOutcome(state, "g_derecho_ciudad", "success");
+            ConfigureGoods(state, GoodType.Urban, 0, 2);
+            AssertGlobalOutcome(state, "g_derecho_ciudad", "fail");
+
+            ConfigureGoods(state, GoodType.Urban, 0, 2);
+            AssertGlobalOutcome(state, "g_turismo_depredador", "hit");
+            ConfigureGoods(state, GoodType.Urban, 1, 1);
+            AssertGlobalOutcome(state, "g_turismo_depredador", "safe");
+
+            foreach (var player in state.Players)
+            {
+                player.IsDetained = false;
+                player.Wellness = 2;
+            }
+            AssertGlobalOutcome(state, "g_fondo_resiliencia", "rescue");
+            foreach (var player in state.Players)
+            {
+                player.IsDetained = false;
+                player.Wellness = 4;
+            }
+            AssertGlobalOutcome(state, "g_fondo_resiliencia", "preventive");
+        }
+
         [Test]
         public void CardDrawStatusMessagesAreStructuredAndLocalizedInBothLocales()
         {
