@@ -618,6 +618,16 @@ namespace Commonspoly.Presentation
         public static bool TrySave(GameState state, out string error)
         {
             error = null;
+            if (state == null)
+            {
+                error = "SAVE_STATE_MISSING";
+                return false;
+            }
+            if (state.Mode == GameMode.OnlineMultiplayer)
+            {
+                error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
+                return false;
+            }
             try
             {
                 string json = CommonspolyGameSaveCodec.Serialize(state);
