@@ -404,3 +404,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - The global-card regression path now checks the complete draw-to-apply flow: the pending card is acknowledged, its stable card ID and structured outcome key/arguments are retained, and the match returns to the player-turn-ready phase.
 - The test renders the resulting status through the same session-status localization adapter used by the HUD in Spanish and English. Spanish retains the canonical rule message as its fallback; English must resolve the matching catalog template instead of exposing Spanish source text.
 - This is presentation and regression coverage only. Card selection, effect calculations, deck cursor, deterministic RNG state, and phase transitions are not modified. The Editor test is committed source coverage and still requires execution in Unity Editor.
+
+
+## Complete English card-face coverage
+
+- The card-presentation regression now iterates the live global and situation card catalogs rather than checking only representative IDs.
+- Every global card must provide English title and description; every situation card must provide English title, description, and impact text. The test also checks that the resolved English strings are non-empty and that catalog size matches the reviewed translation set (44 cards).
+- This protects the card reveal and decision panels from silently falling back to Spanish when new cards are added. It is a source-level Editor test; Unity Editor execution remains pending.
