@@ -754,5 +754,26 @@ namespace Commonspoly.Tests
                 CommonspolyReputationText.LocalizeReason(entry));
         }
 
+        [Test]
+        public void ReputationHistoryOverlayCatalogFormatsEntriesInBothLocales()
+        {
+            var keys = new[]
+            {
+                "hud.history.reputation.title",
+                "hud.history.reputation.empty",
+                "history.reputation.entry"
+            };
+            foreach (var locale in new[] { "es", "en" })
+            {
+                CommonspolyLocalization.SetLocale(locale, false);
+                foreach (var key in keys)
+                    Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(key, "__missing__"), locale + ": " + key);
+                var rendered = CommonspolyLocalization.Format("history.reputation.entry",
+                    "{0} · Round {1} · {2} reputation", "Player", 3, "+2");
+                StringAssert.Contains("Player", rendered);
+                StringAssert.Contains("+2", rendered);
+            }
+        }
+
     }
 }
