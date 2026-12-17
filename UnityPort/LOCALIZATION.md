@@ -397,3 +397,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - Spanish and English catalogs provide the corresponding pending-application / pending-resolution messages. Existing card effects continue to use their per-card outcome keys and invariant arguments.
 - The draw still consumes the same deterministic deck/RNG state and enters the same game phase; only presentation metadata is added.
 - Editor regression coverage verifies both draw flows and both locales. The tests have not yet been run in Unity Editor.
+
+
+## Global-card application and HUD outcome propagation
+
+- The global-card regression path now checks the complete draw-to-apply flow: the pending card is acknowledged, its stable card ID and structured outcome key/arguments are retained, and the match returns to the player-turn-ready phase.
+- The test renders the resulting status through the same session-status localization adapter used by the HUD in Spanish and English. Spanish retains the canonical rule message as its fallback; English must resolve the matching catalog template instead of exposing Spanish source text.
+- This is presentation and regression coverage only. Card selection, effect calculations, deck cursor, deterministic RNG state, and phase transitions are not modified. The Editor test is committed source coverage and still requires execution in Unity Editor.
