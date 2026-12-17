@@ -1,4 +1,6 @@
 using System.Linq;
+using System.Collections.Generic;
+using System.Reflection;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Randomness;
 using Commonspoly.Core.Rules;
@@ -334,6 +336,37 @@ namespace Commonspoly.Tests
             Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
             Assert.AreEqual(GamePhase.PlayerTurnReady, restored.Phase);
             Assert.IsNull(restored.CurrentDiceRoll);
+        }
+
+        [Test]
+        public void SessionRestore_ReconstructsPendingNeighborhoodVote()
+        {
+            var state = CreateState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayer.Position = 4;
+            state.NeighborhoodDecision = new NeighborhoodDecisionState
+            {
+                Id = "decision_resume",
+                TargetTileIds = new List<int> { 4 },
+                VotesCast = new List<string>()
+            };
+
+            var root = new UnityEngine.GameObject("CommonspolyLocalSaveRestoreTest");
+            try
+            {
+                var session = root.AddComponent<CommonspolyGameSession>();
+                var stateProperty = typeof(CommonspolyGameSession).GetProperty("State");
+                stateProperty.GetSetMethod(true).Invoke(session, new object[] { state });
+                var restore = typeof(CommonspolyGameSession).GetMethod(
+                    "RestorePendingChoiceFromState", BindingFlags.Instance | BindingFlags.NonPublic);
+                restore.Invoke(session, null);
+
+                Assert.AreEqual("NeighborhoodVote", session.PendingChoiceName);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         [Test]
