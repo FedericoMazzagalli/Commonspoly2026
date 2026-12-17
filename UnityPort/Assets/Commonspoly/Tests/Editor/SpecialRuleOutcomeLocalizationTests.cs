@@ -866,8 +866,20 @@ namespace Commonspoly.Tests
             var result = GameTurnCoordinator.ResolveSituationCard(state);
 
             Assert.IsTrue(result.Success, result.ErrorCode);
-            Assert.IsTrue(result.AdditionalMessages.Any(message =>
-                message.MessageKey == "game.weather.situation.favorable"));
+            var favorableNotice = result.AdditionalMessages.FirstOrDefault(message =>
+                message.MessageKey == "game.weather.situation.favorable");
+            Assert.IsNotNull(favorableNotice,
+                "The climate modifier notice must survive CardRuntimeRules and GameTurnCoordinator.");
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanishHudNotice = CommonspolySessionStatusText.LocalizeNotice(favorableNotice);
+            StringAssert.Contains("Clima óptimo", spanishHudNotice);
+            StringAssert.Contains("Día soleado", spanishHudNotice);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var englishHudNotice = CommonspolySessionStatusText.LocalizeNotice(favorableNotice);
+            StringAssert.Contains("Favorable weather", englishHudNotice);
+            StringAssert.Contains("Sunny day", englishHudNotice);
         }
 
         [Test]
