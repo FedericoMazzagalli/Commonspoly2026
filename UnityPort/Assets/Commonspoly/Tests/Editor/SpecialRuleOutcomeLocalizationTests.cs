@@ -1,4 +1,5 @@
 using System.Linq;
+using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
 using Commonspoly.Presentation;
@@ -490,5 +491,134 @@ namespace Commonspoly.Tests
             StringAssert.Contains("+2", englishWeather);
             StringAssert.Contains("-1", englishWeather);
         }
+
+        [Test]
+        public void WeatherConditionTitlesAndDescriptionsAreLocalizedForEveryType()
+        {
+            var expected = new[]
+            {
+                new { Type = WeatherType.Rain, Key = "rain", Es = "Lluvia", En = "Rain" },
+                new { Type = WeatherType.Snow, Key = "snow", Es = "Nieve", En = "Snow" },
+                new { Type = WeatherType.Sunny, Key = "sunny", Es = "Día soleado", En = "Sunny day" },
+                new { Type = WeatherType.Drought, Key = "drought", Es = "Sequía", En = "Drought" },
+                new { Type = WeatherType.Temperate, Key = "temperate", Es = "Brisa templada", En = "Mild breeze" }
+            };
+
+            foreach (var item in expected)
+            {
+                CommonspolyLocalization.SetLocale("es", false);
+                Assert.AreEqual(item.Es, CommonspolyEnvironmentalText.WeatherConditionTitle(item.Type));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(
+                    CommonspolyEnvironmentalText.WeatherConditionDescription(item.Type)));
+                Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(
+                    "weather.condition." + item.Key + ".description", "__missing__"));
+
+                CommonspolyLocalization.SetLocale("en", false);
+                Assert.AreEqual(item.En, CommonspolyEnvironmentalText.WeatherConditionTitle(item.Type));
+                Assert.IsFalse(string.IsNullOrWhiteSpace(
+                    CommonspolyEnvironmentalText.WeatherConditionDescription(item.Type)));
+                Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(
+                    "weather.condition." + item.Key + ".description", "__missing__"));
+            }
+        }
+
+        [Test]
+        public void WeatherAlertUsesLocalizedTileNamesAndGoodCategories()
+        {
+            var state = NewState();
+            var tile = state.Tiles.First(t => t.Category == TileCategory.Resource);
+            var weather = new DynamicWeatherEvent
+            {
+                Id = "weather_localization_test",
+                Kind = DynamicWeatherEventKind.Drought,
+                Title = "Sequía Prolongada",
+                AffectedTileIds = new System.Collections.Generic.List<int> { tile.Id },
+                AffectedTileNames = new System.Collections.Generic.List<string> { tile.DisplayName },
+                AffectedGoodTypes = new System.Collections.Generic.List<GoodType> { GoodType.Environment }
+            };
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var alert = CommonspolyEnvironmentalText.WeatherAlert(weather);
+            StringAssert.Contains("Prolonged Drought", alert);
+            StringAssert.Contains(CommonspolyBoardText.Name(tile), alert);
+            StringAssert.DoesNotContain(tile.DisplayName, alert);
+            StringAssert.Contains("environmental disruption", alert);
+        }
+
+        [Test]
+        public void SituationCardWeatherModifierProducesASecondaryStructuredNotice()
+        {
+            var favorableState = NewState();
+            favorableState.Ruleset = RulesetMode.Expanded;
+            favorableState.WeatherMode = WeatherMode.Sunny;
+            var favorablePlayer = favorableState.ActivePlayer;
+            favorablePlayer.Wellness = 7;
+            var favorableEffect = new CardEffectResult();
+
+            Assert.IsTrue(WeatherRules.ApplySituationCardClimateModifier(
+                favorableState, favorablePlayer, 6, favorablePlayer.Legitimacy,
+                favorableEffect, new Commonspoly.Core.Randomness.DeterministicRandom(21u)));
+            Assert.AreEqual(1, favorableEffect.AdditionalMessages.Count);
+            Assert.AreEqual("game.weather.situation.favorable",
+                favorableEffect.AdditionalMessages[0].MessageKey);
+            CollectionAssert.AreEqual(
+                new[] { "condition", "Sunny", "Día soleado" },
+                favorableEffect.AdditionalMessages[0].MessageArguments);
+
+            var adverseState = NewState();
+            adverseState.Ruleset = RulesetMode.Expanded;
+            adverseState.WeatherMode = WeatherMode.Snow;
+            var adverseEffect = new CardEffectResult();
+            WeatherRules.ApplySituationCardClimateModifier(
+                adverseState, adverseState.ActivePlayer, 0, adverseState.ActivePlayer.Legitimacy,
+                adverseEffect, new Commonspoly.Core.Randomness.DeterministicRandom(22u));
+            Assert.AreEqual(1, adverseEffect.AdditionalMessages.Count);
+            StringAssert.StartsWith("game.weather.situation.adverse.",
+                adverseEffect.AdditionalMessages[0].MessageKey);
+        }
+
+        [Test]
+        public void SituationCardWeatherNoticeSurvivesCardRuntimeAndTurnCoordinator()
+        {
+            var state = NewState();
+            state.Ruleset = RulesetMode.Expanded;
+            state.WeatherMode = WeatherMode.Sunny;
+            state.Phase = GamePhase.TileActionDecision;
+            state.CurrentSituationCardId = CardCatalog.SituationCards[0].Id;
+
+            var result = GameTurnCoordinator.ResolveSituationCard(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.IsTrue(result.AdditionalMessages.Any(message =>
+                message.MessageKey == "game.weather.situation.favorable"));
+        }
+
+        [Test]
+        public void SituationCardWeatherNoticesResolveConditionAndDynamicEventTitles()
+        {
+            var conditionNotice = new RuleMessage(
+                "game.weather.situation.favorable",
+                "condition", "Sunny", "Día soleado");
+            var eventNotice = new RuleMessage(
+                "game.weather.situation.adverse.resilience",
+                "event", "TorrentialRain", "Lluvia Torrencial");
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanishCondition = CommonspolySessionStatusText.LocalizeNotice(conditionNotice);
+            var spanishEvent = CommonspolySessionStatusText.LocalizeNotice(eventNotice);
+            StringAssert.Contains("Clima óptimo", spanishCondition);
+            StringAssert.Contains("Día soleado", spanishCondition);
+            StringAssert.Contains("Clima adverso", spanishEvent);
+            StringAssert.Contains("Lluvia Torrencial", spanishEvent);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var englishCondition = CommonspolySessionStatusText.LocalizeNotice(conditionNotice);
+            var englishEvent = CommonspolySessionStatusText.LocalizeNotice(eventNotice);
+            StringAssert.Contains("Favorable weather", englishCondition);
+            StringAssert.Contains("Sunny day", englishCondition);
+            StringAssert.Contains("Adverse weather", englishEvent);
+            StringAssert.Contains("Torrential Rain", englishEvent);
+        }
+
     }
 }
