@@ -804,6 +804,13 @@ namespace Commonspoly.Presentation
                 error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
                 return false;
             }
+            bool stateRequiresRoundAdvance =
+                state.Phase == GamePhase.SpeculatorTurn && state.PendingDetentionRescue;
+            if (pendingRoundAdvance != stateRequiresRoundAdvance)
+            {
+                error = "SAVE_PENDING_ROUND_ADVANCE_STATE_MISMATCH";
+                return false;
+            }
 
             try
             {
@@ -914,13 +921,21 @@ namespace Commonspoly.Presentation
                 }
 
                 // Verify the complete temporary file before replacing a known-good save.
+                string temporaryJson = File.ReadAllText(temporary, Encoding.UTF8);
                 GameState verified;
                 string verifyError;
+                string verifiedReason;
+                string verifiedEndedBy;
+                int verifiedCount;
+                bool verifiedPendingRoundAdvance;
                 if (!CommonspolyGameSaveCodec.TryDeserialize(
-                    File.ReadAllText(temporary, Encoding.UTF8), out verified, out verifyError, true) ||
-                    verified == null || verified.Mode == GameMode.OnlineMultiplayer)
+                        temporaryJson, out verified, out verifyError, true) ||
+                    verified == null || verified.Mode == GameMode.OnlineMultiplayer ||
+                    !CommonspolyGameSaveCodec.TryReadMetadata(
+                        temporaryJson, out verifiedReason, out verifiedEndedBy,
+                        out verifiedCount, out verifiedPendingRoundAdvance))
                 {
-                    error = "SAVE_TEMPORARY_VERIFY_FAILED:" + (verifyError ?? "INVALID_STATE");
+                    error = "SAVE_TEMPORARY_VERIFY_FAILED:" + (verifyError ?? "SAVE_METADATA_INVALID");
                     File.Delete(temporary);
                     return false;
                 }
@@ -1050,9 +1065,13 @@ namespace Commonspoly.Presentation
                         string legacyEndedBy;
                         int legacyCount;
                         bool legacyPendingRoundAdvance;
-                        CommonspolyGameSaveCodec.TryReadMetadata(
+                        if (!CommonspolyGameSaveCodec.TryReadMetadata(
                             legacyJson, out legacyReason, out legacyEndedBy,
-                            out legacyCount, out legacyPendingRoundAdvance);
+                            out legacyCount, out legacyPendingRoundAdvance))
+                        {
+                            error = "SAVE_METADATA_INVALID";
+                            return false;
+                        }
                         metadata = new CommonspolySaveMetadata
                         {
                             AutosaveReason = legacyReason,
