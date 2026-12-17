@@ -56,6 +56,40 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void GlobalCardApplicationPreservesStructuredOutcomeAndLocalizesThroughTheHud()
+        {
+            var drawn = CardRuntimeRules.DrawGlobalCard(NewState());
+            Assert.IsTrue(drawn.Success, drawn.ErrorCode);
+            Assert.IsNotNull(drawn.Card);
+            Assert.AreEqual(GamePhase.GlobalCard, drawn.State.Phase);
+
+            var applied = CardRuntimeRules.AcknowledgeGlobalCard(drawn.State);
+            Assert.IsTrue(applied.Success, applied.ErrorCode);
+            Assert.IsNotNull(applied.Effect);
+            Assert.AreEqual(drawn.Card.Id, applied.Card.Id);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, applied.State.Phase);
+            Assert.IsNull(applied.State.CurrentGlobalCardId);
+            Assert.AreEqual(
+                "game.card.effect." + applied.Card.Id + "." + applied.Effect.OutcomeKey,
+                applied.MessageKey);
+            CollectionAssert.AreEqual(applied.Effect.MessageArguments, applied.MessageArguments);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanish = CommonspolySessionStatusText.Localize(
+                applied.MessageKey, applied.MessageArguments, applied.Message);
+            Assert.AreEqual(applied.Message, spanish,
+                "Spanish keeps the canonical card-effect wording as its fallback.");
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var english = CommonspolySessionStatusText.Localize(
+                applied.MessageKey, applied.MessageArguments, applied.Message);
+            Assert.IsNotEmpty(english);
+            Assert.AreNotEqual(applied.Message, english,
+                "English must render the catalog template, not leak the Spanish fallback.");
+            StringAssert.DoesNotContain("game.card.effect.", english);
+        }
+
+        [Test]
         public void ResistanceFundCardReportsTheActualWellbeingCost()
         {
             var state = NewState();
