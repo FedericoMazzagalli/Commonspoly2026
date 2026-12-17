@@ -8,7 +8,7 @@ Reference implementation: `src/utils/gameStorage.ts` and `src/store/gameEngine.t
 
 The TypeScript game has a local, versioned save/load implementation. The Unity port now has an initial local persistence implementation in `CommonspolyLocalSaveStore.cs`. The versioned DTO codec stores the full `GameState` with explicit presence flags for nullable fields; the session resumes matching non-online modes and checkpoints after state refreshes, application pause, and application quit. The network snapshot remains separate and is not used as a substitute for a complete local save.
 
-This document records the parity contract before implementing a codec. It does not claim that local persistence is implemented.
+This document records the parity contract, the currently published implementation, and the remaining validation work.
 
 ## Original implementation contract
 
@@ -42,13 +42,13 @@ The domain objects are marked serializable and `GameState.DeepClone()` copies th
 
 ## Gaps and implementation constraints
 
-1. **Initial local save/load is implemented, but still needs runtime validation.** `CommonspolyGameSession.Start()` attempts to restore a saved Solo or LocalMultiplayer session when the saved mode matches the configured mode. Online sessions bypass local persistence.
+1. **Local save/load is implemented as a first slice, but still needs runtime validation.** `CommonspolyGameSession.Start()` attempts to restore a saved Solo or LocalMultiplayer session when the saved mode matches the configured mode. Online sessions bypass local persistence.
 2. **Do not use the multiplayer snapshot as a save file.** `CommonspolySnapshotMapper` intentionally emits a compact room document and clamps/omits local state. It does not carry the deterministic RNG state, full deck contents/cursors, setup rolls, complete player identity/history, all tile metadata, or every pending decision payload.
 3. **Pending UI choices need an explicit contract.** `CommonspolyGameSession` has a private `PendingChoice` and a temporary tragedy-selection set. Some decisions are represented in `GameState`, but presentation-only pending choice/selection is not automatically part of the domain snapshot. Persist only choices that are required to resume a rules decision; reconstruct purely visual state.
 4. **Card IDs must be rehydrated.** Persist stable IDs, then resolve against the installed official catalogs. Never serialize delegates or trust arbitrary executable content from a save.
 5. **Preserve deterministic continuation.** A Unity save must retain `RandomSeed`, `RandomState`, both deck ID arrays, and both cursors. A round-trip must produce the same next random values and card draws as the uninterrupted state.
 6. **Version and validate the format.** Add a schema version, reject malformed/incompatible payloads without partially mutating the active game, and define explicit migration behavior. Do not silently clamp corrupted game state into a different valid-looking match.
-7. **Choose the serializer deliberately.** Unity's built-in `JsonUtility` does not faithfully represent nullable value types and dictionaries used by the domain. Do not serialize `GameState` directly with it and claim a lossless round-trip. The implementation must use explicit DTO fields for nullable values and map them back, or adopt a verified serializer available in the project's package manifest.
+7. **Choose the serializer deliberately.** Unity's built-in `JsonUtility` does not faithfully represent nullable value types and dictionaries used by the domain. The current codec uses explicit DTO fields and presence flags for nullable values; any future domain fields must be added to the DTO and round-trip tests.
 8. **Keep local and online recovery distinct.** Online rooms must resume from the authoritative server snapshot/transaction flow. A local save must not override a newer authoritative multiplayer state.
 
 ## Required round-trip coverage before calling persistence complete
@@ -78,11 +78,18 @@ The first persistence slice is now published:
 
 Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, active-card catalog references, exact deck integrity, pending rescue and round-transition phases, unsupported schema rejection, invalid positions, auto-resume policy, transient-phase normalization, online-save rejection, pending neighborhood-vote reconstruction, invalid situation-card state, inconsistent round boundaries, file backup recovery, legacy PlayerPrefs migration, large-file writes, and file save/load/clear.
 
+## Platform storage references
+
+- Unity 6 `Application.persistentDataPath`: https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Application-persistentDataPath.html
+- Unity 6 `PlayerPrefs` platform storage and Web limit: https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PlayerPrefs.html
+- Unity WebGL persistent filesystem synchronization with `FS.syncfs(false, ...)`: https://docs.unity3d.com/6000.0/Documentation/Manual/webgl-debugging.html
+- Unity WebGL JavaScript plug-ins and `.jslib` functions: https://docs.unity3d.com/6000.0/Documentation/Manual/webgl-interactingwithbrowserscripting.html
+
 ## Remaining limitations
 
 - Schema version 1 is a new Unity format. There is no migration from the browser game's TypeScript LocalStorage payload; those schemas are not binary- or field-compatible.
 - The initial UI does not yet expose save-slot management or a user-facing autosave metadata panel. The service supports forced manual restore when a future resume UI is added.
 - The file backend avoids the 1 MB PlayerPrefs value limit on WebGL. WebGL still depends on browser IndexedDB quotas and user storage settings, so real browser quota tests remain necessary. Unity's WebGL filesystem writes are asynchronous; a `.jslib` bridge calls `FS.syncfs(false, ...)` and reports the result to the session. `Application.persistentDataPath` maps to IndexedDB-backed storage on WebGL and to the app's persistent files directory on Android/desktop.
 - The Web platform does not support `OnApplicationQuit`. The session also requests IDBFS synchronization at startup, on focus loss, and on pause; browser-close recovery still needs hands-on WebGL validation.
-- Local PlayerPrefs saves are not cloud backups. Online matches must recover from their authoritative room service.
+- Local file saves are not cloud backups. Online matches must recover from their authoritative room service.
 - The codec and Editor tests have not yet been executed by Unity in this environment. No Unity compilation or test pass is claimed. The current GitHub repository has no Unity-specific Actions workflow that can validate this assembly.
