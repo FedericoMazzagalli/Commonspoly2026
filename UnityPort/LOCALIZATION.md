@@ -326,4 +326,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - Built-in Spanish and English strings cover the four lifecycle notices. Other locale packs can override the same keys without changing event IDs or mechanics.
 - Editor regression cases cover crisis/weather expiry, simultaneous lifecycle changes through the turn coordinator, catalog coverage and Spanish/English presentation. These are committed source tests, not executed Unity test results.
 - This migration does not change crisis/weather probability, cooldown, event selection, duration, severity, affected tiles, numerical modifiers, turn order or deterministic random-state progression.
+## Weather condition and situation-card climate presentation
+
+- The five baseline weather conditions (rain, snow, sunny, drought and temperate) now have localized titles and descriptions in the presentation layer. The HUD uses the localized title for the atmosphere summary and exposes the full ecological balance and condition description as its tooltip.
+- Generic weather balance text uses localized templates with the common-environmental-goods count and total. Crisis and dynamic-event titles/descriptions continue to use their stable crisis IDs or weather kinds.
+- Weather alerts now resolve affected tile IDs through `CommonspolyBoardText` and affected good categories through the locale catalog. The 3D event reveal, tile highlights and active-event plaque use localized labels, affected-target names and lifecycle templates rather than concatenating the Spanish source names.
+- Situation-card climate modifiers now emit secondary structured notices for favorable weather, resilience and partial mitigation. These notices travel through `CardEffectResult`, `CardRuntimeRules`, `GameTurnCoordinator` and the session into the HUD, alongside the base card outcome.
+- The legacy Spanish `Message` suffix remains for older consumers; the current HUD uses the new localized notice to avoid silently omitting the climate explanation when the card's main outcome is rendered from its structured key.
+- Editor regression tests cover the five weather conditions, localized tile names in weather alerts, structured card climate notices and propagation through the coordinator. These tests are committed source coverage only and have not yet been executed in Unity Editor.
+- The weather classification, situation-card bonus/mitigation logic and random draw count are unchanged by this presentation migration.
 
