@@ -151,3 +151,18 @@ Source scheduling sites in gameEngine.ts are: game-start CHECKPOINT (line 687), 
 5. If storage is full, never discard core GameState, deck/RNG state, unresolved choices, or the current authoritative card reference. Any compact retry may remove only optional presentation/history data that Unity actually owns.
 
 This is a source inspection and parity specification update, not an implementation claim. Unity compilation, NUnit execution, browser storage tests, and platform builds remain unrun.
+
+## Implementation update — 2026-12-17
+
+The first metadata integration slice is now present on `unity-port-foundation` (source-level review only; Unity/NUnit remain unexecuted):
+
+- The version-1 save envelope now has additive fields `autosaveReason`, `lastEndedTurnBy`, `autosaveCount`, and `pendingRoundAdvance`. Older version-1 saves remain readable because absent fields default to CHECKPOINT / null / zero / false.
+- The session supplies CHECKPOINT for lifecycle writes and explicit TURN_END, ROUND_END, and GAME_OVER at the corresponding transition boundaries. The counter increments only for the three lifecycle reasons.
+- A checkpoint with no new ended-turn label preserves the prior label. The label remains display text, not a player ID.
+- `TryLoad` now has a metadata-returning overload. Metadata is parsed only after full state validation and follows whichever slot (primary or backup) actually restored. Legacy PlayerPrefs migration also returns the envelope metadata.
+- The session persists the separate pending-round latch. Its verified Unity equivalent is the speculator detention-rescue interruption: it is true while `Phase == SpeculatorTurn` and `PendingDetentionRescue` are both true, then cleared when rescue/skip resolves. It is not inferred from `RoundTransition`; that phase independently drives the Unity round-completion recovery path.
+- Editor tests were added for metadata defaults/round-trip, reason-specific count semantics, checkpoint label preservation, pending-latch metadata, and backup metadata recovery.
+
+The metadata-returning load path validates the complete serialized GameState before trusting metadata. If primary is corrupt, the restored metadata comes from the valid backup; a checkpoint cannot inherit metadata from a corrupt slot.
+
+Remaining work: verify all source scheduling sites and labels (including distinct victory/system labels), inspect duplicate transition writes, add failure-path tests for invalid primary plus valid backup and legacy metadata migration, and run the Unity Editor/NUnit suite plus platform runtime checks. No compile, NUnit, WebGL browser, or platform build result is claimed.
