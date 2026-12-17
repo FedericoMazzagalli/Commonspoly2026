@@ -43,6 +43,8 @@ namespace Commonspoly.Core.Rules
             {
                 Success = true,
                 Message = "Carta global robada; pendiente de aplicar.",
+                MessageKey = "game.card.global.drawn",
+                MessageArguments = new string[0],
                 State = next,
                 Card = draw.Card
             };
@@ -92,6 +94,8 @@ namespace Commonspoly.Core.Rules
             {
                 Success = true,
                 Message = "Carta de situación robada; pendiente de resolución.",
+                MessageKey = "game.card.situation.drawn",
+                MessageArguments = new string[0],
                 State = next,
                 Card = draw.Card
             };
