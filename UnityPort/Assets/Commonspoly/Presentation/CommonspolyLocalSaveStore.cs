@@ -192,6 +192,12 @@ namespace Commonspoly.Presentation
                     !CardCatalog.SituationCards.Any(card => card.Id == state.CurrentSituationCardId)) ||
                 (state.Phase == GamePhase.GlobalCard && string.IsNullOrEmpty(state.CurrentGlobalCardId)))
                 throw new InvalidOperationException("SAVE_CARD_REFERENCE_INVALID");
+            if (state.Phase == GamePhase.TileActionDecision && state.ActivePlayer != null &&
+                state.Tiles != null &&
+                state.Tiles.Any(tile => tile != null &&
+                    tile.Id == state.ActivePlayer.Position && tile.Category == TileCategory.Situation) &&
+                string.IsNullOrEmpty(state.CurrentSituationCardId))
+                throw new InvalidOperationException("SAVE_SITUATION_CARD_MISSING");
 
             GameStateSaveData data = ToSaveData(state);
             var envelope = new SaveEnvelope
