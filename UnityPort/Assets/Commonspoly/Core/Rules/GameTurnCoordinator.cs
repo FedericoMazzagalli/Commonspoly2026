@@ -117,7 +117,7 @@ namespace Commonspoly.Core.Rules
                 if (!advanced.Success)
                     return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
                 return FromState(advanced.State, landing.Message, null, landing,
-                    landing.MessageKey, landing.MessageArguments, advanced.AdditionalMessages);
+                    landing.MessageKey, landing.MessageArguments, CollectAdvanceNotices(advanced));
             }
 
             return new TurnFlowResult
