@@ -183,11 +183,9 @@ namespace Commonspoly.Presentation
                 state.WeatherIntensity < 0.0 || state.WeatherIntensity > 1.0)
                 throw new InvalidOperationException("SAVE_WEATHER_INTENSITY_INVALID");
             if (state.GlobalDeckIds == null ||
-                state.GlobalDeckIds.Any(id => string.IsNullOrWhiteSpace(id) ||
-                    !CardCatalog.GlobalCards.Any(card => card.Id == id)) ||
+                !IsCompleteDeck(state.GlobalDeckIds, CardCatalog.GlobalCards) ||
                 state.SituationDeckIds == null ||
-                state.SituationDeckIds.Any(id => string.IsNullOrWhiteSpace(id) ||
-                    !CardCatalog.SituationCards.Any(card => card.Id == id)) ||
+                !IsCompleteDeck(state.SituationDeckIds, CardCatalog.SituationCards) ||
                 (!string.IsNullOrEmpty(state.CurrentGlobalCardId) &&
                     !CardCatalog.GlobalCards.Any(card => card.Id == state.CurrentGlobalCardId)) ||
                 (!string.IsNullOrEmpty(state.CurrentSituationCardId) &&
@@ -410,12 +408,9 @@ namespace Commonspoly.Presentation
             if (double.IsNaN(data.weatherIntensity) || double.IsInfinity(data.weatherIntensity) ||
                 data.weatherIntensity < 0.0 || data.weatherIntensity > 1.0)
                 return Fail("SAVE_WEATHER_INTENSITY_INVALID", out error);
-            if (data.globalDeckIds.Any(string.IsNullOrWhiteSpace) ||
-                data.situationDeckIds.Any(string.IsNullOrWhiteSpace))
-                return Fail("SAVE_CARD_ID_INVALID", out error);
-            if (data.globalDeckIds.Any(id => !CardCatalog.GlobalCards.Any(card => card.Id == id)) ||
-                data.situationDeckIds.Any(id => !CardCatalog.SituationCards.Any(card => card.Id == id)))
-                return Fail("SAVE_DECK_CARD_UNKNOWN", out error);
+            if (!IsCompleteDeck(data.globalDeckIds, CardCatalog.GlobalCards) ||
+                !IsCompleteDeck(data.situationDeckIds, CardCatalog.SituationCards))
+                return Fail("SAVE_DECK_CARD_INVALID", out error);
             if (!string.IsNullOrEmpty(data.currentGlobalCardId) &&
                 !CardCatalog.GlobalCards.Any(card => card.Id == data.currentGlobalCardId))
                 return Fail("SAVE_GLOBAL_CARD_UNKNOWN", out error);
@@ -591,6 +586,20 @@ namespace Commonspoly.Presentation
                 TotalTurns = data.totalTurns, Severity = (CrisisSeverity)data.severity,
                 TriggeredAtRound = data.triggeredAtRound
             };
+        }
+
+        private static bool IsCompleteDeck(
+            IList<string> savedIds, IList<CardDefinition> catalog)
+        {
+            if (savedIds == null || catalog == null || savedIds.Count != catalog.Count)
+                return false;
+            var expected = new HashSet<string>(
+                catalog.Where(card => card != null && !string.IsNullOrWhiteSpace(card.Id))
+                    .Select(card => card.Id), StringComparer.Ordinal);
+            if (expected.Count != catalog.Count || savedIds.Any(string.IsNullOrWhiteSpace))
+                return false;
+            var actual = new HashSet<string>(savedIds, StringComparer.Ordinal);
+            return actual.Count == savedIds.Count && expected.SetEquals(actual);
         }
 
         private static bool TryParseUInt(string value, out uint result)
