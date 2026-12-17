@@ -671,5 +671,67 @@ namespace Commonspoly.Tests
             StringAssert.Contains("Torrential Rain", englishEvent);
         }
 
+        [Test]
+        public void NeighborhoodVoteValidationFailuresCarryLocalizedStableKeys()
+        {
+            var noGame = NeighborhoodDecisionRules.CastCurrentPlayerVote(null);
+            Assert.AreEqual("STATE_NULL", noGame.ErrorCode);
+            Assert.AreEqual("session.status.no_game", noGame.MessageKey);
+
+            var noDecisionState = NewState();
+            var noDecision = NeighborhoodDecisionRules.CastCurrentPlayerVote(noDecisionState);
+            Assert.AreEqual("NO_DECISION", noDecision.ErrorCode);
+            Assert.AreEqual("session.status.no_referendum", noDecision.MessageKey);
+
+            var wrongStationState = NeighborhoodDecisionRules.Create(NewState());
+            var nonPollingTile = wrongStationState.Tiles.First(tile =>
+                !wrongStationState.NeighborhoodDecision.TargetTileIds.Contains(tile.Id));
+            wrongStationState.ActivePlayer.Position = nonPollingTile.Id;
+            var wrongStation = NeighborhoodDecisionRules.CastCurrentPlayerVote(wrongStationState);
+            Assert.AreEqual("NOT_AT_POLLING_STATION", wrongStation.ErrorCode);
+            Assert.AreEqual("session.status.not_at_polling_station", wrongStation.MessageKey);
+
+            var duplicateVoteState = NeighborhoodDecisionRules.Create(NewState());
+            var voter = duplicateVoteState.ActivePlayer;
+            voter.Position = duplicateVoteState.NeighborhoodDecision.TargetTileIds[0];
+            duplicateVoteState.NeighborhoodDecision.VotesCast.Add(voter.Id);
+            var duplicateVote = NeighborhoodDecisionRules.CastCurrentPlayerVote(duplicateVoteState);
+            Assert.AreEqual("ALREADY_VOTED", duplicateVote.ErrorCode);
+            Assert.AreEqual("session.status.already_voted", duplicateVote.MessageKey);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            StringAssert.Contains("No game is loaded.", CommonspolySessionStatusText.Localize(
+                noGame.MessageKey, noGame.MessageArguments, noGame.Message));
+            StringAssert.Contains("There is no active neighborhood referendum.",
+                CommonspolySessionStatusText.Localize(
+                    noDecision.MessageKey, noDecision.MessageArguments, noDecision.Message));
+            StringAssert.Contains("polling-station tile",
+                CommonspolySessionStatusText.Localize(
+                    wrongStation.MessageKey, wrongStation.MessageArguments, wrongStation.Message));
+            StringAssert.Contains("has already voted",
+                CommonspolySessionStatusText.Localize(
+                    duplicateVote.MessageKey, duplicateVote.MessageArguments, duplicateVote.Message));
+        }
+
+        [Test]
+        public void NeighborhoodReferendumLifecycleStatusesLocalizeWithoutSpanishTextParsing()
+        {
+            var pollingFallback = "Llegaste a una urna vecinal. Tu reputación determina el peso de tu voto.";
+            var referendumFallback =
+                "Referéndum vecinal convocado. Las urnas habilitadas son las casillas 4, 14, 24 y 31.";
+
+            CommonspolyLocalization.SetLocale("es", false);
+            StringAssert.Contains("urna vecinal", CommonspolySessionStatusText.Localize(
+                "session.status.polling_station", null, pollingFallback));
+            StringAssert.Contains("Referéndum vecinal convocado", CommonspolySessionStatusText.Localize(
+                "session.status.referendum_created", null, referendumFallback));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            StringAssert.Contains("polling station", CommonspolySessionStatusText.Localize(
+                "session.status.polling_station", null, pollingFallback));
+            StringAssert.Contains("Neighborhood referendum called", CommonspolySessionStatusText.Localize(
+                "session.status.referendum_created", null, referendumFallback));
+        }
+
     }
 }
