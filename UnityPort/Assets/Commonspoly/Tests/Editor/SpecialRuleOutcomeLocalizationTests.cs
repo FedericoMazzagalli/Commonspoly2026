@@ -30,12 +30,17 @@ namespace Commonspoly.Tests
         public void CardDrawStatusMessagesAreStructuredAndLocalizedInBothLocales()
         {
             var global = CardRuntimeRules.DrawGlobalCard(NewState());
-            var situation = CardRuntimeRules.DrawSituationCard(NewState());
+            var situationState = NewState();
+            var situationTile = situationState.Tiles.First(tile => tile.Category == TileCategory.Situation);
+            situationState.ActivePlayer.Position = situationTile.Id;
+            situationState.Phase = GamePhase.TileActionDecision;
+            var situation = GameTurnCoordinator.ResolvePlayerLanding(situationState);
 
             Assert.IsTrue(global.Success);
-            Assert.IsTrue(situation.Success);
+            Assert.IsTrue(situation.Success, situation.ErrorCode);
             Assert.AreEqual("game.card.global.drawn", global.MessageKey);
             Assert.AreEqual("game.card.situation.drawn", situation.MessageKey);
+            Assert.AreEqual(TurnFlowStage.AwaitingSituationCard, situation.Stage);
 
             CommonspolyLocalization.SetLocale("es", false);
             StringAssert.Contains("Carta global robada",
