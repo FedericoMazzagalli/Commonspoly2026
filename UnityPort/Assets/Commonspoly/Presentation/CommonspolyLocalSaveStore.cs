@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Collections.Generic;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
@@ -441,6 +442,13 @@ namespace Commonspoly.Presentation
             var actions = data.speculatorActionLogs.Select(FromSaveData).ToArray();
             if (actions.Any(a => a == null))
                 return Fail("SAVE_ACTION_INVALID", out error);
+            if (data.speculators.Any(speculator => speculator == null ||
+                speculator.Position < 0 || speculator.Position >= 40))
+                return Fail("SAVE_SPECULATOR_POSITION_INVALID", out error);
+
+            var validTileIds = new HashSet<int>(tiles.Select(tile => tile.Id));
+            if (players.Any(player => !validTileIds.Contains(player.Position)))
+                return Fail("SAVE_PLAYER_POSITION_INVALID", out error);
 
             var stateCandidate = new GameState
             {
