@@ -239,6 +239,20 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Deserialize_RejectsPlayerOutsideTheSavedBoard()
+        {
+            var source = CreateState();
+            source.Players[0].Position = 999;
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+
+            GameState restored;
+            string error;
+            Assert.IsFalse(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error));
+            Assert.IsNull(restored);
+            Assert.AreEqual("SAVE_PLAYER_POSITION_INVALID", error);
+        }
+
+        [Test]
         public void Deserialize_RespectsAutoResumeFlagButAllowsExplicitForcedRestore()
         {
             string json = CommonspolyGameSaveCodec.Serialize(CreateState(), false);
