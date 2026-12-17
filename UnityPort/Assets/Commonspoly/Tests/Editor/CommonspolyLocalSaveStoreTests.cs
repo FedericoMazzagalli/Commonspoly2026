@@ -270,6 +270,19 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void LocalStore_RejectsOnlineMatchesBecauseServerOwnsTheirState()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            var onlineState = CreateState();
+            onlineState.Mode = GameMode.OnlineMultiplayer;
+
+            string error;
+            Assert.IsFalse(CommonspolyLocalSaveStore.TrySave(onlineState, out error));
+            Assert.AreEqual("SAVE_ONLINE_SERVER_AUTHORITATIVE", error);
+            Assert.IsFalse(CommonspolyLocalSaveStore.HasSave);
+        }
+
+        [Test]
         public void LocalStore_SaveLoadAndClearUseDedicatedPlayerPrefsSlot()
         {
             CommonspolyLocalSaveStore.Clear();
