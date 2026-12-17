@@ -415,10 +415,28 @@ namespace Commonspoly.Presentation
                 NeighborhoodDecision = data.neighborhoodDecision == null ? null : data.neighborhoodDecision.Clone()
             };
 
-            if (!stateCandidate.SetupRolls.Equals(data.setupRolls))
+            try
             {
-                // InitialDifficultyRolls is a value container; the clone above is authoritative.
+                stateCandidate.SetupRolls.Validate();
             }
+            catch
+            {
+                return Fail("SAVE_SETUP_ROLLS_INVALID", out error);
+            }
+            if (double.IsNaN(stateCandidate.WeatherIntensity) ||
+                double.IsInfinity(stateCandidate.WeatherIntensity) ||
+                stateCandidate.WeatherIntensity < 0.0 || stateCandidate.WeatherIntensity > 1.0)
+                return Fail("SAVE_WEATHER_INTENSITY_INVALID", out error);
+
+            // Animation phases are transient and cannot be resumed without their
+            // coroutine/timer. Return to a safe decision point, matching the source game's load behavior.
+            if (stateCandidate.Phase == GamePhase.DiceRolling ||
+                stateCandidate.Phase == GamePhase.MoveAnimating)
+            {
+                stateCandidate.Phase = GamePhase.PlayerTurnReady;
+                stateCandidate.CurrentDiceRoll = null;
+            }
+
             state = stateCandidate;
             return true;
         }
