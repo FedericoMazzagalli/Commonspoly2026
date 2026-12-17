@@ -23,6 +23,8 @@ namespace Commonspoly.Presentation
         private Button _soloButton;
         private Button _localButton;
         private Button _onlineButton;
+        private Button _resumeButton;
+        private Label _resumeStatus;
         private Label _status;
 
         public event Action<GameMode> ModeSelected;
@@ -145,6 +147,19 @@ namespace Commonspoly.Presentation
             subtitle.style.marginBottom = 22;
             content.Add(subtitle);
 
+            var resumePanel = MakePanel();
+            resumePanel.Add(MakeLabel(L("menu.resume.section", "PARTIDA GUARDADA"), 14, true,
+                new Color(0.95f, 0.72f, 0.22f)));
+            _resumeButton = MakeButton(L("menu.resume.button", "CONTINUAR PARTIDA"),
+                ResumeSavedGame, true);
+            _resumeButton.SetEnabled(false);
+            resumePanel.Add(_resumeButton);
+            _resumeStatus = MakeLabel(L("menu.resume.none", "No hay una partida local guardada."),
+                12, false, new Color(0.68f, 0.75f, 0.78f));
+            resumePanel.Add(_resumeStatus);
+            content.Add(resumePanel);
+            RefreshSavedGameResumeState();
+
             var setup = MakePanel();
             setup.Add(MakeLabel(L("menu.setup", "CONFIGURACIÓN DE PARTIDA"), 14, true,
                 new Color(0.95f, 0.72f, 0.22f)));
@@ -195,6 +210,80 @@ namespace Commonspoly.Presentation
             _status.style.marginTop = 12;
             _status.style.unityTextAlign = TextAnchor.MiddleCenter;
             content.Add(_status);
+        }
+
+        private void RefreshSavedGameResumeState()
+        {
+            if (_resumeButton == null || _resumeStatus == null) return;
+            _resumeButton.SetEnabled(false);
+
+            if (!CommonspolyLocalSaveStore.HasSave)
+            {
+                _resumeStatus.text = L("menu.resume.none", "No hay una partida local guardada.");
+                return;
+            }
+
+            GameState savedState;
+            string error;
+            // Inspecting the file is not an automatic resume: the explicit menu action
+            // is allowed to load a save whose auto-resume preference is disabled.
+            if (!CommonspolyLocalSaveStore.TryLoad(out savedState, out error, true))
+            {
+                _resumeStatus.text = CommonspolyLocalization.Format(
+                    "menu.resume.unavailable",
+                    "No se puede reanudar la partida: {0}", error ?? "SAVE_RESTORE_REJECTED");
+                return;
+            }
+
+            if (!CommonspolyGameLaunchConfiguration.CanResumeSavedGame(savedState, out error))
+            {
+                _resumeStatus.text = CommonspolyLocalization.Format(
+                    "menu.resume.unavailable",
+                    "No se puede reanudar la partida: {0}", error ?? "SAVE_RESTORE_REJECTED");
+                return;
+            }
+
+            string modeLabel = savedState.Mode == GameMode.Solo
+                ? L("menu.resume.mode.solo", "Partida individual")
+                : L("menu.resume.mode.local", "Partida multijugador local");
+            _resumeStatus.text = CommonspolyLocalization.Format(
+                "menu.resume.available", "{0} · Ronda {1} · {2} participantes.",
+                modeLabel, savedState.Round, savedState.Players.Count);
+            _resumeButton.SetEnabled(true);
+        }
+
+        private void ResumeSavedGame()
+        {
+            if (_status != null)
+                _status.text = L("menu.resume.start", "Reanudando la partida guardada…");
+
+            GameState savedState;
+            string error;
+            if (!CommonspolyLocalSaveStore.TryLoad(out savedState, out error, true))
+            {
+                RejectLaunch(error ?? "SAVE_RESTORE_REJECTED");
+                RefreshSavedGameResumeState();
+                return;
+            }
+
+            if (!CommonspolyGameLaunchConfiguration.TryQueueResume(savedState, out error))
+            {
+                RejectLaunch(error ?? "SAVE_RESTORE_REJECTED");
+                RefreshSavedGameResumeState();
+                return;
+            }
+
+            string scenePath = ResolveScenePath(savedState.Mode);
+            int sceneBuildIndex;
+            if (!TryResolveBuildIndex(scenePath, out sceneBuildIndex))
+            {
+                CommonspolyGameLaunchConfiguration.Clear();
+                RejectLaunch("GAMEPLAY_SCENE_NOT_IN_BUILD_SETTINGS");
+                return;
+            }
+
+            ModeSelected?.Invoke(savedState.Mode);
+            SceneManager.LoadScene(sceneBuildIndex);
         }
 
         private void StartSolo() { StartLocalMode(GameMode.Solo, 4, 1); }
