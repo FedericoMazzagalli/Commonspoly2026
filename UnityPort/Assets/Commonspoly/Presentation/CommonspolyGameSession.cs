@@ -103,9 +103,28 @@ namespace Commonspoly.Presentation
                 Ruleset = ruleset
             };
 
-            State = _rules.CreateNewGame(config);
-            State.WeatherMode = weatherMode;
-            State.WeatherIntensity = weatherIntensity;
+            GameState restoredState;
+            string restoreError;
+            bool restoredLocalGame =
+                configuredMode != GameMode.OnlineMultiplayer &&
+                CommonspolyLocalSaveStore.TryLoad(out restoredState, out restoreError) &&
+                restoredState.Mode == configuredMode &&
+                restoredState.Phase != GamePhase.Title &&
+                restoredState.Phase != GamePhase.Setup;
+
+            if (restoredLocalGame)
+            {
+                State = restoredState;
+                RestorePendingChoiceFromState();
+                SetStatus("Partida local restaurada desde el último autoguardado.");
+            }
+            else
+            {
+                State = _rules.CreateNewGame(config);
+                State.WeatherMode = weatherMode;
+                State.WeatherIntensity = weatherIntensity;
+            }
+
             _board = GetComponent<CommonspolyBoardView3D>();
             if (_board == null) _board = gameObject.AddComponent<CommonspolyBoardView3D>();
             _board.TileSelected -= HandleBoardTileSelected;
@@ -114,6 +133,86 @@ namespace Commonspoly.Presentation
             if (_hud == null) _hud = gameObject.AddComponent<CommonspolyHudView>();
             _hud.Initialize(this);
             RefreshView();
+        }
+
+        private void RestorePendingChoiceFromState()
+        {
+            _pendingChoice = PendingChoice.None;
+            _tragedySelection.Clear();
+            _donationAmount = 1;
+            if (State == null) return;
+
+            if (State.PendingAgoraVote)
+            {
+                _pendingChoice = PendingChoice.AgoraVote;
+                return;
+            }
+            if (State.PendingDetentionRescue)
+            {
+                _pendingChoice = PendingChoice.Rescue;
+                return;
+            }
+            if (State.Phase != GamePhase.TileActionDecision) return;
+
+            if (!string.IsNullOrEmpty(State.CurrentSituationCardId))
+            {
+                _pendingChoice = PendingChoice.Situation;
+                return;
+            }
+
+            PlayerState activePlayer = State.ActivePlayer;
+            BoardTile activeTile = activePlayer == null || State.Tiles == null
+                ? null
+                : State.Tiles.FirstOrDefault(tile => tile.Id == activePlayer.Position);
+            if (activeTile != null &&
+                (activeTile.Category == TileCategory.Resource ||
+                 activeTile.Category == TileCategory.AgoraEntry))
+            {
+                _pendingChoice = PendingChoice.Resource;
+                return;
+            }
+
+            if (activeTile != null)
+            {
+                switch (activeTile.SpecialType)
+                {
+                    case SpecialTileType.Bureaucracy:
+                        _pendingChoice = PendingChoice.Bureaucracy;
+                        return;
+                    case SpecialTileType.Crowdfunding:
+                        _pendingChoice = PendingChoice.Crowdfunding;
+                        return;
+                    case SpecialTileType.TragedyOfCommons:
+                        _pendingChoice = PendingChoice.Tragedy;
+                        return;
+                }
+            }
+
+            if (State.NeighborhoodDecision != null && activePlayer != null &&
+                NeighborhoodDecisionRules.IsAtPollingStation(State, activePlayer) &&
+                !State.NeighborhoodDecision.VotesCast.Contains(activePlayer.Id))
+                _pendingChoice = PendingChoice.NeighborhoodVote;
+        }
+
+        private void SaveLocalCheckpoint()
+        {
+            if (State == null || _onlineReplica || _networkLaunchPending ||
+                State.Mode == GameMode.OnlineMultiplayer ||
+                State.Phase == GamePhase.Title || State.Phase == GamePhase.Setup)
+                return;
+
+            string ignoredError;
+            CommonspolyLocalSaveStore.TrySave(State, out ignoredError);
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveLocalCheckpoint();
+        }
+
+        private void OnApplicationQuit()
+        {
+            SaveLocalCheckpoint();
         }
 
         private void Update()
@@ -1397,6 +1496,7 @@ namespace Commonspoly.Presentation
             }
             if (_hud != null)
                 _hud.Render();
+            SaveLocalCheckpoint();
         }
 
         private void PresentCurrentCardIfNeeded()
