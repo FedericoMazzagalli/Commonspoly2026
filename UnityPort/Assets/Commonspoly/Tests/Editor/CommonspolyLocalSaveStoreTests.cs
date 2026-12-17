@@ -394,6 +394,84 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void LocalStore_UsesPersistentDataPathAndRecoversPreviousCompleteCheckpoint()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                var first = CreateState();
+                string error;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(first, out error), error);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.PrimarySavePath));
+
+                var second = first.DeepClone();
+                second.Round = 2;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(second, out error), error);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.BackupSavePath));
+
+                System.IO.File.WriteAllText(CommonspolyLocalSaveStore.PrimarySavePath, "{ broken save");
+                GameState restored;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(out restored, out error), error);
+                Assert.AreEqual(1, restored.Round);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.PrimarySavePath));
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
+        public void LocalStore_MigratesThePreviousPlayerPrefsSaveToPersistentFile()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                var source = CreateState();
+                string legacyJson = CommonspolyGameSaveCodec.Serialize(source);
+                UnityEngine.PlayerPrefs.SetString(
+                    CommonspolyLocalSaveStore.LegacyPlayerPrefsKey, legacyJson);
+                UnityEngine.PlayerPrefs.Save();
+
+                GameState restored;
+                string error;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(out restored, out error), error);
+                Assert.AreEqual(source.RandomState, restored.RandomState);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.PrimarySavePath));
+                Assert.IsFalse(UnityEngine.PlayerPrefs.HasKey(
+                    CommonspolyLocalSaveStore.LegacyPlayerPrefsKey));
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
+        public void LocalStore_FileBackendCanStoreMoreThanOneMegabyte()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                var source = CreateState();
+                source.Players[0].Bio = new string('x', 1024 * 1024 + 128);
+
+                string error;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(source, out error), error);
+                var info = new System.IO.FileInfo(CommonspolyLocalSaveStore.PrimarySavePath);
+                Assert.Greater(info.Length, 1024 * 1024);
+
+                GameState restored;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(out restored, out error), error);
+                Assert.AreEqual(source.Players[0].Bio.Length, restored.Players[0].Bio.Length);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
         public void LocalStore_SaveLoadAndClearUseDedicatedPlayerPrefsSlot()
         {
             CommonspolyLocalSaveStore.Clear();
