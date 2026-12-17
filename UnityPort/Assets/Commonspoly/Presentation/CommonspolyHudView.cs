@@ -681,6 +681,34 @@ namespace Commonspoly.Presentation
             }
             if (_eventHistory.Count == 0)
                 scroll.Add(MakeLabel(L("hud.history.empty", "Todavía no se registraron acontecimientos."), 12, false, MutedColor));
+
+            scroll.Add(MakeLabel(L("hud.history.reputation.title", "HISTORIAL DE REPUTACIÓN VECINAL"),
+                14, true, AccentColor));
+            var reputationEntries = new List<Tuple<string, ReputationEvent>>();
+            foreach (var player in _session.State.Players)
+            {
+                if (player == null || player.ReputationHistory == null) continue;
+                foreach (var reputationEvent in player.ReputationHistory)
+                    if (reputationEvent != null)
+                        reputationEntries.Add(Tuple.Create(player.Name ?? string.Empty, reputationEvent));
+            }
+            foreach (var item in reputationEntries
+                .OrderByDescending(x => x.Item2.Round)
+                .Take(40))
+            {
+                var reputationCard = MakeCard();
+                var delta = item.Item2.Delta > 0 ? "+" + item.Item2.Delta : item.Item2.Delta.ToString();
+                reputationCard.Add(MakeLabel(CommonspolyLocalization.Format(
+                    "history.reputation.entry",
+                    "{0} · Ronda {1} · {2} reputación",
+                    item.Item1, item.Item2.Round, delta), 11, true, TextColor));
+                reputationCard.Add(MakeLabel(CommonspolyReputationText.LocalizeReason(item.Item2),
+                    10, false, MutedColor));
+                scroll.Add(reputationCard);
+            }
+            if (reputationEntries.Count == 0)
+                scroll.Add(MakeLabel(L("hud.history.reputation.empty",
+                    "Todavía no hay cambios de reputación registrados."), 11, false, MutedColor));
             overlay.Add(scroll);
             overlay.Add(MakeButton(L("hud.history.close", "CERRAR HISTORIAL"), ToggleHistory, true));
             _root.Add(overlay);
