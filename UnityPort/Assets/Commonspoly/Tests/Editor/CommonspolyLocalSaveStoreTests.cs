@@ -206,6 +206,37 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Deserialize_RespectsAutoResumeFlagButAllowsExplicitForcedRestore()
+        {
+            string json = CommonspolyGameSaveCodec.Serialize(CreateState(), false);
+            GameState restored;
+            string error;
+
+            Assert.IsFalse(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error));
+            Assert.IsNull(restored);
+            Assert.AreEqual("SAVE_AUTO_RESUME_DISABLED", error);
+
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error, true), error);
+            Assert.IsNotNull(restored);
+        }
+
+        [TestCase(GamePhase.DiceRolling)]
+        [TestCase(GamePhase.MoveAnimating)]
+        public void Deserialize_NormalizesTransientAnimationPhases(GamePhase transientPhase)
+        {
+            var source = CreateState();
+            source.Phase = transientPhase;
+            source.CurrentDiceRoll = 4;
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+
+            GameState restored;
+            string error;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
+            Assert.AreEqual(GamePhase.PlayerTurnReady, restored.Phase);
+            Assert.IsNull(restored.CurrentDiceRoll);
+        }
+
+        [Test]
         public void LocalStore_SaveLoadAndClearUseDedicatedPlayerPrefsSlot()
         {
             CommonspolyLocalSaveStore.Clear();
