@@ -71,7 +71,8 @@ namespace Commonspoly.Core.Rules
             var player = next.ActivePlayer;
             player.Wellness = System.Math.Max(1, player.Wellness - 1);
             player.RoundsInAgora += 1;
-            ReputationRules.ApplyDelta(player, 1, "Sostuvo el Ágora esperando refuerzos", next.Round);
+            ReputationRules.ApplyDelta(player, 1, "Sostuvo el Ágora esperando refuerzos", next.Round,
+                "reputation.reason.agora_stay", new string[0]);
 
             var advance = TurnCycleRules.AdvancePlayer(next);
             if (!advance.Success) return advance;
@@ -221,7 +222,8 @@ namespace Commonspoly.Core.Rules
                 player.RoundsInAgora = 0;
                 player.Position = ExitCorners[i % ExitCorners.Length];
                 ReputationRules.ApplyDelta(player, 3,
-                    "Insurrección colectiva en el Ágora Central", next.Round);
+                    "Insurrección colectiva en el Ágora Central", next.Round,
+                    "reputation.reason.agora_insurrection", new string[0]);
             }
 
             next.PendingAgoraVote = false;
