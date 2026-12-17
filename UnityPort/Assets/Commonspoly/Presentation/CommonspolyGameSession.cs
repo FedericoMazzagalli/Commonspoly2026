@@ -238,7 +238,16 @@ namespace Commonspoly.Presentation
             string saveError;
             if (!CommonspolyLocalSaveStore.TrySave(State, out saveError))
                 Debug.LogWarning("Commonspoly local autosave failed: " + saveError);
-            if (flush) CommonspolyLocalSaveStore.Flush();
+            if (flush) CommonspolyLocalSaveStore.Flush(gameObject.name);
+        }
+
+        /// <summary>Receives completion/errors from the WebGL IDBFS synchronization plugin.</summary>
+        public void OnWebGlStorageSyncComplete(string result)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!string.IsNullOrEmpty(result))
+                Debug.LogError("Commonspoly WebGL save synchronization failed: " + result);
+#endif
         }
 
         private void OnApplicationFocus(bool hasFocus)
