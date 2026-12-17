@@ -241,7 +241,7 @@ namespace Commonspoly.Core.Rules
                 case "sit_caja_resistencia":
                     var wellCost = Math.Min(1, Math.Max(0, player.Wellness - 1));
                     player.Wellness -= wellCost; player.Legitimacy += 2;
-                    Set(result, "default", $"{name} donó a la caja de resistencia comunitaria (-1 Bienestar, +2 Legitimidad).", ("name", name));
+                    Set(result, "default", $"{name} donó a la caja de resistencia comunitaria (-{wellCost} Bienestar, +2 Legitimidad).", ("name", name), ("cost", wellCost));
                     break;
                 case "sit_desalojo_frenado":
                     player.Legitimacy += 3;
