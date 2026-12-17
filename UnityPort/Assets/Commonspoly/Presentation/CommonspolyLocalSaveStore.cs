@@ -585,8 +585,9 @@ namespace Commonspoly.Presentation
             try
             {
                 string json = CommonspolyGameSaveCodec.Serialize(state);
+                // Stage the latest snapshot in Unity's preference buffer. Flush at
+                // lifecycle checkpoints instead of forcing disk I/O during every render.
                 PlayerPrefs.SetString(PlayerPrefsKey, json);
-                PlayerPrefs.Save();
                 return true;
             }
             catch (Exception exception)
@@ -614,6 +615,18 @@ namespace Commonspoly.Presentation
             {
                 error = "SAVE_READ_FAILED:" + exception.GetType().Name;
                 return false;
+            }
+        }
+
+        public static void Flush()
+        {
+            try
+            {
+                PlayerPrefs.Save();
+            }
+            catch
+            {
+                // A flush failure is reported by the platform; it must not crash gameplay.
             }
         }
 
