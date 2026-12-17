@@ -70,13 +70,13 @@ The domain objects are marked serializable and `GameState.DeepClone()` copies th
 
 The first persistence slice is now published:
 
-- `CommonspolyGameSaveCodec` uses schema version 1 and Unity `JsonUtility` over dedicated DTOs. Nullable value types are encoded as a presence flag plus a primitive value rather than relying on unsupported nullable serialization.
+- `CommonspolyGameSaveCodec` uses schema version 1 and Unity `JsonUtility` over dedicated DTOs. Nullable value types are encoded as a presence flag plus a primitive value rather than relying on unsupported nullable serialization. On load, deck and active-card IDs are checked against the official catalogs.
 - Persisted fields cover every field in the current `GameState`: player and speculator state, all board-tile metadata, setup rolls, results, RNG seed/state, full deck ID arrays and cursors, pending card IDs, pending Agora/rescue flags, crisis/weather state, reputation history, speculator action history, and neighborhood decisions.
 - `CommonspolyLocalSaveStore` writes one slot through `PlayerPrefs`. The session stages local checkpoints from `RefreshView` and flushes preferences when the application loses focus, pauses, or quits. This avoids forcing a preference flush on every render.
 - The session restores local games only when the saved mode matches the configured mode. Online multiplayer remains server-authoritative and is deliberately excluded from local autosave.
 - Transient `DiceRolling` and `MoveAnimating` phases are normalized to `PlayerTurnReady` on load. Pending choices are reconstructed from the restored domain state; transient tragedy selection is cleared.
 
-Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, unsupported schema rejection, and PlayerPrefs save/load/clear.
+Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, active-card catalog references, unsupported schema rejection, auto-resume policy, transient-phase normalization, and PlayerPrefs save/load/clear.
 
 ## Remaining limitations
 
