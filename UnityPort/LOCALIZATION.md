@@ -360,3 +360,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - Entries show participant, round, signed reputation delta and a reason resolved through `CommonspolyReputationText` at render time. The newest rounds are listed first, with a 40-entry display cap.
 - Section labels, empty state and entry template are localized in Spanish and English. Changing locale rebuilds the HUD and re-renders semantic reason keys without rewriting stored history.
 - This is a presentation-only addition: it does not change reputation scoring, event persistence, or turn flow. Editor regression coverage checks both locale catalogs and entry formatting; Unity Editor execution remains pending.
+
+## Semantic Agora reputation-history reasons
+
+- Reputation events produced by sustaining the Central Agora assembly and completing the collective uprising now store stable reason keys: `reputation.reason.agora_stay` and `reputation.reason.agora_insurrection`.
+- Spanish and English catalogs provide the display text, resolved when the reputation history is rendered. Existing reason strings remain as backward-compatible fallbacks for older events and consumers.
+- Editor regression coverage checks both reasons in Spanish and English after changing the active locale.
+- Reputation deltas (+1 for sustaining the assembly and +3 for the collective uprising), round values, player movement, category conversion and turn progression are unchanged. The tests are committed source coverage only and have not yet been executed in Unity Editor.
