@@ -88,7 +88,7 @@ namespace Commonspoly.Core.Rules
                 if (!advanced.Success)
                     return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
                 return FromState(advanced.State, landing.Message, movement.Movement, landing,
-                    landing.MessageKey, landing.MessageArguments, advanced.AdditionalMessages);
+                    landing.MessageKey, landing.MessageArguments, CollectAdvanceNotices(advanced));
             }
 
             return new TurnFlowResult
@@ -284,11 +284,24 @@ namespace Commonspoly.Core.Rules
                 return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
             var combinedNotices = new List<RuleMessage>();
             if (actionNotices != null) combinedNotices.AddRange(actionNotices);
+            if (!string.IsNullOrWhiteSpace(advanced.MessageKey))
+                combinedNotices.Add(new RuleMessage(advanced.MessageKey, advanced.MessageArguments));
             if (advanced.AdditionalMessages != null)
                 combinedNotices.AddRange(advanced.AdditionalMessages);
             return FromState(advanced.State, decisionMessage,
                 messageKey: messageKey, messageArguments: messageArguments,
                 additionalMessages: combinedNotices);
+        }
+
+        private static List<RuleMessage> CollectAdvanceNotices(RuleResult advanced)
+        {
+            var notices = new List<RuleMessage>();
+            if (advanced == null) return notices;
+            if (!string.IsNullOrWhiteSpace(advanced.MessageKey))
+                notices.Add(new RuleMessage(advanced.MessageKey, advanced.MessageArguments));
+            if (advanced.AdditionalMessages != null)
+                notices.AddRange(advanced.AdditionalMessages);
+            return notices;
         }
 
         private static TurnFlowResult FromState(
