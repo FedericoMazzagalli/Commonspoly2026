@@ -1113,7 +1113,7 @@ namespace Commonspoly.Presentation
                 { "game.card.effect.sit_taller_reparacion.default", "{0} learned to repair their tools independently (+2 Wellbeing, +1 Legitimacy)." },
                 { "game.card.effect.sit_redada.noCitizen", "{0} suffered harassment during an immigration check (-2 Wellbeing)." },
                 { "game.card.effect.sit_redada.citizen", "{0} acted as a supportive witness and helped stop institutional violence (+1 Legitimacy)." },
-                { "game.card.effect.sit_caja_resistencia.default", "{0} contributed to the community strike fund (-1 Wellbeing, +2 Legitimacy)." },
+                { "game.card.effect.sit_caja_resistencia.default", "{0} contributed to the community strike fund (-{1} Wellbeing, +2 Legitimacy)." },
                 { "game.card.effect.sit_desalojo_frenado.default", "Eviction halted at the doorway! {0} boosts the morale of the struggle (+3 Legitimacy)." },
                 { "game.card.effect.sit_agotamiento.default", "{0} needs to slow down and receive care (-2 Wellbeing)." },
                 { "game.card.effect.sit_server_comunitario.default", "{0} deployed sovereign digital infrastructure (+2 Legitimacy)." },
