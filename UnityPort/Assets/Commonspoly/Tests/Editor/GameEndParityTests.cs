@@ -82,6 +82,8 @@ namespace Commonspoly.Tests
             SetTransformableGoods(state, allGoodsState);
             state.Round = 20;
             state.Phase = GamePhase.RoundTransition;
+            var originalGlobalDeckCursor = state.GlobalDeckCursor;
+            var originalRandomState = state.RandomState;
 
             var result = GameTurnCoordinator.FinishRoundAndDrawGlobalCard(state);
 
@@ -91,6 +93,10 @@ namespace Commonspoly.Tests
             Assert.AreEqual(expectedResult, result.State.Result);
             Assert.AreEqual(20, result.State.Round,
                 "The game must finish at the end of round 20, not enter round 21.");
+            Assert.IsNull(result.State.CurrentGlobalCardId,
+                "A terminal result must not draw a round-21 Global Card.");
+            Assert.AreEqual(originalGlobalDeckCursor, result.State.GlobalDeckCursor);
+            Assert.AreEqual(originalRandomState, result.State.RandomState);
             Assert.AreEqual(GamePhase.RoundTransition, state.Phase,
                 "Terminal evaluation must not mutate the source state.");
             Assert.AreEqual(20, state.Round);
