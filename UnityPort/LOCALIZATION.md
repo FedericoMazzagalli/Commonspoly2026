@@ -435,3 +435,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - End-to-end round-20 tests now exercise the actual round-transition entry point: all-common goods produce community victory; no private goods with public goods remaining produce a draw; remaining private goods produce defeat. Each case verifies that the match ends while still recorded as round 20, without drawing a round-21 global card.
 - The original rule ordering is preserved: community victory is evaluated before the 20-round timeout. No player order, card draw, numerical effect or random-state behavior is changed for valid states.
 - These are committed Unity Editor test sources; they have not been executed in Unity Editor. Compilation and Test Runner verification remain pending.
+
+## Speculator-turn parity audit
+
+- Compared `SpeculatorTurnRules.Execute` with the original `runSpeculatorsTurn` and `getSpeculatorTilePressureChance` implementation.
+- Confirmed parity for the core standard-mode sequence: one 1d6 movement per speculator, only one isolated-player attack per wave, mutual protection when at least two players share the landing tile, detention probability and duration by difficulty, and resource pressure only when no player is present.
+- Confirmed standard tile-pressure probabilities against the original helper: Mad Max 0.32, Comunlandia 0.14, and En Transición/default 0.22. Probability Sandbox overrides remain outside the production rules port, as documented in the Unity rules class.
+- Added deterministic Editor regression coverage for mutual protection, the one-attack-per-wave limit, detention and rescue-phase entry, Common → Public vandalism, and Public → Private speculative purchase. Tests also assert that rule execution does not mutate the source state.
+- No production speculator behavior or probabilities were changed in this pass; the work adds parity evidence and regression tests.
+- These are committed Unity Editor test sources and have not been executed in Unity Editor. Compilation and Test Runner verification remain pending.
