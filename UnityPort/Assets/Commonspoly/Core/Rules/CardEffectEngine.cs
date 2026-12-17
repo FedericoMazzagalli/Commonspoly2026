@@ -13,6 +13,7 @@ namespace Commonspoly.Core.Rules
         public string OutcomeKey = "default";
         public string MessageKey;
         public string[] MessageArguments = new string[0];
+        public List<RuleMessage> AdditionalMessages = new List<RuleMessage>();
         public Dictionary<string, object> OutcomeParams = new Dictionary<string, object>();
         public bool Applied;
     }
