@@ -28,10 +28,16 @@ namespace Commonspoly.Core.Rules
             if (active.IsDetained && active.DetentionRoundsLeft > 1)
             {
                 var waiting = source.DeepClone();
-                waiting.ActivePlayer.DetentionRoundsLeft -= 1;
+                var detainedPlayer = waiting.ActivePlayer;
+                detainedPlayer.DetentionRoundsLeft -= 1;
+                var remainingRounds = detainedPlayer.DetentionRoundsLeft;
                 var skipped = TurnCycleRules.AdvancePlayer(waiting);
                 if (skipped.Success)
-                    skipped.Message = active.Name + " continúa detenido (" + waiting.ActivePlayer.DetentionRoundsLeft + " rondas restantes); pierde este turno. " + skipped.Message;
+                {
+                    var roundLabel = remainingRounds == 1 ? "ronda" : "rondas";
+                    skipped.Message = active.Name + " continúa detenido (" + remainingRounds + " " + roundLabel +
+                        " restantes); pierde este turno. " + skipped.Message;
+                }
                 return skipped;
             }
 
