@@ -145,6 +145,9 @@ namespace Commonspoly.Presentation
             if (_hud == null) _hud = gameObject.AddComponent<CommonspolyHudView>();
             _hud.Initialize(this);
             RefreshView();
+            // Commit the initial checkpoint too, which also completes legacy-save
+            // migration and requests the first IDBFS sync for WebGL.
+            SaveLocalCheckpoint(true);
         }
 
         private void RestorePendingChoiceFromState()
