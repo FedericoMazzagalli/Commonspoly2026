@@ -72,7 +72,7 @@ The first persistence slice is now published:
 
 - `CommonspolyGameSaveCodec` uses schema version 1 and Unity `JsonUtility` over dedicated DTOs. Nullable value types are encoded as a presence flag plus a primitive value rather than relying on unsupported nullable serialization.
 - Persisted fields cover every field in the current `GameState`: player and speculator state, all board-tile metadata, setup rolls, results, RNG seed/state, full deck ID arrays and cursors, pending card IDs, pending Agora/rescue flags, crisis/weather state, reputation history, speculator action history, and neighborhood decisions.
-- `CommonspolyLocalSaveStore` writes one slot through `PlayerPrefs`, including WebGL-compatible storage behavior. The session checkpoints local games from `RefreshView`, on application pause, and on application quit.
+- `CommonspolyLocalSaveStore` writes one slot through `PlayerPrefs`. The session stages local checkpoints from `RefreshView` and flushes preferences when the application loses focus, pauses, or quits. This avoids forcing a preference flush on every render.
 - The session restores local games only when the saved mode matches the configured mode. Online multiplayer remains server-authoritative and is deliberately excluded from local autosave.
 - Transient `DiceRolling` and `MoveAnimating` phases are normalized to `PlayerTurnReady` on load. Pending choices are reconstructed from the restored domain state; transient tragedy selection is cleared.
 
@@ -81,6 +81,8 @@ Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state ro
 ## Remaining limitations
 
 - Schema version 1 is a new Unity format. There is no migration from the browser game's TypeScript LocalStorage payload; those schemas are not binary- or field-compatible.
-- The initial UI does not yet expose save-slot management, manual resume selection, or a user-facing autosave metadata panel. The persistence service API is available.
+- The initial UI does not yet expose save-slot management or a user-facing autosave metadata panel. The service supports forced manual restore when a future resume UI is added.
+- Unity documents a 1 MB total PlayerPrefs limit on Web builds. The save contains only the active match state, but real WebGL matches still need size and quota testing. PlayerPrefs is not encrypted; it must not hold secrets.
+- The Web platform does not support `OnApplicationQuit`. The session also flushes on focus loss and pause, but browser-close recovery still needs hands-on WebGL validation.
 - Local PlayerPrefs saves are not cloud backups. Online matches must recover from their authoritative room service.
-- The codec and Editor tests have not yet been executed by Unity in this environment. No Unity compilation or test pass is claimed.
+- The codec and Editor tests have not yet been executed by Unity in this environment. No Unity compilation or test pass is claimed. The current GitHub repository has no Unity-specific Actions workflow that can validate this assembly.
