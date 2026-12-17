@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Commonspoly.Core.Domain;
+using Commonspoly.Core.Rules;
 
 namespace Commonspoly.Presentation
 {
