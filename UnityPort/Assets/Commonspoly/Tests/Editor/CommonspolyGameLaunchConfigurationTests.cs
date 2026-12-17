@@ -97,6 +97,91 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CanResumeSavedGame_AcceptsSoloRosterWithOneHumanAndBots()
+        {
+            var saved = new Commonspoly.Core.Domain.GameState
+            {
+                Phase = GamePhase.PlayerTurnReady,
+                Mode = GameMode.Solo,
+                Difficulty = DifficultyLevel.MadMax
+            };
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Human });
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Bot });
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Bot });
+
+            string rejection;
+            Assert.IsTrue(CommonspolyGameLaunchConfiguration.CanResumeSavedGame(saved, out rejection));
+            Assert.IsNull(rejection);
+        }
+
+        [Test]
+        public void TryQueueResume_QueuesSavedModeRosterAndExplicitForceFlag()
+        {
+            var saved = new Commonspoly.Core.Domain.GameState
+            {
+                Phase = GamePhase.TileActionDecision,
+                Mode = GameMode.LocalMultiplayer,
+                Difficulty = DifficultyLevel.Comunlandia
+            };
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Human });
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Human });
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Human });
+
+            string rejection;
+            Assert.IsTrue(CommonspolyGameLaunchConfiguration.TryQueueResume(saved, out rejection), rejection);
+            Assert.IsNull(rejection);
+
+            CommonspolyGameLaunchOptions options;
+            Assert.IsTrue(CommonspolyGameLaunchConfiguration.TryConsume(out options));
+            Assert.AreEqual(GameMode.LocalMultiplayer, options.Mode);
+            Assert.AreEqual(3, options.PlayerCount);
+            Assert.AreEqual(3, options.HumanPlayerCount);
+            Assert.AreEqual(DifficultyLevel.Comunlandia, options.Difficulty);
+            Assert.IsTrue(options.ForceResumeSavedGame);
+        }
+
+        [TestCase(GamePhase.Title)]
+        [TestCase(GamePhase.Setup)]
+        [TestCase(GamePhase.GameOver)]
+        public void CanResumeSavedGame_RejectsNonResumablePhases(GamePhase phase)
+        {
+            var saved = CreateResumeState(GameMode.Solo);
+            saved.Phase = phase;
+
+            string rejection;
+            Assert.IsFalse(CommonspolyGameLaunchConfiguration.CanResumeSavedGame(saved, out rejection));
+            Assert.IsNotNull(rejection);
+        }
+
+        [Test]
+        public void CanResumeSavedGame_RejectsOnlineModeAndInvalidSoloRoster()
+        {
+            string rejection;
+            var online = CreateResumeState(GameMode.OnlineMultiplayer);
+            Assert.IsFalse(CommonspolyGameLaunchConfiguration.CanResumeSavedGame(online, out rejection));
+            Assert.AreEqual("RESUME_MODE_UNSUPPORTED", rejection);
+
+            var invalidSolo = CreateResumeState(GameMode.Solo);
+            invalidSolo.Players[0].Controller = ControllerType.Bot;
+            Assert.IsFalse(CommonspolyGameLaunchConfiguration.CanResumeSavedGame(invalidSolo, out rejection));
+            Assert.AreEqual("RESUME_SOLO_ROSTER_INVALID", rejection);
+        }
+
+        private static Commonspoly.Core.Domain.GameState CreateResumeState(GameMode mode)
+        {
+            var saved = new Commonspoly.Core.Domain.GameState
+            {
+                Phase = GamePhase.PlayerTurnReady,
+                Mode = mode,
+                Difficulty = DifficultyLevel.InTransition
+            };
+            saved.Players.Add(new PlayerState { Controller = ControllerType.Human });
+            saved.Players.Add(new PlayerState { Controller = mode == GameMode.Solo
+                ? ControllerType.Bot : ControllerType.Human });
+            return saved;
+        }
+
+        [Test]
         public void TryConsume_ClearsLaunchRequestAfterFirstRead()
         {
             string rejection;
