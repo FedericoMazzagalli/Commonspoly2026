@@ -455,3 +455,5 @@ The localization resolver and extensible catalog registration are in place. The 
 - Detention duration is decremented when the detained participant reaches their own turn: if more than one round remains, they lose the turn and the counter decreases; otherwise they are released before acting.
 - Unity validation now rejects a detained rescuer and a target with no remaining detention rounds, matching the source modal's eligibility constraints and preventing zero-cost malformed rescues.
 - Regression coverage is in `Tests/Editor/DetentionRescueRulesTests.cs`. These tests were added as source; they have not been executed in the Unity Editor in this workflow.
+
+- The detention countdown tests also cover the skipped-turn path and release before movement when the final detention round has elapsed. The skipped-turn notice now captures the detained participant's remaining rounds before advancing the active-player index, so it cannot accidentally display the next participant's detention counter.
