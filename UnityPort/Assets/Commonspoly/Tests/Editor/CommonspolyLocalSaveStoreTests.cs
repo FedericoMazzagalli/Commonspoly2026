@@ -496,6 +496,63 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Codec_RoundTripsAutosaveMetadataAndDefaultsLegacyMetadata()
+        {
+            var state = CreateState();
+            string json = CommonspolyGameSaveCodec.Serialize(
+                state, true, "ROUND_END", "Federico", 7);
+            string reason;
+            string endedBy;
+            int count;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
+                json, out reason, out endedBy, out count));
+            Assert.AreEqual("ROUND_END", reason);
+            Assert.AreEqual("Federico", endedBy);
+            Assert.AreEqual(7, count);
+
+            string legacyJson = CommonspolyGameSaveCodec.Serialize(state);
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
+                legacyJson, out reason, out endedBy, out count));
+            Assert.AreEqual("CHECKPOINT", reason);
+            Assert.IsNull(endedBy);
+            Assert.AreEqual(0, count);
+        }
+
+        [Test]
+        public void LocalStore_IncrementsOnlySemanticAutosavesAndPreservesMetadataOnCheckpoint()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                string error;
+                var state = CreateState();
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    state, "CHECKPOINT", null, out error), error);
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    state, "TURN_END", "Jugador Uno", out error), error);
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    state, "CHECKPOINT", null, out error), error);
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    state, "ROUND_END", "Cierre de Ronda 1", out error), error);
+
+                string reason;
+                string endedBy;
+                int count;
+                string json = System.IO.File.ReadAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath);
+                Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
+                    json, out reason, out endedBy, out count));
+                Assert.AreEqual("ROUND_END", reason);
+                Assert.AreEqual("Cierre de Ronda 1", endedBy);
+                Assert.AreEqual(2, count);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
         public void LocalStore_SaveLoadAndClearUsePersistentFileSlot()
         {
             CommonspolyLocalSaveStore.Clear();
