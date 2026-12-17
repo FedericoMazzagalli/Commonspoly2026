@@ -343,3 +343,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - Existing Spanish and English catalog entries are reused; no new translation IDs or gameplay-facing strings are embedded in the Core rules.
 - Editor regression tests cover the validation error-code/key mapping and Spanish/English rendering of failure and lifecycle statuses. They are committed source tests only and have not yet been executed in Unity Editor.
 - Vote weight, trust accumulation, quorum thresholds, participant rewards, common-good conversion, vote eligibility and turn progression are unchanged.
+
+
+## Semantic reputation-history reasons
+
+- Reputation history entries now preserve a stable reason key and invariant argument array alongside the original Spanish reason text. The neighborhood-referendum reward uses `reputation.reason.neighborhood_vote`.
+- `CommonspolyReputationText.LocalizeReason` resolves the reason using the active locale when history is displayed, so changing language does not freeze newly recorded referendum reasons in Spanish.
+- The original `Reason` field remains populated as a backward-compatible fallback for older entries and consumers. Existing serialized events with no key continue to show their saved reason.
+- Editor regression coverage checks Spanish/English re-rendering and the legacy fallback. The test is committed source coverage and has not yet been executed in Unity Editor.
+- Reputation gain, event ordering, history retention, tier thresholds and voting rewards are unchanged.
