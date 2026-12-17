@@ -733,5 +733,26 @@ namespace Commonspoly.Tests
                 "session.status.referendum_created", null, referendumFallback));
         }
 
+        [Test]
+        public void ReputationHistoryReasonUsesActiveLocaleAndKeepsLegacyFallback()
+        {
+            var player = NewState().Players[0];
+            ReputationRules.ApplyDelta(player, 2, "Participación en referéndum barrial", 1,
+                "reputation.reason.neighborhood_vote", new string[0]);
+
+            var entry = player.ReputationHistory[0];
+            Assert.AreEqual("reputation.reason.neighborhood_vote", entry.ReasonKey);
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("Neighborhood referendum participation",
+                CommonspolyReputationText.LocalizeReason(entry));
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Participación en referéndum barrial",
+                CommonspolyReputationText.LocalizeReason(entry));
+
+            entry.ReasonKey = string.Empty;
+            Assert.AreEqual("Participación en referéndum barrial",
+                CommonspolyReputationText.LocalizeReason(entry));
+        }
+
     }
 }
