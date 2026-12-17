@@ -234,7 +234,10 @@ namespace Commonspoly.Presentation
             RefreshView();
         }
 
-        private void SaveLocalCheckpoint(bool flush = false)
+        private void SaveLocalCheckpoint(
+            bool flush = false,
+            string autosaveReason = "CHECKPOINT",
+            string lastEndedTurnBy = null)
         {
             if (_localSaveWritesBlocked || State == null || _onlineReplica || _networkLaunchPending ||
                 State.Mode == GameMode.OnlineMultiplayer ||
@@ -242,7 +245,8 @@ namespace Commonspoly.Presentation
                 return;
 
             string saveError;
-            if (!CommonspolyLocalSaveStore.TrySave(State, out saveError))
+            if (!CommonspolyLocalSaveStore.TrySave(
+                State, autosaveReason, lastEndedTurnBy, out saveError))
                 Debug.LogWarning("Commonspoly local autosave failed: " + saveError);
             if (flush) CommonspolyLocalSaveStore.Flush(gameObject.name);
         }
@@ -664,6 +668,9 @@ namespace Commonspoly.Presentation
         private void AdvanceTurn()
         {
             if (State == null || State.Phase == GamePhase.GameOver) return;
+            string endedTurnBy = State.Phase == GamePhase.SpeculatorTurn
+                ? "Especuladores"
+                : (State.ActivePlayer == null ? null : State.ActivePlayer.Name);
             var result = _rules.TryAdvanceTurn(State);
             if (!result.Success)
             {
@@ -674,6 +681,7 @@ namespace Commonspoly.Presentation
             State = result.State;
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
+            SaveLocalCheckpoint(false, "TURN_END", endedTurnBy);
             if (State.Phase == GamePhase.RoundTransition)
                 FinishRoundPreservingNotices(result.AdditionalMessages);
             else if (State.PendingDetentionRescue)
@@ -683,7 +691,11 @@ namespace Commonspoly.Presentation
 
         private void FinishRound()
         {
+            int completedRound = State == null ? 0 : State.Round;
             ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
+            if (State != null && State.Phase != GamePhase.GameOver)
+                SaveLocalCheckpoint(false, "ROUND_END",
+                    "Cierre de Ronda " + completedRound.ToString(CultureInfo.InvariantCulture));
         }
 
         private void FinishRoundPreservingNotices(IEnumerable<RuleMessage> additionalMessages)
@@ -715,6 +727,8 @@ namespace Commonspoly.Presentation
             State = result.State;
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
+            if (State.Phase == GamePhase.GameOver)
+                SaveLocalCheckpoint(false, "GAME_OVER", State.ResultDetails);
             _pendingChoice = PendingChoice.None;
 
             switch (result.Stage)
