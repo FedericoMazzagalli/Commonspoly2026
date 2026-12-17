@@ -3,7 +3,6 @@ using System.Collections.Generic;
 namespace Commonspoly.Core.Domain
 {
     [System.Serializable]
-    [System.Serializable]
     public sealed class NeighborhoodDecisionState
     {
         public string Id;
