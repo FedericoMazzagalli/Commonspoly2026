@@ -81,7 +81,8 @@ namespace Commonspoly.Core.Rules
             var voter = next.ActivePlayer;
             voter.Wellness = Math.Min(10, voter.Wellness + 2);
             voter.Legitimacy += legitimacyEarned;
-            ReputationRules.ApplyDelta(voter, 2, "Participación en referéndum barrial", next.Round);
+            ReputationRules.ApplyDelta(voter, 2, "Participación en referéndum barrial", next.Round,
+                "reputation.reason.neighborhood_vote", new string[0]);
 
             int? newlyCommonTileId = null;
             if (quorum)
