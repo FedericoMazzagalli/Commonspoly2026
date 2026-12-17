@@ -138,6 +138,23 @@ namespace Commonspoly.Presentation
                     break;
                 }
 
+                case "game.turn.next_player":
+                    if (args.Length < 1) return string.Empty;
+                    template = CommonspolyLocalization.Get(notice.MessageKey, "Turno de {0}.");
+                    values = new object[] { args[0] };
+                    break;
+
+                case "game.speculators.turn.rescue_pending":
+                case "game.speculators.turn.round_ready":
+                    if (args.Length < 1) return string.Empty;
+                    template = CommonspolyLocalization.Get(
+                        notice.MessageKey,
+                        notice.MessageKey == "game.speculators.turn.rescue_pending"
+                            ? "Turno de especuladores finalizado con {0} acciones; hay que decidir si rescatar a la persona detenida."
+                            : "Turno de especuladores finalizado con {0} acciones; la ronda puede avanzar.");
+                    values = new object[] { args[0] };
+                    break;
+
                 case "game.weather.ended":
                 {
                     if (args.Length < 2) return string.Empty;
