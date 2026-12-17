@@ -523,6 +523,53 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void EnvironmentalHudAndBoardLabelsExistInBothBuiltInCatalogs()
+        {
+            var keys = new[]
+            {
+                "hud.environment.title",
+                "hud.environment.crisis",
+                "hud.environment.weather",
+                "hud.environment.current",
+                "environment.highlight.crisis",
+                "environment.highlight.weather",
+                "environment.affected_participant",
+                "environment.status_line",
+                "environment.weather.balance_summary"
+            };
+
+            foreach (var locale in new[] { "es", "en" })
+            {
+                CommonspolyLocalization.SetLocale(locale, false);
+                foreach (var key in keys)
+                    Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(key, "__missing__"),
+                        locale + ": " + key);
+            }
+        }
+
+        [Test]
+        public void BaselineWeatherBalanceSummaryUsesLocalizedTextAndCounts()
+        {
+            var state = NewState();
+            state.WeatherMode = WeatherMode.Rain;
+            var environment = state.Tiles.Where(t => t.GoodType == GoodType.Environment).ToList();
+            Assert.IsNotEmpty(environment);
+            environment[0].State = GoodState.Common;
+            if (environment.Count > 1) environment[1].State = GoodState.Common;
+            var weather = WeatherRules.ResolveWeather(state);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanish = CommonspolyEnvironmentalText.WeatherConditionSummary(weather);
+            StringAssert.Contains("2 bienes medioambientales comunes", spanish);
+            StringAssert.Contains("Las lluvias nutren el territorio.", spanish);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var english = CommonspolyEnvironmentalText.WeatherConditionSummary(weather);
+            StringAssert.Contains("2 environmental commons", english);
+            StringAssert.Contains("Rainfall nourishes the land.", english);
+        }
+
+        [Test]
         public void WeatherAlertUsesLocalizedTileNamesAndGoodCategories()
         {
             var state = NewState();
