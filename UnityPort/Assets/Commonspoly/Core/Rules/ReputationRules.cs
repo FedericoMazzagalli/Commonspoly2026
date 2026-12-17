@@ -41,6 +41,13 @@ namespace Commonspoly.Core.Rules
 
         public static ReputationChangeResult ApplyDelta(PlayerState player, int delta, string reason, int round)
         {
+            return ApplyDelta(player, delta, reason, round, string.Empty, new string[0]);
+        }
+
+        public static ReputationChangeResult ApplyDelta(
+            PlayerState player, int delta, string reason, int round,
+            string reasonKey, string[] reasonArguments)
+        {
             if (player == null) throw new ArgumentNullException(nameof(player));
             var previous = GetProfile(player);
             var nextScore = Clamp(previous.Score + delta);
@@ -57,6 +64,10 @@ namespace Commonspoly.Core.Rules
                     Round = round,
                     Delta = delta,
                     Reason = reason ?? string.Empty,
+                    ReasonKey = reasonKey ?? string.Empty,
+                    ReasonArguments = reasonArguments == null
+                        ? new string[0]
+                        : (string[])reasonArguments.Clone(),
                     Positive = delta > 0
                 });
                 if (history.Count > 12) history.RemoveRange(12, history.Count - 12);
