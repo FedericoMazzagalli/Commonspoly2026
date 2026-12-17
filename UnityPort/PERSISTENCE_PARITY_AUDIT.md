@@ -166,3 +166,14 @@ The first metadata integration slice is now present on `unity-port-foundation` (
 The metadata-returning load path validates the complete serialized GameState before trusting metadata. If primary is corrupt, the restored metadata comes from the valid backup; a checkpoint cannot inherit metadata from a corrupt slot.
 
 Remaining work: verify all source scheduling sites and labels (including distinct victory/system labels), inspect duplicate transition writes, add failure-path tests for invalid primary plus valid backup and legacy metadata migration, and run the Unity Editor/NUnit suite plus platform runtime checks. No compile, NUnit, WebGL browser, or platform build result is claimed.
+
+### Label and latch refinement — 2026-12-17
+
+A final comparison against the original scheduling sites corrected the display labels to match source semantics:
+
+- Player turn: the active player's display name.
+- Speculator turn: `Especuladores`.
+- Round boundary: `Fin Ronda N`.
+- Game over: `Victoria Comunitaria` for victory; `Cierre de Ronda 20` for the round-limit result.
+
+A checkpoint with no new label preserves the last label, matching the source storage helper. The separate `pendingRoundAdvance` latch is true only while a speculator detention rescue is pending (`SpeculatorTurn && PendingDetentionRescue`) and is cleared as soon as rescue/skip resolves. Unity's subsequent `RoundTransition` is a separate state-machine step and is never used to fabricate the latch.
