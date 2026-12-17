@@ -212,8 +212,11 @@ namespace Commonspoly.Tests
         {
             var source = CreateState();
             source.Phase = GamePhase.GlobalCard;
-            source.CurrentGlobalCardId = "g_missing_card";
+            source.CurrentGlobalCardId = source.GlobalDeckIds[0];
             string json = CommonspolyGameSaveCodec.Serialize(source);
+            json = json.Replace(
+                "\"currentGlobalCardId\":\"" + source.CurrentGlobalCardId + "\"",
+                "\"currentGlobalCardId\":\"g_missing_card\"");
 
             GameState restored;
             string error;
