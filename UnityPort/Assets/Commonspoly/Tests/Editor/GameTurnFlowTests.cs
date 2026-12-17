@@ -18,6 +18,27 @@ namespace Commonspoly.Tests
             });
         }
 
+        [TestCase(-1)]
+        [TestCase(4)]
+        public void AdvancePlayer_RejectsOutOfRangeActivePlayerIndexWithoutMutatingState(int invalidIndex)
+        {
+            var state = NewState();
+            state.ActivePlayerIndex = invalidIndex;
+            var originalPhase = state.Phase;
+            var originalRound = state.Round;
+            var originalRandomState = state.RandomState;
+
+            var result = TurnCycleRules.AdvancePlayer(state);
+
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual("INVALID_ACTIVE_PLAYER", result.ErrorCode);
+            Assert.AreSame(state, result.State);
+            Assert.AreEqual(invalidIndex, state.ActivePlayerIndex);
+            Assert.AreEqual(originalPhase, state.Phase);
+            Assert.AreEqual(originalRound, state.Round);
+            Assert.AreEqual(originalRandomState, state.RandomState);
+        }
+
         [Test]
         public void RollMoveAndResolve_AutomaticCommonLandingAdvancesToNextPlayer()
         {
