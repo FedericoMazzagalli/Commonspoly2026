@@ -299,6 +299,13 @@ The localization resolver and extensible catalog registration are in place. The 
 - Editor regression tests cover full English key coverage and the global/situation card propagation paths. They are committed source tests and have not yet been executed in Unity Editor.
 
 
+
+### Card-effect argument accuracy audit
+
+- The resistance-fund situation card now reports its actual capped Wellbeing cost as a structured argument. At the minimum Wellbeing value the rule deducts zero, and both the legacy Spanish fallback and localized English template now display that zero accurately.
+- The effect's calculation, minimum stat floor, Legitimacy reward, card identity and turn flow are unchanged.
+- An Editor regression test covers the minimum-Wellbeing case and verifies the structured argument and English rendering. It is committed source coverage; Unity Editor execution remains pending.
+
 ## Structured special-tile landing messages
 
 - Automatic tile-landing effects and pending special-tile decisions now return stable `game.tile.*` keys instead of relying on Spanish-only display strings.
