@@ -1,66 +1,94 @@
 var CommonspolyPersistentFsSyncRunning = false;
-var CommonspolyPersistentFsSyncWaiters = [];
+var CommonspolyPersistentFsSyncQueue = [];
 
-function CommonspolyNotifyStorageSync(callbackObjectName, message) {
+function CommonspolyNotifyStorage(callbackObjectName, methodName, message) {
   try {
     SendMessage(
       callbackObjectName,
-      "OnWebGlStorageSyncComplete",
+      methodName,
       message || ""
     );
   } catch (callbackError) {
-    console.error("Commonspoly: could not notify Unity about storage sync", callbackError);
+    console.error("Commonspoly: could not notify Unity about storage synchronization", callbackError);
   }
 }
 
 function CommonspolyRunPersistentFsSync() {
-  if (CommonspolyPersistentFsSyncRunning || CommonspolyPersistentFsSyncWaiters.length === 0) {
+  if (CommonspolyPersistentFsSyncRunning || CommonspolyPersistentFsSyncQueue.length === 0) {
     return;
   }
 
   CommonspolyPersistentFsSyncRunning = true;
-  // Freeze this batch: requests arriving during a sync are handled by the next one.
-  var activeWaiters = CommonspolyPersistentFsSyncWaiters.splice(
-    0,
-    CommonspolyPersistentFsSyncWaiters.length
-  );
+  // Keep populate and flush operations ordered; never run IDBFS syncs concurrently.
+  var firstRequest = CommonspolyPersistentFsSyncQueue.shift();
+  var activeWaiters = [firstRequest];
+  while (
+    CommonspolyPersistentFsSyncQueue.length > 0 &&
+    CommonspolyPersistentFsSyncQueue[0].populate === firstRequest.populate
+  ) {
+    activeWaiters.push(CommonspolyPersistentFsSyncQueue.shift());
+  }
 
-  try {
-    if (typeof FS === "undefined" || typeof FS.syncfs !== "function") {
-      activeWaiters.forEach(function (name) {
-        CommonspolyNotifyStorageSync(name, "IDBFS_SYNC_UNAVAILABLE");
-      });
-      CommonspolyPersistentFsSyncRunning = false;
-      CommonspolyRunPersistentFsSync();
-      return;
-    }
-
-    FS.syncfs(false, function (error) {
-      var message = error
-        ? "INDEXEDDB_SYNC_FAILED:" + String(error.message || error)
-        : "";
-
-      activeWaiters.forEach(function (name) {
-        CommonspolyNotifyStorageSync(name, message);
-      });
-
-      CommonspolyPersistentFsSyncRunning = false;
-      CommonspolyRunPersistentFsSync();
-    });
-  } catch (error) {
-    var message = "INDEXEDDB_SYNC_START_FAILED:" + String(error.message || error);
-    activeWaiters.forEach(function (name) {
-      CommonspolyNotifyStorageSync(name, message);
+  function completeAll(message) {
+    activeWaiters.forEach(function (request) {
+      CommonspolyNotifyStorage(
+        request.callbackObjectName,
+        request.callbackMethod,
+        message
+      );
     });
     CommonspolyPersistentFsSyncRunning = false;
     CommonspolyRunPersistentFsSync();
   }
+
+  try {
+    if (typeof FS === "undefined" || typeof FS.syncfs !== "function") {
+      completeAll("IDBFS_SYNC_UNAVAILABLE");
+      return;
+    }
+
+    // populate=true restores IndexedDB into the in-memory filesystem at startup.
+    // populate=false persists the in-memory filesystem after a save.
+    FS.syncfs(firstRequest.populate, function (error) {
+      var message = error
+        ? (firstRequest.populate ? "INDEXEDDB_INIT_FAILED:" : "INDEXEDDB_SYNC_FAILED:") +
+          String(error.message || error)
+        : "";
+      completeAll(message);
+    });
+  } catch (error) {
+    var prefix = firstRequest.populate
+      ? "INDEXEDDB_INIT_START_FAILED:"
+      : "INDEXEDDB_SYNC_START_FAILED:";
+    completeAll(prefix + String(error.message || error));
+  }
+}
+
+function CommonspolyQueuePersistentFsSync(callbackObjectName, callbackMethod, populate) {
+  CommonspolyPersistentFsSyncQueue.push({
+    callbackObjectName: callbackObjectName,
+    callbackMethod: callbackMethod,
+    populate: populate
+  });
+  CommonspolyRunPersistentFsSync();
 }
 
 mergeInto(LibraryManager.library, {
+  CommonspolyInitializePersistentFs: function (callbackObjectNamePtr) {
+    var callbackObjectName = UTF8ToString(callbackObjectNamePtr);
+    CommonspolyQueuePersistentFsSync(
+      callbackObjectName,
+      "OnWebGlStorageInitComplete",
+      true
+    );
+  },
+
   CommonspolySyncPersistentFs: function (callbackObjectNamePtr) {
     var callbackObjectName = UTF8ToString(callbackObjectNamePtr);
-    CommonspolyPersistentFsSyncWaiters.push(callbackObjectName);
-    CommonspolyRunPersistentFsSync();
+    CommonspolyQueuePersistentFsSync(
+      callbackObjectName,
+      "OnWebGlStorageSyncComplete",
+      false
+    );
   }
 });
