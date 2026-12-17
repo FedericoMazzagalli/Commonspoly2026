@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Commonspoly.Core.Domain;
 
 namespace Commonspoly.Presentation
@@ -59,13 +61,126 @@ namespace Commonspoly.Presentation
             return Resolve(key + ".description", value.Description, WeatherEnglishDescription(value.Kind));
         }
 
+        public static string WeatherConditionTitle(WeatherType type)
+        {
+            var key = "weather.condition." + type.ToString().ToLowerInvariant() + ".title";
+            return Resolve(key, WeatherConditionSpanishTitle(type), WeatherConditionEnglishTitle(type));
+        }
+
+        public static string WeatherConditionDescription(WeatherType type)
+        {
+            var key = "weather.condition." + type.ToString().ToLowerInvariant() + ".description";
+            return Resolve(key, WeatherConditionSpanishDescription(type), WeatherConditionEnglishDescription(type));
+        }
+
+        public static string WeatherConditionSummary(WeatherConditionData value)
+        {
+            if (value == null) return string.Empty;
+            var balance = UiFormat(
+                "environment.weather.balance_summary",
+                "Equilibrio ecológico del tablero: {0} bienes medioambientales comunes de {1}.",
+                "Board ecological balance: {0} environmental commons out of {1}.",
+                value.EnvironmentCommonCount, value.TotalEnvironmentTiles);
+            var description = WeatherConditionDescription(value.Type);
+            return string.IsNullOrWhiteSpace(description) ? balance : balance + " " + description;
+        }
+
+        public static string GoodTypeName(GoodType type)
+        {
+            var key = "good.type." + type;
+            return CommonspolyLocalization.Get(key, type.ToString());
+        }
+
+        public static string WeatherAffectedTiles(DynamicWeatherEvent value)
+        {
+            if (value == null) return string.Empty;
+            var names = new List<string>();
+            if (value.AffectedTileIds != null && value.AffectedTileIds.Count > 0)
+            {
+                var seen = new HashSet<int>();
+                foreach (var id in value.AffectedTileIds)
+                {
+                    if (!seen.Add(id)) continue;
+                    names.Add(CommonspolyBoardText.NameById(id));
+                }
+            }
+            else if (value.AffectedTileNames != null)
+            {
+                names.AddRange(value.AffectedTileNames.Where(name => !string.IsNullOrWhiteSpace(name)));
+            }
+            return string.Join(", ", names.ToArray());
+        }
+
+        public static string WeatherAffectedGoods(DynamicWeatherEvent value)
+        {
+            if (value == null || value.AffectedGoodTypes == null) return string.Empty;
+            var goods = new List<string>();
+            foreach (var good in value.AffectedGoodTypes)
+            {
+                var localized = GoodTypeName(good);
+                if (!goods.Contains(localized)) goods.Add(localized);
+            }
+            return string.Join(", ", goods.ToArray());
+        }
+
+        private static string WeatherConditionSpanishTitle(WeatherType type)
+        {
+            switch (type)
+            {
+                case WeatherType.Rain: return "Lluvia";
+                case WeatherType.Snow: return "Nieve";
+                case WeatherType.Sunny: return "Día soleado";
+                case WeatherType.Drought: return "Sequía";
+                case WeatherType.Temperate: return "Brisa templada";
+                default: return "Clima templado";
+            }
+        }
+
+        private static string WeatherConditionEnglishTitle(WeatherType type)
+        {
+            switch (type)
+            {
+                case WeatherType.Rain: return "Rain";
+                case WeatherType.Snow: return "Snow";
+                case WeatherType.Sunny: return "Sunny day";
+                case WeatherType.Drought: return "Drought";
+                case WeatherType.Temperate: return "Mild breeze";
+                default: return "Temperate weather";
+            }
+        }
+
+        private static string WeatherConditionSpanishDescription(WeatherType type)
+        {
+            switch (type)
+            {
+                case WeatherType.Rain: return "Las lluvias nutren el territorio.";
+                case WeatherType.Snow: return "La nieve ralentiza las actividades al aire libre.";
+                case WeatherType.Sunny: return "La luz solar favorece los espacios comunes.";
+                case WeatherType.Drought: return "La sequía tensiona los recursos ambientales.";
+                case WeatherType.Temperate: return "Una brisa moderada acompaña la actividad comunitaria.";
+                default: return string.Empty;
+            }
+        }
+
+        private static string WeatherConditionEnglishDescription(WeatherType type)
+        {
+            switch (type)
+            {
+                case WeatherType.Rain: return "Rainfall nourishes the land.";
+                case WeatherType.Snow: return "Snow slows outdoor activity.";
+                case WeatherType.Sunny: return "Sunlight supports shared spaces.";
+                case WeatherType.Drought: return "Drought puts pressure on environmental resources.";
+                case WeatherType.Temperate: return "A mild breeze accompanies community activity.";
+                default: return string.Empty;
+            }
+        }
+
         public static string WeatherAlert(DynamicWeatherEvent value)
         {
             if (value == null) return string.Empty;
-            var affected = value.AffectedTileNames != null && value.AffectedTileNames.Count > 0
-                ? string.Join(", ", value.AffectedTileNames.ToArray())
-                : value.AffectedGoodTypes != null && value.AffectedGoodTypes.Count > 0
-                    ? string.Join(", ", value.AffectedGoodTypes.ToArray()) : string.Empty;
+            var affected = WeatherAffectedTiles(value);
+            if (string.IsNullOrWhiteSpace(affected))
+                affected = WeatherAffectedGoods(value);
             var fallback = CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase)
                 ? "{0} ({1}) in {2}." : "{0} ({1}) en {2}.";
             var template = CommonspolyLocalization.Get("weather.alert", fallback);
