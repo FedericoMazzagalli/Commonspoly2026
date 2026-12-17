@@ -26,6 +26,8 @@ namespace Commonspoly.Presentation
         private Button _resumeButton;
         private Label _resumeStatus;
         private Label _status;
+        private bool _persistentStorageReady;
+        private string _persistentStorageError;
 
         public event Action<GameMode> ModeSelected;
         public event Action<string> LaunchRejected;
@@ -54,7 +56,22 @@ namespace Commonspoly.Presentation
         private void Awake()
         {
             _document = GetComponent<UIDocument>();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            CommonspolyPersistentStorageBootstrap.EnsureInitialized(
+                this, OnPersistentStorageInitialized);
+#else
+            _persistentStorageReady = true;
+#endif
             BuildInterface();
+        }
+
+        private void OnPersistentStorageInitialized(string error)
+        {
+            _persistentStorageReady = true;
+            _persistentStorageError = error;
+            if (_soloButton != null) _soloButton.SetEnabled(true);
+            if (_localButton != null) _localButton.SetEnabled(true);
+            RefreshSavedGameResumeState();
         }
 
         private void OnEnable()
@@ -178,12 +195,14 @@ namespace Commonspoly.Presentation
             modes.Add(MakeLabel(L("menu.choose_mode", "ELEGÍ CÓMO JUGAR"), 14, true,
                 new Color(0.95f, 0.72f, 0.22f)));
             _soloButton = MakeButton(L("menu.solo", "JUGAR SOLO"), StartSolo, true);
+            _soloButton.SetEnabled(_persistentStorageReady);
             modes.Add(_soloButton);
             modes.Add(MakeLabel(
                 L("menu.solo.description", "Una persona juega junto a participantes controlados por la IA."),
                 12, false, new Color(0.68f, 0.75f, 0.78f)));
 
             _localButton = MakeButton(L("menu.local", "MULTIJUGADOR LOCAL"), StartLocal, false);
+            _localButton.SetEnabled(_persistentStorageReady);
             modes.Add(_localButton);
             modes.Add(MakeLabel(
                 L("menu.local.description", "De 2 a 8 participantes en el mismo dispositivo, por turnos."),
@@ -216,6 +235,22 @@ namespace Commonspoly.Presentation
         {
             if (_resumeButton == null || _resumeStatus == null) return;
             _resumeButton.SetEnabled(false);
+
+            if (!_persistentStorageReady)
+            {
+                _resumeStatus.text = L(
+                    "menu.resume.loading", "Recuperando partidas guardadas del navegador…");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(_persistentStorageError))
+            {
+                _resumeStatus.text = CommonspolyLocalization.Format(
+                    "menu.resume.storage_error",
+                    "No se pudo acceder al almacenamiento del navegador: {0}",
+                    _persistentStorageError);
+                return;
+            }
 
             if (!CommonspolyLocalSaveStore.HasSave)
             {
