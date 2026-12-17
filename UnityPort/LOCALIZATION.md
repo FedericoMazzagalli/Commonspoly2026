@@ -367,3 +367,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - Spanish and English catalogs provide the display text, resolved when the reputation history is rendered. Existing reason strings remain as backward-compatible fallbacks for older events and consumers.
 - Editor regression coverage checks both reasons in Spanish and English after changing the active locale.
 - Reputation deltas (+1 for sustaining the assembly and +3 for the collective uprising), round values, player movement, category conversion and turn progression are unchanged. The tests are committed source coverage only and have not yet been executed in Unity Editor.
+
+## Semantic solidarity-rescue reputation reason
+
+- Both rescue paths (the rescue after the speculator turn and the proactive in-turn rescue) now store `reputation.reason.solidarity_rescue` with the rescued participant's name as an argument.
+- Spanish and English catalogs render the same reason dynamically; legacy Spanish reason text remains stored as a fallback for older consumers.
+- Editor regression coverage checks the stable key and the localized name in both rescue paths, including a locale switch.
+- Rescue costs, refunds, +4 Neighborhood Reputation, detention state changes, and turn phases are unchanged. Unity Editor execution remains pending.
