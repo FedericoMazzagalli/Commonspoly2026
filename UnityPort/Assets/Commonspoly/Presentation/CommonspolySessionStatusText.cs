@@ -224,7 +224,8 @@ namespace Commonspoly.Presentation
                     fallbackTemplate = "Movimiento resuelto; falta aplicar el efecto de la casilla y avanzar el turno. Dado: {0} · destino: {1}.";
                     break;
                 default:
-                    if (messageKey.StartsWith("game.", StringComparison.Ordinal))
+                    if (messageKey.StartsWith("game.", StringComparison.Ordinal) ||
+                        messageKey.StartsWith("session.status.", StringComparison.Ordinal))
                         fallbackTemplate = fallbackMessage ?? string.Empty;
                     else
                         return Localize(fallbackMessage);
