@@ -226,6 +226,31 @@ namespace Commonspoly.Tests
             Assert.IsTrue(result.Success, result.ErrorCode);
             Assert.AreEqual("game.rescue.detention", result.MessageKey);
             Assert.AreEqual(3, result.MessageArguments.Length);
+            var detentionReason = result.State.Players.First(player => player.Id == rescuer.Id).ReputationHistory[0];
+            Assert.AreEqual("reputation.reason.solidarity_rescue", detentionReason.ReasonKey);
+            CommonspolyLocalization.SetLocale("en", false);
+            Assert.AreEqual("Solidarity rescue of " + victim.Name,
+                CommonspolyReputationText.LocalizeReason(detentionReason));
+
+            var inTurnState = NewState();
+            inTurnState.Phase = GamePhase.PlayerTurnReady;
+            inTurnState.ActivePlayerIndex = 1;
+            var inTurnVictim = inTurnState.Players[0];
+            var inTurnRescuer = inTurnState.ActivePlayer;
+            inTurnVictim.IsDetained = true;
+            inTurnVictim.DetentionRoundsLeft = 1;
+            inTurnRescuer.Wellness = 20;
+            var inTurn = GameTurnCoordinator.ResolveInTurnRescue(
+                inTurnState, inTurnRescuer.Id, inTurnVictim.Id);
+            Assert.IsTrue(inTurn.Success, inTurn.ErrorCode);
+            var inTurnReason = inTurn.State.Players.First(player => player.Id == inTurnRescuer.Id)
+                .ReputationHistory[0];
+            Assert.AreEqual("reputation.reason.solidarity_rescue", inTurnReason.ReasonKey);
+            Assert.AreEqual("Solidarity rescue of " + inTurnVictim.Name,
+                CommonspolyReputationText.LocalizeReason(inTurnReason));
+            CommonspolyLocalization.SetLocale("es", false);
+            Assert.AreEqual("Rescate solidario de " + inTurnVictim.Name,
+                CommonspolyReputationText.LocalizeReason(inTurnReason));
             CommonspolyLocalization.SetLocale("en", false);
             var rendered = CommonspolySessionStatusText.Localize(result.MessageKey, result.MessageArguments, result.Message);
             StringAssert.Contains(rescuer.Name, rendered);
