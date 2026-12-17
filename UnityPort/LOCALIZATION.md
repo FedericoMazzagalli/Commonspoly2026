@@ -411,3 +411,11 @@ The localization resolver and extensible catalog registration are in place. The 
 - The card-presentation regression now iterates the live global and situation card catalogs rather than checking only representative IDs.
 - Every global card must provide English title and description; every situation card must provide English title, description, and impact text. The test also checks that the resolved English strings are non-empty and that catalog size matches the reviewed translation set (44 cards).
 - This protects the card reveal and decision panels from silently falling back to Spanish when new cards are added. It is a source-level Editor test; Unity Editor execution remains pending.
+
+## Conditional global-card outcome regression coverage
+
+- Added an Editor regression that drives both sides of every conditional global-card branch: climate shelters, open science, debt audit, shared water, right to the city, predatory tourism and the resilience fund.
+- Each case asserts the exact structured outcome key and verifies that the English HUD adapter renders the corresponding catalog entry instead of the Spanish fallback.
+- The test also makes the current contract explicit: global-card effects do not currently emit secondary notices. Situation-card climate notices remain a separate, already-covered path.
+- Test fixtures alter only their in-memory game state to reach each condition; no production rule, numerical effect, card identity, deck order or random-state behavior is changed.
+- This is committed Editor test source. It has not been executed in Unity Editor; compile and Test Runner verification remain pending.
