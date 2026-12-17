@@ -574,6 +574,15 @@ namespace Commonspoly.Tests
                     state, "TURN_END", "Jugador Uno", out error), error);
                 Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
                     state, "CHECKPOINT", null, out error), error);
+
+                string checkpointJson = System.IO.File.ReadAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath);
+                Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
+                    checkpointJson, out reason, out endedBy, out count));
+                Assert.AreEqual("CHECKPOINT", reason);
+                Assert.AreEqual("Jugador Uno", endedBy);
+                Assert.AreEqual(1, count);
+
                 Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
                     state, "ROUND_END", "Cierre de Ronda 1", out error), error);
 
