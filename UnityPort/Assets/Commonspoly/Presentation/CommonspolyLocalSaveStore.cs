@@ -658,7 +658,13 @@ namespace Commonspoly.Presentation
 
         public static string PrimarySavePath
         {
-            get { return Path.Combine(Application.persistentDataPath, SaveFileName); }
+            get
+            {
+                string persistentRoot = Application.persistentDataPath;
+                if (string.IsNullOrWhiteSpace(persistentRoot))
+                    throw new InvalidOperationException("SAVE_PERSISTENT_PATH_UNAVAILABLE");
+                return Path.Combine(persistentRoot, SaveFileName);
+            }
         }
 
         public static string BackupSavePath
@@ -728,9 +734,14 @@ namespace Commonspoly.Presentation
             {
                 Directory.CreateDirectory(directory);
                 byte[] bytes = new UTF8Encoding(false).GetBytes(json);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                const FileOptions storageOptions = FileOptions.None;
+#else
+                const FileOptions storageOptions = FileOptions.WriteThrough;
+#endif
                 using (var stream = new FileStream(
                     temporary, FileMode.Create, FileAccess.Write, FileShare.None,
-                    8192, FileOptions.WriteThrough))
+                    8192, storageOptions))
                 {
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(true);
@@ -790,12 +801,12 @@ namespace Commonspoly.Presentation
         {
             state = null;
             error = null;
-            string primary = PrimarySavePath;
-            string backup = BackupSavePath;
             string primaryError = null;
 
             try
             {
+                string primary = PrimarySavePath;
+                string backup = BackupSavePath;
                 if (File.Exists(primary))
                 {
                     if (TryLoadFile(primary, force, out state, out primaryError))
