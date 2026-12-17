@@ -27,6 +27,9 @@ namespace Commonspoly.Presentation
             public int schemaVersion;
             public string savedAtUtc;
             public bool autoResumeOnReload;
+            public string autosaveReason;
+            public string lastEndedTurnBy;
+            public int autosaveCount;
             public GameStateSaveData state;
         }
 
@@ -173,7 +176,12 @@ namespace Commonspoly.Presentation
             public int triggeredAtRound;
         }
 
-        public static string Serialize(GameState state, bool autoResumeOnReload = true)
+        public static string Serialize(
+            GameState state,
+            bool autoResumeOnReload = true,
+            string autosaveReason = "CHECKPOINT",
+            string lastEndedTurnBy = null,
+            int autosaveCount = 0)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
             RuleResult validation = new BasicGameRules().ValidateState(state);
@@ -213,6 +221,9 @@ namespace Commonspoly.Presentation
                 schemaVersion = CurrentSchemaVersion,
                 savedAtUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 autoResumeOnReload = autoResumeOnReload,
+                autosaveReason = NormalizeAutosaveReason(autosaveReason),
+                lastEndedTurnBy = lastEndedTurnBy,
+                autosaveCount = Math.Max(0, autosaveCount),
                 state = data
             };
             return JsonUtility.ToJson(envelope, false);
@@ -265,6 +276,50 @@ namespace Commonspoly.Presentation
             {
                 error = "SAVE_DECODE_FAILED:" + exception.GetType().Name;
                 return false;
+            }
+        }
+
+        public static bool TryReadMetadata(
+            string json,
+            out string autosaveReason,
+            out string lastEndedTurnBy,
+            out int autosaveCount)
+        {
+            autosaveReason = "CHECKPOINT";
+            lastEndedTurnBy = null;
+            autosaveCount = 0;
+            GameState ignoredState;
+            string ignoredError;
+            if (!TryDeserialize(json, out ignoredState, out ignoredError, true))
+                return false;
+
+            try
+            {
+                SaveEnvelope envelope = JsonUtility.FromJson<SaveEnvelope>(json);
+                if (envelope == null) return false;
+                autosaveReason = NormalizeAutosaveReason(envelope.autosaveReason);
+                lastEndedTurnBy = envelope.lastEndedTurnBy;
+                autosaveCount = Math.Max(0, envelope.autosaveCount);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string NormalizeAutosaveReason(string reason)
+        {
+            switch (reason)
+            {
+                case "TURN_END":
+                case "ROUND_END":
+                case "GAME_OVER":
+                case "MANUAL":
+                case "CHECKPOINT":
+                    return reason;
+                default:
+                    return "CHECKPOINT";
             }
         }
 
@@ -692,6 +747,12 @@ namespace Commonspoly.Presentation
 
         public static bool TrySave(GameState state, out string error)
         {
+            return TrySave(state, "CHECKPOINT", null, out error);
+        }
+
+        public static bool TrySave(
+            GameState state, string autosaveReason, string lastEndedTurnBy, out string error)
+        {
             error = null;
             if (state == null)
             {
@@ -706,13 +767,59 @@ namespace Commonspoly.Presentation
 
             try
             {
-                string json = CommonspolyGameSaveCodec.Serialize(state);
+                string reason = NormalizeAutosaveReason(autosaveReason);
+                int previousCount = ReadPreviousAutosaveCount();
+                int nextCount = previousCount;
+                if (reason == "TURN_END" || reason == "ROUND_END" || reason == "GAME_OVER")
+                    nextCount = previousCount == int.MaxValue ? int.MaxValue : previousCount + 1;
+
+                string json = CommonspolyGameSaveCodec.Serialize(
+                    state, true, reason, lastEndedTurnBy, nextCount);
                 return TryWriteJson(json, out error);
             }
             catch (Exception exception)
             {
                 error = "SAVE_WRITE_FAILED:" + exception.GetType().Name;
                 return false;
+            }
+        }
+
+        private static int ReadPreviousAutosaveCount()
+        {
+            string[] candidates = { PrimarySavePath, BackupSavePath };
+            foreach (string candidate in candidates)
+            {
+                try
+                {
+                    if (!File.Exists(candidate)) continue;
+                    string reason;
+                    string endedBy;
+                    int count;
+                    if (CommonspolyGameSaveCodec.TryReadMetadata(
+                        File.ReadAllText(candidate, Encoding.UTF8),
+                        out reason, out endedBy, out count))
+                        return count;
+                }
+                catch
+                {
+                    // An unreadable or invalid slot cannot contribute metadata.
+                }
+            }
+            return 0;
+        }
+
+        private static string NormalizeAutosaveReason(string reason)
+        {
+            switch (reason)
+            {
+                case "TURN_END":
+                case "ROUND_END":
+                case "GAME_OVER":
+                case "MANUAL":
+                case "CHECKPOINT":
+                    return reason;
+                default:
+                    return "CHECKPOINT";
             }
         }
 
