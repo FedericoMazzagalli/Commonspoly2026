@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Scripting;
 
 namespace Commonspoly.Presentation
 {
@@ -62,6 +63,7 @@ namespace Commonspoly.Presentation
         }
 
         /// <summary>Called by the WebGL .jslib after IndexedDB has populated the virtual filesystem.</summary>
+        [Preserve]
         public void OnWebGlStorageInitComplete(string result)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
