@@ -78,6 +78,10 @@ The first persistence slice is now published:
 
 Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, active-card catalog references, exact deck integrity, pending rescue and round-transition phases, unsupported schema rejection, invalid positions, auto-resume policy, transient-phase normalization, online-save rejection, pending neighborhood-vote reconstruction, invalid situation-card state, inconsistent round boundaries, file backup recovery, invalid-checkpoint preservation, legacy PlayerPrefs migration, large-file writes, and file save/load/clear.
 
+## Manual resume menu — 2026-12-17
+
+The main menu's saved-match panel reads the file through the same validated codec as gameplay and displays a local Solo or Local Multiplayer save only when its phase and roster are resumable. The **Continue Match** action re-reads the save immediately before scene loading, queues the saved mode/player roster/difficulty as a one-shot launch request, and sets an explicit manual-resume flag. The gameplay session consumes that flag and passes it to TryLoad, so an intentional manual resume can proceed even when the stored automatic-resume policy is disabled. Online saves, unsupported phases, invalid rosters, and completed matches are rejected. New launch-configuration tests cover accepted Solo/local rosters, explicit force-resume propagation, and rejected phases/online mode.
+
 ## Platform storage references
 
 - Unity 6.3 `Application.persistentDataPath`: https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/application/persistentdatapath
@@ -89,7 +93,7 @@ Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state ro
 ## Remaining limitations
 
 - Schema version 1 is a new Unity format. There is no migration from the browser game's TypeScript LocalStorage payload; those schemas are not binary- or field-compatible.
-- The initial UI does not yet expose save-slot management or a user-facing autosave metadata panel. The service supports forced manual restore when a future resume UI is added.
+- The main menu now exposes a validated **Continue Match** entry for one local save. It shows the saved mode, round, and participant count; disables the action for missing/corrupt/incompatible saves; and excludes online and completed matches. Selecting it requests an explicit manual restore, even if automatic resume is disabled. Save-slot selection, deletion controls, and a richer autosave history panel are still not implemented.
 - The file backend avoids the 1 MB PlayerPrefs value limit on WebGL. WebGL still depends on browser IndexedDB quotas and user storage settings, so real browser quota tests remain necessary. Unity's WebGL filesystem writes need persistence synchronization; a `.jslib` bridge calls `FS.syncfs(false, ...)`, serializes overlapping requests, and reports completion/errors to the session. The Web build template should leave `autoSyncPersistentDataPath` unset/false while this explicit bridge is used. `Application.persistentDataPath` maps to IndexedDB-backed storage on Web and to the app's persistent files directory on Android/desktop. Console platform path and certification checks remain pending.
 - The Web platform does not support `OnApplicationQuit`. The session also requests IDBFS synchronization at startup, on focus loss, and on pause; browser-close recovery still needs hands-on WebGL validation.
 - Local file saves are not cloud backups. Online matches must recover from their authoritative room service.
