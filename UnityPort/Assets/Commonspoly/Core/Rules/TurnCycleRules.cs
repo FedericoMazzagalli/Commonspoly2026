@@ -15,6 +15,8 @@ namespace Commonspoly.Core.Rules
                 return RuleResult.Fail("INVALID_PHASE", "No corresponde avanzar el turno de participantes.", source);
             if (source.Players == null || source.Players.Count == 0)
                 return RuleResult.Fail("NO_PLAYERS", "No hay participantes.", source);
+            if (source.ActivePlayerIndex < 0 || source.ActivePlayerIndex >= source.Players.Count)
+                return RuleResult.Fail("INVALID_ACTIVE_PLAYER", "El índice de participante activo está fuera de rango.", source);
 
             var nextIndex = source.ActivePlayerIndex + 1;
             var eventAdvance = AdvanceDynamicEvents(source);
