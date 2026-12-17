@@ -27,6 +27,30 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void CardDrawStatusMessagesAreStructuredAndLocalizedInBothLocales()
+        {
+            var global = CardRuntimeRules.DrawGlobalCard(NewState());
+            var situation = CardRuntimeRules.DrawSituationCard(NewState());
+
+            Assert.IsTrue(global.Success);
+            Assert.IsTrue(situation.Success);
+            Assert.AreEqual("game.card.global.drawn", global.MessageKey);
+            Assert.AreEqual("game.card.situation.drawn", situation.MessageKey);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            StringAssert.Contains("Carta global robada",
+                CommonspolySessionStatusText.Localize(global.MessageKey, global.MessageArguments, global.Message));
+            StringAssert.Contains("Carta de situación robada",
+                CommonspolySessionStatusText.Localize(situation.MessageKey, situation.MessageArguments, situation.Message));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            StringAssert.Contains("Global card drawn",
+                CommonspolySessionStatusText.Localize(global.MessageKey, global.MessageArguments, global.Message));
+            StringAssert.Contains("Situation card drawn",
+                CommonspolySessionStatusText.Localize(situation.MessageKey, situation.MessageArguments, situation.Message));
+        }
+
+        [Test]
         public void AutomaticTileOutcomeKeysExistInSpanishAndEnglishCatalogs()
         {
             var keys = new[]
