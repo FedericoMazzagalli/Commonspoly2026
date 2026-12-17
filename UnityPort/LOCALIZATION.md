@@ -444,3 +444,14 @@ The localization resolver and extensible catalog registration are in place. The 
 - Added deterministic Editor regression coverage for mutual protection, the one-attack-per-wave limit, detention and rescue-phase entry, Common → Public vandalism, and Public → Private speculative purchase. Tests also assert that rule execution does not mutate the source state.
 - No production speculator behavior or probabilities were changed in this pass; the work adds parity evidence and regression tests.
 - These are committed Unity Editor test sources and have not been executed in Unity Editor. Compilation and Test Runner verification remain pending.
+
+
+## Detention rescue parity audit
+
+- The source game offers a solidarity rescue only from another participant who is not detained and can pay the full bail while retaining at least 1 Wellness.
+- Bail is charged per remaining detention round. In the Official ruleset the base rate is 2 Wellness per round. In Expanded, the victim's citizenship/social-class base rate is 1 or 2; the rescuer's reputation tier adjusts the rate by -1, 0, or +1, with a floor of 1.
+- A successful rescue grants +4 Neighborhood Reputation. The participant with ID `carolina` receives the +1 Wellness care-network refund after paying bail.
+- A rescue during the speculator phase clears the pending rescue and advances to round transition. A proactive rescue during the rescuer's own regular turn keeps that turn active.
+- Detention duration is decremented when the detained participant reaches their own turn: if more than one round remains, they lose the turn and the counter decreases; otherwise they are released before acting.
+- Unity validation now rejects a detained rescuer and a target with no remaining detention rounds, matching the source modal's eligibility constraints and preventing zero-cost malformed rescues.
+- Regression coverage is in `Tests/Editor/DetentionRescueRulesTests.cs`. These tests were added as source; they have not been executed in the Unity Editor in this workflow.
