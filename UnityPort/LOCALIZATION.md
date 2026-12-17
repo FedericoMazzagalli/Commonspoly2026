@@ -426,3 +426,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - Added formatted-argument checks for the resistance-fund card at minimum Wellness (zero actual cost) and above minimum, plus the two rent-speculation loss values. These assertions protect the numeric arguments from being replaced by hard-coded display text.
 - Strengthened the expanded-rules weather-notice flow: the favorable climate notice is now checked after it survives card runtime and turn coordination, and is rendered in both Spanish and English through the same notice adapter used by the HUD.
 - No production rule code or RNG behavior changed. The additions are Editor test source and documentation; execution in Unity Editor remains pending.
+
+## Turn-cycle and round-20 parity audit
+
+- Compared the Unity turn/round flow against the original `checkEndGameConditions` and `advanceToNextTurn` implementation.
+- `TurnCycleRules.AdvancePlayer` now rejects a negative or out-of-range `ActivePlayerIndex` with `INVALID_ACTIVE_PLAYER` before advancing dynamic events or invoking the speculator phase. This prevents malformed state from being treated as the end of the player sequence and preserves the source state on rejection.
+- Editor regression cases cover both invalid index boundaries and verify that phase, round, random state and player index remain unchanged.
+- End-to-end round-20 tests now exercise the actual round-transition entry point: all-common goods produce community victory; no private goods with public goods remaining produce a draw; remaining private goods produce defeat. Each case verifies that the match ends while still recorded as round 20, without drawing a round-21 global card.
+- The original rule ordering is preserved: community victory is evaluated before the 20-round timeout. No player order, card draw, numerical effect or random-state behavior is changed for valid states.
+- These are committed Unity Editor test sources; they have not been executed in Unity Editor. Compilation and Test Runner verification remain pending.
