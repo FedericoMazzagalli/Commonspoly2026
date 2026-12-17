@@ -567,6 +567,9 @@ namespace Commonspoly.Tests
             try
             {
                 string error;
+                string reason;
+                string endedBy;
+                int count;
                 var state = CreateState();
                 Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
                     state, "CHECKPOINT", null, out error), error);
@@ -586,9 +589,6 @@ namespace Commonspoly.Tests
                 Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
                     state, "ROUND_END", "Cierre de Ronda 1", out error), error);
 
-                string reason;
-                string endedBy;
-                int count;
                 string json = System.IO.File.ReadAllText(
                     CommonspolyLocalSaveStore.PrimarySavePath);
                 Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
