@@ -6,12 +6,14 @@
  */
 "use strict";
 
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
-const bridgePath = path.join(
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const bridgePath = join(
   __dirname,
   "..",
   "Assets",
@@ -19,7 +21,7 @@ const bridgePath = path.join(
   "WebGL",
   "CommonspolyPersistentStorage.jslib"
 );
-const source = fs.readFileSync(bridgePath, "utf8");
+const source = readFileSync(bridgePath, "utf8");
 
 function createRuntime(fileSystem) {
   const pendingSyncs = [];
