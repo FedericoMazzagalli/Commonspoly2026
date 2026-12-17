@@ -1,0 +1,229 @@
+using System.Linq;
+using Commonspoly.Core.Domain;
+using Commonspoly.Core.Randomness;
+using Commonspoly.Core.Rules;
+using Commonspoly.Presentation;
+using NUnit.Framework;
+
+namespace Commonspoly.Tests
+{
+    public sealed class CommonspolyLocalSaveStoreTests
+    {
+        private static GameState CreateState()
+        {
+            return new BasicGameRules().CreateNewGame(new NewGameConfig
+            {
+                Seed = 918273u,
+                Mode = GameMode.Solo,
+                PlayerCount = 2,
+                HumanPlayerCount = 1,
+                SpeculatorCount = 1,
+                Difficulty = DifficultyLevel.InTransition,
+                Ruleset = RulesetMode.Expanded
+            });
+        }
+
+        [Test]
+        public void JsonRoundTrip_PreservesPendingChoicesDecksAndDeterministicContinuation()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.TileActionDecision;
+            source.CurrentDiceRoll = 5;
+            source.CurrentSituationCardId = source.SituationDeckIds[0];
+            source.GlobalDeckCursor = 2;
+            source.SituationDeckCursor = 3;
+            source.PendingAgoraVote = true;
+            source.PendingDetentionRescue = false;
+            source.LastWeatherKind = DynamicWeatherEventKind.SolarBloom;
+            source.TurnsSinceLastWeatherEvent = 4;
+            source.LastCrisisId = "crisis_water_stress";
+            source.TurnsSinceLastCrisis = 2;
+
+            PlayerState player = source.Players[0];
+            player.Bio = "Defensora del conocimiento libre";
+            player.UniqueBonusId = "bonus_open_knowledge";
+            player.UniqueBonusGoodType = GoodType.Knowledge;
+            player.NeighborhoodReputation = 7;
+            player.ReputationHistory.Add(new ReputationEvent
+            {
+                Id = "rep_1",
+                Round = 2,
+                Delta = 3,
+                ReasonKey = "reputation.community_help",
+                ReasonArguments = new[] { "hospital" },
+                Positive = true
+            });
+
+            BoardTile resource = source.Tiles.First(t => t.GoodType.HasValue);
+            resource.TransformedAtRound = 6;
+            resource.ColumnIndex = 2;
+            resource.TransformedById = player.Id;
+            resource.TransformedByName = player.Name;
+            BoardTile special = source.Tiles.First(t => !t.GoodType.HasValue);
+            special.TransformedAtRound = null;
+            special.ColumnIndex = null;
+
+            source.SpeculatorActionLogs.Add(new SpeculatorActionRecord
+            {
+                Id = "action_1",
+                Round = 2,
+                SpeculatorId = 1,
+                Kind = SpeculatorActionKind.AttackPlayer,
+                PreviousTileState = GoodState.Private,
+                NextTileState = GoodState.Public,
+                DeltaPoints = -2,
+                DetentionRounds = 1,
+                Details = "Ataque registrado"
+            });
+            source.ActiveCrisis = new UnexpectedCrisisEvent
+            {
+                Id = "crisis_1",
+                Title = "Crisis hídrica",
+                Description = "Escasez de agua",
+                AffectedGoodType = GoodType.Environment,
+                UnlockCostDelta = 2,
+                TurnsRemaining = 1,
+                TotalTurns = 3,
+                Severity = CrisisSeverity.Critical,
+                TriggeredAtRound = 2
+            };
+            source.ActiveWeatherEvent = new DynamicWeatherEvent
+            {
+                Id = "weather_1",
+                Kind = DynamicWeatherEventKind.Heatwave,
+                WeatherType = WeatherType.Drought,
+                Title = "Ola de calor",
+                AffectedTileIds = new System.Collections.Generic.List<int> { 2, 7 },
+                AffectedTileNames = new System.Collections.Generic.List<string> { "Hospital", "Centro" },
+                AffectedGoodTypes = new System.Collections.Generic.List<GoodType> { GoodType.Health },
+                TurnsRemaining = 2,
+                TotalTurns = 3,
+                Severity = DynamicWeatherSeverity.Hazard
+            };
+            source.WeatherAdvancedConfig.EventFrequencyMultiplier = 1.35;
+            source.WeatherAdvancedConfig.MinCooldownTurns = 4;
+            source.WeatherMode = WeatherMode.Snow;
+            source.WeatherIntensity = 0.63;
+            source.NeighborhoodDecision = new NeighborhoodDecisionState
+            {
+                Id = "decision_1",
+                I18nKey = "decision.community",
+                TargetTileIds = new System.Collections.Generic.List<int> { 2, 7 },
+                VotesCast = new System.Collections.Generic.List<string> { "player_a" },
+                TrustAccumulated = 1.75,
+                RequiredTrust = 2.5,
+                RewardSummary = "Bien común"
+            };
+
+            uint expectedNextRandom = new DeterministicRandom(source.RandomState).NextUInt();
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+
+            GameState restored;
+            string error;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
+
+            Assert.AreEqual(source.Phase, restored.Phase);
+            Assert.AreEqual(source.CurrentDiceRoll, restored.CurrentDiceRoll);
+            Assert.AreEqual(source.Mode, restored.Mode);
+            Assert.AreEqual(source.Ruleset, restored.Ruleset);
+            Assert.AreEqual(source.RandomSeed, restored.RandomSeed);
+            Assert.AreEqual(source.RandomState, restored.RandomState);
+            Assert.AreEqual(expectedNextRandom, new DeterministicRandom(restored.RandomState).NextUInt());
+            CollectionAssert.AreEqual(source.GlobalDeckIds, restored.GlobalDeckIds);
+            CollectionAssert.AreEqual(source.SituationDeckIds, restored.SituationDeckIds);
+            Assert.AreEqual(source.GlobalDeckCursor, restored.GlobalDeckCursor);
+            Assert.AreEqual(source.SituationDeckCursor, restored.SituationDeckCursor);
+            Assert.AreEqual(source.CurrentSituationCardId, restored.CurrentSituationCardId);
+            Assert.IsTrue(restored.PendingAgoraVote);
+            Assert.IsFalse(restored.PendingDetentionRescue);
+            Assert.AreEqual(GoodType.Knowledge, restored.Players[0].UniqueBonusGoodType);
+            Assert.AreEqual(1, restored.Players[0].ReputationHistory.Count);
+            Assert.AreEqual(6, restored.Tiles.First(t => t.Id == resource.Id).TransformedAtRound);
+            Assert.IsNull(restored.Tiles.First(t => t.Id == special.Id).ColumnIndex);
+            Assert.AreEqual(GoodState.Private, restored.SpeculatorActionLogs[0].PreviousTileState);
+            Assert.AreEqual(-2, restored.SpeculatorActionLogs[0].DeltaPoints);
+            Assert.AreEqual(GoodType.Environment, restored.ActiveCrisis.AffectedGoodType);
+            Assert.AreEqual("weather_1", restored.ActiveWeatherEvent.Id);
+            Assert.AreEqual(1.35, restored.WeatherAdvancedConfig.EventFrequencyMultiplier, 0.0001);
+            Assert.AreEqual(WeatherMode.Snow, restored.WeatherMode);
+            Assert.AreEqual(0.63, restored.WeatherIntensity, 0.0001);
+            CollectionAssert.AreEqual(new[] { "player_a" }, restored.NeighborhoodDecision.VotesCast);
+        }
+
+        [Test]
+        public void JsonRoundTrip_PreservesNullValuesRatherThanConvertingThemToDefaults()
+        {
+            var source = CreateState();
+            source.CurrentDiceRoll = null;
+            source.LastWeatherKind = null;
+            source.Players[0].UniqueBonusGoodType = null;
+            source.Tiles.First(t => t.GoodType.HasValue).TransformedAtRound = null;
+            source.Tiles.First(t => t.GoodType.HasValue).ColumnIndex = null;
+            source.SpeculatorActionLogs.Add(new SpeculatorActionRecord
+            {
+                Id = "nullable_action",
+                Kind = SpeculatorActionKind.Move,
+                PreviousTileState = null,
+                NextTileState = null,
+                DeltaPoints = null,
+                DetentionRounds = null
+            });
+            source.ActiveCrisis = new UnexpectedCrisisEvent
+            {
+                Id = "crisis_without_category",
+                Severity = CrisisSeverity.Warning,
+                AffectedGoodType = null
+            };
+
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+            GameState restored;
+            string error;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
+
+            Assert.IsNull(restored.CurrentDiceRoll);
+            Assert.IsNull(restored.LastWeatherKind);
+            Assert.IsNull(restored.Players[0].UniqueBonusGoodType);
+            Assert.IsNull(restored.Tiles.First(t => t.GoodType.HasValue).TransformedAtRound);
+            Assert.IsNull(restored.Tiles.First(t => t.GoodType.HasValue).ColumnIndex);
+            Assert.IsNull(restored.SpeculatorActionLogs[0].PreviousTileState);
+            Assert.IsNull(restored.SpeculatorActionLogs[0].NextTileState);
+            Assert.IsNull(restored.SpeculatorActionLogs[0].DeltaPoints);
+            Assert.IsNull(restored.SpeculatorActionLogs[0].DetentionRounds);
+            Assert.IsNull(restored.ActiveCrisis.AffectedGoodType);
+        }
+
+        [Test]
+        public void Deserialize_RejectsUnsupportedSchemaWithoutReturningPartialState()
+        {
+            string json = CommonspolyGameSaveCodec.Serialize(CreateState());
+            json = json.Replace("\"schemaVersion\":1", "\"schemaVersion\":99");
+
+            GameState restored;
+            string error;
+            Assert.IsFalse(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error));
+            Assert.IsNull(restored);
+            Assert.AreEqual("SAVE_SCHEMA_UNSUPPORTED", error);
+        }
+
+        [Test]
+        public void LocalStore_SaveLoadAndClearUseDedicatedPlayerPrefsSlot()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                string error;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(CreateState(), out error), error);
+                Assert.IsTrue(CommonspolyLocalSaveStore.HasSave);
+                GameState restored;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(out restored, out error), error);
+                Assert.AreEqual(918273u, restored.RandomSeed);
+                CommonspolyLocalSaveStore.Clear();
+                Assert.IsFalse(CommonspolyLocalSaveStore.HasSave);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+    }
+}
