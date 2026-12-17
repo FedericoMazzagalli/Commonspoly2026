@@ -1032,6 +1032,53 @@ namespace Commonspoly.Presentation
                     }
                 }
 
+                // A crash may leave a fully written and validated temporary file
+                // after the previous primary was moved aside but before the final rename.
+                // Prefer that newer complete checkpoint over an older backup.
+                string temporary = primary + TemporarySuffix;
+                if (File.Exists(temporary))
+                {
+                    GameState temporaryState;
+                    CommonspolySaveMetadata temporaryMetadata;
+                    string temporaryError;
+                    if (TryLoadFile(
+                        temporary, force, out temporaryState, out temporaryMetadata,
+                        out temporaryError))
+                    {
+                        if (!RejectOnlineLoadedState(ref temporaryState, ref error))
+                            return false;
+
+                        string temporaryJson = File.ReadAllText(temporary, Encoding.UTF8);
+                        string promoteError;
+                        if (!TryWriteJson(temporaryJson, out promoteError))
+                        {
+                            // Keep the recoverable candidate for another launch/write attempt.
+                            try
+                            {
+                                File.WriteAllText(temporary, temporaryJson, new UTF8Encoding(false));
+                            }
+                            catch (Exception preserveException)
+                            {
+                                Debug.LogWarning(
+                                    "Commonspoly recovered its temporary save in memory but could not preserve it: " +
+                                    preserveException.GetType().Name);
+                            }
+                            Debug.LogWarning(
+                                "Commonspoly loaded its temporary checkpoint but could not promote it: " +
+                                promoteError);
+                        }
+                        state = temporaryState;
+                        metadata = temporaryMetadata;
+                        return true;
+                    }
+
+                    if (temporaryError == "SAVE_AUTO_RESUME_DISABLED")
+                    {
+                        error = temporaryError;
+                        return false;
+                    }
+                }
+
                 if (File.Exists(backup))
                 {
                     string backupError;
