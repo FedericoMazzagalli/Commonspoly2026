@@ -456,6 +456,59 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void LocalStore_PreservesValidBackupWhenSavingOverCorruptPrimary()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                string error;
+                var first = CreateState();
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    first, "ROUND_END", "Cierre de Ronda 1", false, out error), error);
+
+                var second = first.DeepClone();
+                second.Round = 2;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    second, "CHECKPOINT", null, false, out error), error);
+
+                System.IO.File.WriteAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath, "{ corrupt primary");
+                var third = second.DeepClone();
+                third.Round = 3;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    third, "CHECKPOINT", null, false, out error), error);
+
+                string primaryJson = System.IO.File.ReadAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath);
+                string reason;
+                string endedBy;
+                int count;
+                Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
+                    primaryJson, out reason, out endedBy, out count));
+                Assert.AreEqual("CHECKPOINT", reason);
+                Assert.AreEqual("Cierre de Ronda 1", endedBy);
+                Assert.AreEqual(1, count);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.BackupSavePath));
+
+                // A second primary failure must still recover the original valid backup.
+                System.IO.File.WriteAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath, "{ corrupt again");
+                GameState restored;
+                CommonspolySaveMetadata metadata;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(
+                    out restored, out metadata, out error), error);
+                Assert.AreEqual(1, restored.Round);
+                Assert.AreEqual("ROUND_END", metadata.AutosaveReason);
+                Assert.AreEqual("Cierre de Ronda 1", metadata.LastEndedTurnBy);
+                Assert.AreEqual(1, metadata.AutosaveCount);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
         public void LocalStore_RejectsAnInvalidNewCheckpointWithoutReplacingTheLastGoodSave()
         {
             CommonspolyLocalSaveStore.Clear();
@@ -579,11 +632,23 @@ namespace Commonspoly.Tests
             Assert.AreEqual(7, count);
             Assert.IsFalse(pendingRoundAdvance);
 
+            var rescueState = CreateState();
+            rescueState.Phase = GamePhase.SpeculatorTurn;
+            rescueState.PendingDetentionRescue = true;
+            rescueState.ActivePlayerIndex = 1;
+            rescueState.Players[0].IsDetained = true;
+            rescueState.Players[0].DetentionRoundsLeft = 2;
             string pendingJson = CommonspolyGameSaveCodec.Serialize(
-                state, true, "CHECKPOINT", null, 7, true);
+                rescueState, true, "CHECKPOINT", null, 7, true);
             Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
                 pendingJson, out reason, out endedBy, out count, out pendingRoundAdvance));
             Assert.IsTrue(pendingRoundAdvance);
+
+            string inconsistentPendingJson = CommonspolyGameSaveCodec.Serialize(
+                state, true, "CHECKPOINT", null, 7, true);
+            Assert.IsFalse(CommonspolyGameSaveCodec.TryReadMetadata(
+                inconsistentPendingJson, out reason, out endedBy, out count,
+                out pendingRoundAdvance));
 
             string legacyJson = CommonspolyGameSaveCodec.Serialize(state);
             Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
