@@ -83,6 +83,53 @@ namespace Commonspoly.Tests
                 Assert.AreNotEqual("__missing__", CommonspolyLocalization.Get(key, "__missing__"), key);
         }
 
+        private static TurnFlowResult ResolveSituation(string cardId, System.Action<PlayerState> configure)
+        {
+            var state = NewState();
+            state.CurrentSituationCardId = cardId;
+            if (configure != null) configure(state.ActivePlayer);
+            return GameTurnCoordinator.ResolveSituationCard(state);
+        }
+
+        private static void AssertSituationVariant(
+            string cardId, System.Action<PlayerState> configure, string outcome, string expectedEnglish)
+        {
+            var result = ResolveSituation(cardId, configure);
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual("game.card.effect." + cardId + "." + outcome, result.MessageKey);
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(
+                result.MessageKey, result.MessageArguments, result.Message);
+            StringAssert.Contains(expectedEnglish, rendered);
+            StringAssert.DoesNotContain("game.card.effect.", rendered);
+        }
+
+        [Test]
+        public void ConditionalSituationCardVariantsPassThroughCoordinatorAndHudLocalization()
+        {
+            AssertSituationVariant("sit_redada", player => player.HasCitizenship = false,
+                "noCitizen", "immigration check");
+            AssertSituationVariant("sit_redada", player => player.HasCitizenship = true,
+                "citizen", "supportive witness");
+            AssertSituationVariant("sit_brecha_digital", player => player.Share = 4,
+                "highShare", "open resources");
+            AssertSituationVariant("sit_brecha_digital", player => player.Share = 3,
+                "lowShare", "closed licenses");
+        }
+
+        [Test]
+        public void SituationCardDynamicArgumentsPreserveActualAppliedCostsInEnglishHud()
+        {
+            AssertSituationVariant("sit_caja_resistencia", player => player.Wellness = 1,
+                "default", "(-0 Wellbeing, +2 Legitimacy)");
+            AssertSituationVariant("sit_caja_resistencia", player => player.Wellness = 5,
+                "default", "(-1 Wellbeing, +2 Legitimacy)");
+            AssertSituationVariant("sit_especulacion_alquiler", player => player.SocialClass = "BAJA",
+                "default", "(-2 Wellbeing)");
+            AssertSituationVariant("sit_especulacion_alquiler", player => player.SocialClass = "MEDIA",
+                "default", "(-1 Wellbeing)");
+        }
+
         [Test]
         public void GlobalCardStructuredOutcomePassesThroughTurnCoordinator()
         {
