@@ -711,7 +711,7 @@ namespace Commonspoly.Presentation
             ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
             if (State != null && State.Phase != GamePhase.GameOver)
                 SaveLocalCheckpoint(false, "ROUND_END",
-                    "Cierre de Ronda " + completedRound.ToString(CultureInfo.InvariantCulture));
+                    "Fin Ronda " + completedRound.ToString(CultureInfo.InvariantCulture));
         }
 
         private void FinishRoundPreservingNotices(IEnumerable<RuleMessage> additionalMessages)
@@ -746,7 +746,7 @@ namespace Commonspoly.Presentation
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
             if (State.Phase == GamePhase.GameOver)
-                SaveLocalCheckpoint(false, "GAME_OVER", null);
+                SaveLocalCheckpoint(false, "GAME_OVER", State.Result == GameResult.Victory\n                ? "Victoria Comunitaria"\n                : "Cierre de Ronda 20");
             _pendingChoice = PendingChoice.None;
 
             switch (result.Stage)
