@@ -107,12 +107,16 @@ namespace Commonspoly.Presentation
             };
 
             GameState restoredState = null;
+            CommonspolySaveMetadata restoredMetadata = new CommonspolySaveMetadata
+            {
+                AutosaveReason = "CHECKPOINT"
+            };
             string restoreError = null;
             bool hadLocalSave = configuredMode != GameMode.OnlineMultiplayer &&
                 CommonspolyLocalSaveStore.HasSave;
             bool loadedLocalSave = hadLocalSave &&
                 CommonspolyLocalSaveStore.TryLoad(
-                    out restoredState, out restoreError, forceResumeSavedGame);
+                    out restoredState, out restoredMetadata, out restoreError, forceResumeSavedGame);
             bool restoredLocalGame = loadedLocalSave &&
                 restoredState.Mode == configuredMode &&
                 restoredState.Phase != GamePhase.Title &&
@@ -121,6 +125,8 @@ namespace Commonspoly.Presentation
             if (restoredLocalGame)
             {
                 State = restoredState;
+                _pendingRoundAdvance = restoredMetadata.PendingRoundAdvance ||
+                    (State.Phase == GamePhase.SpeculatorTurn && State.PendingDetentionRescue);
                 RestorePendingChoiceFromState();
                 SetStatus("Partida local restaurada desde el último autoguardado.");
             }
@@ -246,7 +252,7 @@ namespace Commonspoly.Presentation
 
             string saveError;
             if (!CommonspolyLocalSaveStore.TrySave(
-                State, autosaveReason, lastEndedTurnBy, out saveError))
+                State, autosaveReason, lastEndedTurnBy, _pendingRoundAdvance, out saveError))
                 Debug.LogWarning("Commonspoly local autosave failed: " + saveError);
             if (flush) CommonspolyLocalSaveStore.Flush(gameObject.name);
         }
@@ -322,6 +328,7 @@ namespace Commonspoly.Presentation
 
         private bool _networkLaunchPending;
         private bool _localSaveWritesBlocked;
+        private bool _pendingRoundAdvance;
 
         /// <summary>
         /// Builds the official online match state from a waiting room and returns
@@ -657,11 +664,17 @@ namespace Commonspoly.Presentation
 
         private void ResolveRescue(string rescuerId, string victimId)
         {
+            if (State != null && State.Phase == GamePhase.SpeculatorTurn &&
+                State.PendingDetentionRescue)
+                _pendingRoundAdvance = true;
             ApplyTurnFlow(_rules.ResolveDetentionRescue(State, rescuerId, victimId));
         }
 
         private void SkipRescue()
         {
+            if (State != null && State.Phase == GamePhase.SpeculatorTurn &&
+                State.PendingDetentionRescue)
+                _pendingRoundAdvance = true;
             ApplyTurnFlow(_rules.SkipDetentionRescue(State));
         }
 
@@ -693,6 +706,7 @@ namespace Commonspoly.Presentation
         {
             int completedRound = State == null ? 0 : State.Round;
             ApplyTurnFlow(_rules.FinishRoundAndDrawGlobalCard(State));
+            _pendingRoundAdvance = false;
             if (State != null && State.Phase != GamePhase.GameOver)
                 SaveLocalCheckpoint(false, "ROUND_END",
                     "Cierre de Ronda " + completedRound.ToString(CultureInfo.InvariantCulture));
@@ -725,6 +739,8 @@ namespace Commonspoly.Presentation
             }
 
             State = result.State;
+            if (State.Phase == GamePhase.SpeculatorTurn && State.PendingDetentionRescue)
+                _pendingRoundAdvance = true;
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
             if (State.Phase == GamePhase.GameOver)
