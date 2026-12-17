@@ -1555,16 +1555,22 @@ namespace Commonspoly.Presentation
         private string GetAtmosphereSummary()
         {
             if (State.ActiveCrisis != null)
-                return "CRISIS · " + State.ActiveCrisis.Title + " · " +
-                       State.ActiveCrisis.TurnsRemaining + " turnos";
+                return CommonspolyLocalization.Format(
+                    "hud.atmosphere.crisis", "CRISIS · {0} · {1} turnos",
+                    CommonspolyEnvironmentalText.CrisisTitle(State.ActiveCrisis),
+                    State.ActiveCrisis.TurnsRemaining);
 
             if (State.ActiveWeatherEvent != null)
-                return "CLIMA · " + State.ActiveWeatherEvent.Title + " · " +
-                       State.ActiveWeatherEvent.TurnsRemaining + " turnos";
+                return CommonspolyLocalization.Format(
+                    "hud.atmosphere.event", "CLIMA · {0} · {1} turnos",
+                    CommonspolyEnvironmentalText.WeatherTitle(State.ActiveWeatherEvent),
+                    State.ActiveWeatherEvent.TurnsRemaining);
 
             var weather = WeatherRules.ResolveWeather(State);
-            return "CLIMA · " + weather.Label + " · intensidad " +
-                   weather.Intensity.ToString("0.00");
+            return CommonspolyLocalization.Format(
+                "hud.atmosphere.current", "CLIMA · {0} · intensidad {1}",
+                CommonspolyEnvironmentalText.WeatherConditionTitle(weather.Type),
+                weather.Intensity.ToString("0.00", CommonspolyLocalization.CultureInfoForCurrentLocale()));
         }
 
         private string GetPhaseLabel()
