@@ -207,3 +207,9 @@ References: Unity 6.0 Web template configuration documents that `autoSyncPersist
 The C# code has received source-level inspection only. Unity compilation and Editor/NUnit tests remain unexecuted. Browser integration with an actual IndexedDB store, reload, quota failure, and tab-close timing remains required before marking WebGL persistence complete.
 
 The Node.js harness is wired into `.github/workflows/commonspoly-webgl-storage.yml` for pushes and pull requests targeting `unity-port-foundation`. This CI job verifies only the mocked JavaScript IDBFS bridge contract; it does not compile Unity assemblies or replace browser-level storage validation.
+
+### WebGL callback retention and CI result — 2026-12-17
+
+The two methods called by JavaScript `SendMessage` (`OnWebGlStorageInitComplete` on the bootstrap component and `OnWebGlStorageSyncComplete` on the session) are now decorated with Unity's `Preserve` attribute so IL2CPP managed-code stripping does not remove their string-dispatched callbacks.
+
+The first GitHub Actions attempt exposed a harness-format issue: the root package declares ES modules, while the harness initially used CommonJS `require`. The harness was converted to native Node ES module imports. The corrected workflow run `50112640167` on commit `57970fbc80b91a9cfa57bfef5d5479607bb708ea` completed successfully, and its log reports all four bridge checks passing. Later changes in this slice affect only the C# callback retention and documentation; the JavaScript bridge/harness pair is unchanged. This green job validates the mocked IDBFS bridge queue only, not C# compilation or a browser runtime.
