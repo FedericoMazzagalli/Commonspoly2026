@@ -181,6 +181,18 @@ namespace Commonspoly.Presentation
             if (double.IsNaN(state.WeatherIntensity) || double.IsInfinity(state.WeatherIntensity) ||
                 state.WeatherIntensity < 0.0 || state.WeatherIntensity > 1.0)
                 throw new InvalidOperationException("SAVE_WEATHER_INTENSITY_INVALID");
+            if (state.GlobalDeckIds == null ||
+                state.GlobalDeckIds.Any(id => string.IsNullOrWhiteSpace(id) ||
+                    !CardCatalog.GlobalCards.Any(card => card.Id == id)) ||
+                state.SituationDeckIds == null ||
+                state.SituationDeckIds.Any(id => string.IsNullOrWhiteSpace(id) ||
+                    !CardCatalog.SituationCards.Any(card => card.Id == id)) ||
+                (!string.IsNullOrEmpty(state.CurrentGlobalCardId) &&
+                    !CardCatalog.GlobalCards.Any(card => card.Id == state.CurrentGlobalCardId)) ||
+                (!string.IsNullOrEmpty(state.CurrentSituationCardId) &&
+                    !CardCatalog.SituationCards.Any(card => card.Id == state.CurrentSituationCardId)) ||
+                (state.Phase == GamePhase.GlobalCard && string.IsNullOrEmpty(state.CurrentGlobalCardId)))
+                throw new InvalidOperationException("SAVE_CARD_REFERENCE_INVALID");
 
             GameStateSaveData data = ToSaveData(state);
             var envelope = new SaveEnvelope
@@ -476,6 +488,17 @@ namespace Commonspoly.Presentation
             {
                 stateCandidate.Phase = GamePhase.PlayerTurnReady;
                 stateCandidate.CurrentDiceRoll = null;
+            }
+
+            if (stateCandidate.Phase == GamePhase.TileActionDecision)
+            {
+                PlayerState activePlayer = stateCandidate.ActivePlayer;
+                BoardTile activeTile = activePlayer == null
+                    ? null
+                    : stateCandidate.Tiles.FirstOrDefault(tile => tile.Id == activePlayer.Position);
+                if (activeTile != null && activeTile.Category == TileCategory.Situation &&
+                    string.IsNullOrEmpty(stateCandidate.CurrentSituationCardId))
+                    return Fail("SAVE_SITUATION_CARD_MISSING", out error);
             }
 
             state = stateCandidate;
