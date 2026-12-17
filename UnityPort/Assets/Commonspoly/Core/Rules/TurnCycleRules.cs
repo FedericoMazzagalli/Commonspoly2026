@@ -117,7 +117,8 @@ namespace Commonspoly.Core.Rules
             var victim = next.Players.First(p => p.Id == victimId);
             var refund = rescuer.Id == "carolina" ? 1 : 0;
             rescuer.Wellness = rescuer.Wellness - totalCost + refund;
-            ReputationRules.ApplyDelta(rescuer, 4, "Rescate solidario de " + victim.Name, next.Round);
+            ReputationRules.ApplyDelta(rescuer, 4, "Rescate solidario de " + victim.Name, next.Round,
+                "reputation.reason.solidarity_rescue", new[] { victim.Name });
             victim.IsDetained = false;
             victim.DetentionRoundsLeft = 0;
             next.PendingDetentionRescue = false;
@@ -152,7 +153,8 @@ namespace Commonspoly.Core.Rules
             var victim = next.Players.First(p => p.Id == victimId);
             var refund = rescuer.Id == "carolina" ? 1 : 0;
             rescuer.Wellness = rescuer.Wellness - totalCost + refund;
-            ReputationRules.ApplyDelta(rescuer, 4, "Rescate solidario de " + victim.Name, next.Round);
+            ReputationRules.ApplyDelta(rescuer, 4, "Rescate solidario de " + victim.Name, next.Round,
+                "reputation.reason.solidarity_rescue", new[] { victim.Name });
             victim.IsDetained = false;
             victim.DetentionRoundsLeft = 0;
             next.Phase = GamePhase.PlayerTurnReady;
