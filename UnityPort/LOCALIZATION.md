@@ -457,3 +457,12 @@ The localization resolver and extensible catalog registration are in place. The 
 - Regression coverage is in `Tests/Editor/DetentionRescueRulesTests.cs`. These tests were added as source; they have not been executed in the Unity Editor in this workflow.
 
 - The detention countdown tests also cover the skipped-turn path and release before movement when the final detention round has elapsed. The skipped-turn notice now captures the detained participant's remaining rounds before advancing the active-player index, so it cannot accidentally display the next participant's detention counter.
+
+
+## Round transition and terminal-state audit
+
+- The original `startNextRound` checks community victory first, then evaluates the 20-round limit, and only after that draws the next Global Card. The Unity port preserves this order: round 21 is never entered and no Global Card is consumed for a terminal result.
+- A normal round transition increments the round once, resets the active player to index 0, clears the previous dice roll, and draws exactly one Global Card from the deterministic no-repeat queue. Acknowledging that card clears the pending ID and starts the first player turn.
+- The round transition now rejects unresolved detention rescue, Agora vote, situation card, or Global Card state. This prevents a malformed or prematurely advanced state from carrying a pending decision into the next round.
+- With no speculators, the last player's completed turn proceeds directly to `RoundTransition`; the empty speculator pass consumes no random values under the Official ruleset.
+- Regression coverage is in `Tests/Editor/RoundTransitionParityTests.cs`; `GameEndParityTests.cs` additionally checks that round-20 terminal evaluation does not consume RNG or advance the Global Card deck. These tests are committed as source and have not been executed in Unity Editor.
