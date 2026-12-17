@@ -105,9 +105,11 @@ namespace Commonspoly.Presentation
 
             GameState restoredState = null;
             string restoreError = null;
-            bool restoredLocalGame =
-                configuredMode != GameMode.OnlineMultiplayer &&
-                CommonspolyLocalSaveStore.TryLoad(out restoredState, out restoreError) &&
+            bool hadLocalSave = configuredMode != GameMode.OnlineMultiplayer &&
+                CommonspolyLocalSaveStore.HasSave;
+            bool loadedLocalSave = hadLocalSave &&
+                CommonspolyLocalSaveStore.TryLoad(out restoredState, out restoreError);
+            bool restoredLocalGame = loadedLocalSave &&
                 restoredState.Mode == configuredMode &&
                 restoredState.Phase != GamePhase.Title &&
                 restoredState.Phase != GamePhase.Setup;
@@ -120,9 +122,18 @@ namespace Commonspoly.Presentation
             }
             else
             {
+                // Never overwrite a prior save merely because it is malformed,
+                // has auto-resume disabled, or belongs to another local mode.
+                _localSaveWritesBlocked = hadLocalSave;
                 State = _rules.CreateNewGame(config);
                 State.WeatherMode = weatherMode;
                 State.WeatherIntensity = weatherIntensity;
+                if (hadLocalSave)
+                    SetStatus(loadedLocalSave
+                        ? "Hay una partida guardada de otro modo. Se conserva sin sobrescribir."
+                        : "No se pudo reanudar la partida guardada (" +
+                            (restoreError ?? "SAVE_RESTORE_REJECTED") +
+                            "). Se conserva el archivo original.");
             }
 
             _board = GetComponent<CommonspolyBoardView3D>();
@@ -194,9 +205,23 @@ namespace Commonspoly.Presentation
                 _pendingChoice = PendingChoice.NeighborhoodVote;
         }
 
+        /// <summary>
+        /// Explicitly discard an incompatible or corrupt local save and enable
+        /// autosaving for the newly started local session.
+        /// </summary>
+        public void UiDiscardPreservedLocalSave()
+        {
+            if (!_localSaveWritesBlocked) return;
+            CommonspolyLocalSaveStore.Clear();
+            _localSaveWritesBlocked = false;
+            SaveLocalCheckpoint(true);
+            SetStatus("Se descartó la partida guardada anterior. Esta partida ya tiene autoguardado.");
+            RefreshView();
+        }
+
         private void SaveLocalCheckpoint(bool flush = false)
         {
-            if (State == null || _onlineReplica || _networkLaunchPending ||
+            if (_localSaveWritesBlocked || State == null || _onlineReplica || _networkLaunchPending ||
                 State.Mode == GameMode.OnlineMultiplayer ||
                 State.Phase == GamePhase.Title || State.Phase == GamePhase.Setup)
                 return;
@@ -226,6 +251,14 @@ namespace Commonspoly.Presentation
         {
             if (State == null || State.Phase == GamePhase.GameOver || IsPaused ||
                 _onlineReplica || _networkLaunchPending) return;
+
+            // A crash may occur after the final speculator action set RoundTransition
+            // but before the UI calls FinishRound. Complete that idempotent boundary on resume.
+            if (State.Phase == GamePhase.RoundTransition)
+            {
+                FinishRound();
+                return;
+            }
 
             if (State.PendingAgoraVote)
                 _pendingChoice = PendingChoice.AgoraVote;
@@ -260,6 +293,7 @@ namespace Commonspoly.Presentation
         }
 
         private bool _networkLaunchPending;
+        private bool _localSaveWritesBlocked;
 
         /// <summary>
         /// Builds the official online match state from a waiting room and returns
