@@ -106,8 +106,9 @@ namespace Commonspoly.Core.Rules
 
             var victimSource = source.Players.FirstOrDefault(p => p.Id == victimId);
             var rescuerSource = source.Players.FirstOrDefault(p => p.Id == rescuerId);
-            if (victimSource == null || rescuerSource == null || victimSource.Id == rescuerSource.Id || !victimSource.IsDetained)
-                return RuleResult.Fail("INVALID_RESCUE_TARGET", "El rescate requiere una compañera detenida y otra persona que la rescate.", source);
+            if (victimSource == null || rescuerSource == null || victimSource.Id == rescuerSource.Id ||
+                !victimSource.IsDetained || victimSource.DetentionRoundsLeft <= 0 || rescuerSource.IsDetained)
+                return RuleResult.Fail("INVALID_RESCUE_TARGET", "El rescate requiere una persona detenida con condena pendiente y otra persona que no esté detenida.", source);
 
             var perRound = ReputationRules.GetEffectiveBailCostPerRound(victimSource, rescuerSource, source.Ruleset);
             var totalCost = victimSource.DetentionRoundsLeft * perRound;
@@ -142,8 +143,9 @@ namespace Commonspoly.Core.Rules
 
             var victimSource = source.Players.FirstOrDefault(p => p.Id == victimId);
             var rescuerSource = source.ActivePlayer;
-            if (victimSource == null || victimSource.Id == rescuerSource.Id || !victimSource.IsDetained)
-                return RuleResult.Fail("INVALID_RESCUE_TARGET", "El rescate requiere otra persona que esté detenida.", source);
+            if (victimSource == null || victimSource.Id == rescuerSource.Id ||
+                !victimSource.IsDetained || victimSource.DetentionRoundsLeft <= 0 || rescuerSource.IsDetained)
+                return RuleResult.Fail("INVALID_RESCUE_TARGET", "El rescate requiere otra persona detenida con condena pendiente y una persona rescatadora libre.", source);
 
             var perRound = ReputationRules.GetEffectiveBailCostPerRound(victimSource, rescuerSource, source.Ruleset);
             var totalCost = victimSource.DetentionRoundsLeft * perRound;
