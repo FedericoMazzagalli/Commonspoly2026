@@ -84,6 +84,7 @@ namespace Commonspoly.Presentation
             int configuredPlayerCount = playerCount;
             int configuredHumanPlayerCount = -1;
             DifficultyLevel configuredDifficulty = difficulty;
+            bool forceResumeSavedGame = false;
             CommonspolyGameLaunchOptions launchOptions;
             if (CommonspolyGameLaunchConfiguration.TryConsume(out launchOptions))
             {
@@ -91,6 +92,7 @@ namespace Commonspoly.Presentation
                 configuredPlayerCount = launchOptions.PlayerCount;
                 configuredHumanPlayerCount = launchOptions.HumanPlayerCount;
                 configuredDifficulty = launchOptions.Difficulty;
+                forceResumeSavedGame = launchOptions.ForceResumeSavedGame;
             }
 
             var config = new NewGameConfig
@@ -109,7 +111,8 @@ namespace Commonspoly.Presentation
             bool hadLocalSave = configuredMode != GameMode.OnlineMultiplayer &&
                 CommonspolyLocalSaveStore.HasSave;
             bool loadedLocalSave = hadLocalSave &&
-                CommonspolyLocalSaveStore.TryLoad(out restoredState, out restoreError);
+                CommonspolyLocalSaveStore.TryLoad(
+                    out restoredState, out restoreError, forceResumeSavedGame);
             bool restoredLocalGame = loadedLocalSave &&
                 restoredState.Mode == configuredMode &&
                 restoredState.Phase != GamePhase.Title &&
