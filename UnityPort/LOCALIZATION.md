@@ -341,6 +341,7 @@ The localization resolver and extensible catalog registration are in place. The 
 - Situation-card climate modifiers now emit secondary structured notices for favorable weather, resilience and partial mitigation. These notices travel through `CardEffectResult`, `CardRuntimeRules`, `GameTurnCoordinator` and the session into the HUD, alongside the base card outcome.
 - The legacy Spanish `Message` suffix remains for older consumers; the current HUD uses the new localized notice to avoid silently omitting the climate explanation when the card's main outcome is rendered from its structured key.
 - Editor regression tests cover the five weather conditions, localized tile names in weather alerts, structured card climate notices and propagation through the coordinator. These tests are committed source coverage only and have not yet been executed in Unity Editor.
+- Adverse situation-card weather now has explicit source-level regression coverage for both deterministic branches: resilience preserves the positive Wellbeing gain, while partial mitigation reduces it by one; both notices are checked in Spanish and English. The test uses fixed PRNG seeds and does not alter random consumption or gameplay rules.
 - The weather classification, situation-card bonus/mitigation logic and random draw count are unchanged by this presentation migration.
 
 ## Structured neighborhood referendum validation and lifecycle messages
