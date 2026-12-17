@@ -744,7 +744,11 @@ namespace Commonspoly.Presentation
                     8192, storageOptions))
                 {
                     stream.Write(bytes, 0, bytes.Length);
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    stream.Flush();
+#else
                     stream.Flush(true);
+#endif
                 }
 
                 // Verify the complete temporary file before replacing a known-good save.
