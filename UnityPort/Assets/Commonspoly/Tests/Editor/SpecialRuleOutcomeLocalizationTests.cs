@@ -278,6 +278,39 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void TurnTransitionNoticesRenderInBothLocalesAndSurviveCoordinatorAdvance()
+        {
+            var state = NewState();
+            state.Phase = GamePhase.TileActionDecision;
+            state.ActivePlayer.Position = 0;
+
+            var result = GameTurnCoordinator.ResolvePlayerLanding(state);
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            var nextPlayerNotice = result.AdditionalMessages.FirstOrDefault(
+                notice => notice.MessageKey == "game.turn.next_player");
+            Assert.IsNotNull(nextPlayerNotice, "The coordinator must retain the next-player transition.");
+            Assert.AreEqual(state.Players[1].Name, nextPlayerNotice.MessageArguments[0]);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            StringAssert.Contains("Turno de " + state.Players[1].Name,
+                CommonspolySessionStatusText.LocalizeNotice(nextPlayerNotice));
+            var speculatorNotice = new RuleMessage(
+                "game.speculators.turn.round_ready", "3");
+            StringAssert.Contains("3 acciones",
+                CommonspolySessionStatusText.LocalizeNotice(speculatorNotice));
+
+            CommonspolyLocalization.SetLocale("en", false);
+            StringAssert.Contains("It is " + state.Players[1].Name + "'s turn",
+                CommonspolySessionStatusText.LocalizeNotice(nextPlayerNotice));
+            StringAssert.Contains("3 actions",
+                CommonspolySessionStatusText.LocalizeNotice(speculatorNotice));
+            var rescueNotice = new RuleMessage(
+                "game.speculators.turn.rescue_pending", "2");
+            StringAssert.Contains("decide whether to rescue",
+                CommonspolySessionStatusText.LocalizeNotice(rescueNotice));
+        }
+
+        [Test]
         public void SpeculatorRoundAndRoundStartCarryStructuredMessageMetadata()
         {
             var state = NewState();
