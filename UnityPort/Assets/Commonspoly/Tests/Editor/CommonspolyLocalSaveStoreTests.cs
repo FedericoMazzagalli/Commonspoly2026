@@ -193,6 +193,36 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void JsonRoundTrip_PreservesPendingGlobalCardCatalogReference()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.GlobalCard;
+            source.CurrentGlobalCardId = source.GlobalDeckIds[0];
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+
+            GameState restored;
+            string error;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
+            Assert.AreEqual(GamePhase.GlobalCard, restored.Phase);
+            Assert.AreEqual(source.CurrentGlobalCardId, restored.CurrentGlobalCardId);
+        }
+
+        [Test]
+        public void Deserialize_RejectsUnknownCurrentCardId()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.GlobalCard;
+            source.CurrentGlobalCardId = "g_missing_card";
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+
+            GameState restored;
+            string error;
+            Assert.IsFalse(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error));
+            Assert.IsNull(restored);
+            Assert.AreEqual("SAVE_GLOBAL_CARD_UNKNOWN", error);
+        }
+
+        [Test]
         public void Deserialize_RejectsUnsupportedSchemaWithoutReturningPartialState()
         {
             string json = CommonspolyGameSaveCodec.Serialize(CreateState());
