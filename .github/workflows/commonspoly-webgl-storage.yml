@@ -1,0 +1,35 @@
+name: Commonspoly WebGL storage bridge
+
+on:
+  push:
+    branches:
+      - unity-port-foundation
+    paths:
+      - "UnityPort/Assets/Plugins/WebGL/CommonspolyPersistentStorage.jslib"
+      - "UnityPort/Tests/WebGLPersistentStorageHarness.js"
+      - ".github/workflows/commonspoly-webgl-storage.yml"
+  pull_request:
+    branches:
+      - unity-port-foundation
+    paths:
+      - "UnityPort/Assets/Plugins/WebGL/CommonspolyPersistentStorage.jslib"
+      - "UnityPort/Tests/WebGLPersistentStorageHarness.js"
+      - ".github/workflows/commonspoly-webgl-storage.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  idbfs-bridge:
+    name: Verify IDBFS startup and sync queue
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run WebGL storage bridge contract tests
+        run: node UnityPort/Tests/WebGLPersistentStorageHarness.js
