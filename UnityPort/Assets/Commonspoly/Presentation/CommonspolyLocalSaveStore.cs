@@ -174,6 +174,13 @@ namespace Commonspoly.Presentation
             RuleResult validation = new BasicGameRules().ValidateState(state);
             if (!validation.Success)
                 throw new InvalidOperationException("SAVE_STATE_INVALID:" + validation.ErrorCode);
+            if (state.SetupRolls == null)
+                throw new InvalidOperationException("SAVE_SETUP_ROLLS_MISSING");
+            state.SetupRolls.Validate();
+            if (double.IsNaN(state.WeatherIntensity) || double.IsInfinity(state.WeatherIntensity) ||
+                state.WeatherIntensity < 0.0 || state.WeatherIntensity > 1.0)
+                throw new InvalidOperationException("SAVE_WEATHER_INTENSITY_INVALID");
+
             GameStateSaveData data = ToSaveData(state);
             var envelope = new SaveEnvelope
             {
