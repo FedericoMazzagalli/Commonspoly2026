@@ -419,3 +419,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - The test also makes the current contract explicit: global-card effects do not currently emit secondary notices. Situation-card climate notices remain a separate, already-covered path.
 - Test fixtures alter only their in-memory game state to reach each condition; no production rule, numerical effect, card identity, deck order or random-state behavior is changed.
 - This is committed Editor test source. It has not been executed in Unity Editor; compile and Test Runner verification remain pending.
+
+## Situation-card conditional branches and HUD handoff
+
+- Added end-to-end coordinator/HUD localization coverage for both sit_redada branches (noCitizen and citizen) and both sit_brecha_digital branches (highShare and lowShare).
+- Added formatted-argument checks for the resistance-fund card at minimum Wellness (zero actual cost) and above minimum, plus the two rent-speculation loss values. These assertions protect the numeric arguments from being replaced by hard-coded display text.
+- Strengthened the expanded-rules weather-notice flow: the favorable climate notice is now checked after it survives card runtime and turn coordination, and is rendered in both Spanish and English through the same notice adapter used by the HUD.
+- No production rule code or RNG behavior changed. The additions are Editor test source and documentation; execution in Unity Editor remains pending.
