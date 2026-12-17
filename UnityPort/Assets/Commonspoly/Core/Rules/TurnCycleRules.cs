@@ -186,6 +186,11 @@ namespace Commonspoly.Core.Rules
             if (source == null) return RuleResult.Fail("STATE_NULL", "No hay partida cargada.", null);
             if (source.Phase != GamePhase.RoundTransition || source.PendingDetentionRescue)
                 return RuleResult.Fail("ROUND_NOT_READY", "La fase de especuladores o el rescate todavía no se han resuelto.", source);
+            if (source.PendingAgoraVote ||
+                !string.IsNullOrWhiteSpace(source.CurrentSituationCardId) ||
+                !string.IsNullOrWhiteSpace(source.CurrentGlobalCardId))
+                return RuleResult.Fail("ROUND_PENDING_DECISION",
+                    "No se puede iniciar otra ronda mientras quede una votación o carta pendiente.", source);
 
             var nextRound = source.Round + 1;
             var ending = GameEndRules.Evaluate(source, nextRound);
