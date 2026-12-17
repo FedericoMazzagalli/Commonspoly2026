@@ -71,6 +71,9 @@ namespace Commonspoly.Presentation
             _persistentStorageError = error;
             if (_soloButton != null) _soloButton.SetEnabled(true);
             if (_localButton != null) _localButton.SetEnabled(true);
+#if COMMONSPOLY_FIREBASE_UNITY
+            if (_onlineButton != null) _onlineButton.SetEnabled(true);
+#endif
             RefreshSavedGameResumeState();
         }
 
@@ -209,6 +212,7 @@ namespace Commonspoly.Presentation
                 12, false, new Color(0.68f, 0.75f, 0.78f)));
 
             _onlineButton = MakeButton(L("menu.online", "MULTIJUGADOR ONLINE"), OpenOnline, false);
+            _onlineButton.SetEnabled(_persistentStorageReady);
 #if !COMMONSPOLY_FIREBASE_UNITY
             _onlineButton.SetEnabled(false);
 #endif
