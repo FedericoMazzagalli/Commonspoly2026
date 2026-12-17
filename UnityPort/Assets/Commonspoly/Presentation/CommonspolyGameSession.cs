@@ -283,6 +283,7 @@ namespace Commonspoly.Presentation
         }
 
         /// <summary>Receives completion/errors from the WebGL IDBFS synchronization plugin.</summary>
+        [UnityEngine.Scripting.Preserve]
         public void OnWebGlStorageSyncComplete(string result)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
