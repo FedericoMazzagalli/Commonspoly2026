@@ -352,3 +352,11 @@ The localization resolver and extensible catalog registration are in place. The 
 - The original `Reason` field remains populated as a backward-compatible fallback for older entries and consumers. Existing serialized events with no key continue to show their saved reason.
 - Editor regression coverage checks Spanish/English re-rendering and the legacy fallback. The test is committed source coverage and has not yet been executed in Unity Editor.
 - Reputation gain, event ordering, history retention, tier thresholds and voting rewards are unchanged.
+
+
+## Reputation history in the in-game event log
+
+- The event-history overlay now includes a separate Neighborhood Reputation History section sourced from each participant's `ReputationHistory`.
+- Entries show participant, round, signed reputation delta and a reason resolved through `CommonspolyReputationText` at render time. The newest rounds are listed first, with a 40-entry display cap.
+- Section labels, empty state and entry template are localized in Spanish and English. Changing locale rebuilds the HUD and re-renders semantic reason keys without rewriting stored history.
+- This is a presentation-only addition: it does not change reputation scoring, event persistence, or turn flow. Editor regression coverage checks both locale catalogs and entry formatting; Unity Editor execution remains pending.
