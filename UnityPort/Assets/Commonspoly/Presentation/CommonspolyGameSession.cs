@@ -80,6 +80,27 @@ namespace Commonspoly.Presentation
 
         private void Start()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            CommonspolyPersistentStorageBootstrap.EnsureInitialized(
+                this, OnPersistentStorageInitialized);
+#else
+            InitializeSession();
+#endif
+        }
+
+        private void OnPersistentStorageInitialized(string error)
+        {
+            if (!string.IsNullOrEmpty(error))
+            {
+                _localStorageUnavailable = true;
+                Debug.LogError(
+                    "Commonspoly could not initialize WebGL persistent storage: " + error);
+            }
+            InitializeSession();
+        }
+
+        private void InitializeSession()
+        {
             GameMode configuredMode = gameMode;
             int configuredPlayerCount = playerCount;
             int configuredHumanPlayerCount = -1;
@@ -153,6 +174,9 @@ namespace Commonspoly.Presentation
             _hud = GetComponent<CommonspolyHudView>();
             if (_hud == null) _hud = gameObject.AddComponent<CommonspolyHudView>();
             _hud.Initialize(this);
+            if (_localStorageUnavailable)
+                SetStatus(
+                    "El almacenamiento persistente del navegador no está disponible; esta partida no se guardará.");
             RefreshView();
             // Commit the initial checkpoint too, which also completes legacy-save
             // migration and requests the first IDBFS sync for WebGL.
@@ -245,7 +269,8 @@ namespace Commonspoly.Presentation
             string autosaveReason = "CHECKPOINT",
             string lastEndedTurnBy = null)
         {
-            if (_localSaveWritesBlocked || State == null || _onlineReplica || _networkLaunchPending ||
+            if (_localSaveWritesBlocked || _localStorageUnavailable ||
+                State == null || _onlineReplica || _networkLaunchPending ||
                 State.Mode == GameMode.OnlineMultiplayer ||
                 State.Phase == GamePhase.Title || State.Phase == GamePhase.Setup)
                 return;
@@ -328,6 +353,7 @@ namespace Commonspoly.Presentation
 
         private bool _networkLaunchPending;
         private bool _localSaveWritesBlocked;
+        private bool _localStorageUnavailable;
         private bool _pendingRoundAdvance;
 
         /// <summary>
