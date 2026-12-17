@@ -194,7 +194,7 @@ namespace Commonspoly.Presentation
                 _pendingChoice = PendingChoice.NeighborhoodVote;
         }
 
-        private void SaveLocalCheckpoint()
+        private void SaveLocalCheckpoint(bool flush = false)
         {
             if (State == null || _onlineReplica || _networkLaunchPending ||
                 State.Mode == GameMode.OnlineMultiplayer ||
@@ -203,16 +203,17 @@ namespace Commonspoly.Presentation
 
             string ignoredError;
             CommonspolyLocalSaveStore.TrySave(State, out ignoredError);
+            if (flush) CommonspolyLocalSaveStore.Flush();
         }
 
         private void OnApplicationPause(bool paused)
         {
-            if (paused) SaveLocalCheckpoint();
+            if (paused) SaveLocalCheckpoint(true);
         }
 
         private void OnApplicationQuit()
         {
-            SaveLocalCheckpoint();
+            SaveLocalCheckpoint(true);
         }
 
         private void Update()
