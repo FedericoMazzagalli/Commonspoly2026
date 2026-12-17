@@ -103,8 +103,8 @@ namespace Commonspoly.Presentation
                 Ruleset = ruleset
             };
 
-            GameState restoredState;
-            string restoreError;
+            GameState restoredState = null;
+            string restoreError = null;
             bool restoredLocalGame =
                 configuredMode != GameMode.OnlineMultiplayer &&
                 CommonspolyLocalSaveStore.TryLoad(out restoredState, out restoreError) &&
