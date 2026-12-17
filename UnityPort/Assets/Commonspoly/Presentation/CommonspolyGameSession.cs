@@ -336,7 +336,7 @@ namespace Commonspoly.Presentation
                     if (botVote.Success)
                     {
                         State = botVote.State;
-                        SetStatus(botVote.Message);
+                        SetStructuredStatus(botVote.Message, botVote.MessageKey, botVote.MessageArguments);
                         if (State.Phase == GamePhase.GameOver)
                         {
                             RefreshView();
@@ -347,7 +347,9 @@ namespace Commonspoly.Presentation
                 else
                 {
                     _pendingChoice = PendingChoice.NeighborhoodVote;
-                    SetStatus("Llegaste a una urna vecinal. Tu reputación determina el peso de tu voto.");
+                    SetStructuredStatus(
+                        "Llegaste a una urna vecinal. Tu reputación determina el peso de tu voto.",
+                        "session.status.polling_station", null);
                     RefreshView();
                     return;
                 }
@@ -456,7 +458,9 @@ namespace Commonspoly.Presentation
         {
             if (State == null || State.NeighborhoodDecision != null) return;
             State = NeighborhoodDecisionRules.Create(State);
-            SetStatus("Referéndum vecinal convocado. Las urnas habilitadas son las casillas 4, 14, 24 y 31.");
+            SetStructuredStatus(
+                "Referéndum vecinal convocado. Las urnas habilitadas son las casillas 4, 14, 24 y 31.",
+                "session.status.referendum_created", null);
             RefreshView();
         }
 
@@ -466,7 +470,7 @@ namespace Commonspoly.Presentation
             var vote = NeighborhoodDecisionRules.CastCurrentPlayerVote(State);
             if (!vote.Success)
             {
-                SetStatus(vote.Message);
+                SetStructuredStatus(vote.Message, vote.MessageKey, vote.MessageArguments);
                 return;
             }
             State = vote.State;
@@ -1038,7 +1042,8 @@ namespace Commonspoly.Presentation
             {
                 rejection = vote == null ? "NEIGHBORHOOD_VOTE_RESULT_MISSING" :
                     (string.IsNullOrEmpty(vote.ErrorCode) ? "NEIGHBORHOOD_VOTE_REJECTED" : vote.ErrorCode);
-                if (vote != null && !string.IsNullOrEmpty(vote.Message)) SetStatus(vote.Message);
+                if (vote != null && !string.IsNullOrEmpty(vote.Message))
+                    SetStructuredStatus(vote.Message, vote.MessageKey, vote.MessageArguments);
                 RefreshView();
                 return false;
             }
