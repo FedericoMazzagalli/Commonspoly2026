@@ -326,6 +326,10 @@ namespace Commonspoly.Presentation
                 lastEndedTurnBy = envelope.lastEndedTurnBy;
                 autosaveCount = Math.Max(0, envelope.autosaveCount);
                 pendingRoundAdvance = envelope.pendingRoundAdvance;
+                if (pendingRoundAdvance &&
+                    (ignoredState.Phase != GamePhase.SpeculatorTurn ||
+                     !ignoredState.PendingDetentionRescue))
+                    return false;
                 return true;
             }
             catch
@@ -923,9 +927,27 @@ namespace Commonspoly.Presentation
 
                 if (File.Exists(primary))
                 {
-                    if (File.Exists(backup)) File.Delete(backup);
-                    File.Move(primary, backup);
-                    movedPrimaryToBackup = true;
+                    string existingReason;
+                    string existingEndedBy;
+                    int existingCount;
+                    bool existingPendingRoundAdvance;
+                    bool primaryIsValid = CommonspolyGameSaveCodec.TryReadMetadata(
+                        File.ReadAllText(primary, Encoding.UTF8),
+                        out existingReason, out existingEndedBy, out existingCount,
+                        out existingPendingRoundAdvance);
+
+                    if (primaryIsValid)
+                    {
+                        if (File.Exists(backup)) File.Delete(backup);
+                        File.Move(primary, backup);
+                        movedPrimaryToBackup = true;
+                    }
+                    else
+                    {
+                        // Never rotate a corrupt primary over a known-good backup.
+                        // If the new primary move fails, the previous backup remains recoverable.
+                        File.Delete(primary);
+                    }
                 }
 
                 try
