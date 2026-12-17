@@ -211,7 +211,7 @@ namespace Commonspoly.Core.Rules
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
             return AdvanceAfterDecision(result.State, result.Message,
-                result.MessageKey, result.MessageArguments);
+                result.MessageKey, result.MessageArguments, result.AdditionalMessages);
         }
 
         public static TurnFlowResult ResolveAgoraVote(GameState source, GoodType category)
@@ -265,24 +265,30 @@ namespace Commonspoly.Core.Rules
             if (!result.Success)
                 return TurnFlowResult.Fail(result.ErrorCode, result.Message, result.State);
             return FromState(result.State, result.Message,
-                messageKey: result.MessageKey, messageArguments: result.MessageArguments);
+                messageKey: result.MessageKey, messageArguments: result.MessageArguments,
+                additionalMessages: result.AdditionalMessages);
         }
 
         private static TurnFlowResult AdvanceAfterDecision(
             GameState state, string decisionMessage, string messageKey = null,
-            string[] messageArguments = null)
+            string[] messageArguments = null, List<RuleMessage> actionNotices = null)
         {
             if (state == null)
                 return TurnFlowResult.Fail("STATE_NULL", "No hay partida cargada.", null);
             if (state.Phase == GamePhase.GameOver)
                 return FromState(state, decisionMessage,
-                    messageKey: messageKey, messageArguments: messageArguments);
+                    messageKey: messageKey, messageArguments: messageArguments,
+                    additionalMessages: actionNotices);
             var advanced = TurnCycleRules.AdvancePlayer(state);
             if (!advanced.Success)
                 return TurnFlowResult.Fail(advanced.ErrorCode, advanced.Message, advanced.State);
+            var combinedNotices = new List<RuleMessage>();
+            if (actionNotices != null) combinedNotices.AddRange(actionNotices);
+            if (advanced.AdditionalMessages != null)
+                combinedNotices.AddRange(advanced.AdditionalMessages);
             return FromState(advanced.State, decisionMessage,
                 messageKey: messageKey, messageArguments: messageArguments,
-                additionalMessages: advanced.AdditionalMessages);
+                additionalMessages: combinedNotices);
         }
 
         private static TurnFlowResult FromState(
