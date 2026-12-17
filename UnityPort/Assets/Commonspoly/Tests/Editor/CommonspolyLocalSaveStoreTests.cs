@@ -208,6 +208,47 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Serialize_RejectsDecksWithMissingOrDuplicatedOfficialCards()
+        {
+            var source = CreateState();
+            source.GlobalDeckIds[1] = source.GlobalDeckIds[0];
+
+            Assert.Throws<System.InvalidOperationException>(() =>
+                CommonspolyGameSaveCodec.Serialize(source));
+        }
+
+        [Test]
+        public void JsonRoundTrip_PreservesPendingDetentionRescueAndSpeculatorTurn()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.SpeculatorTurn;
+            source.PendingDetentionRescue = true;
+            source.PendingAgoraVote = false;
+
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+            GameState restored;
+            string error;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
+            Assert.AreEqual(GamePhase.SpeculatorTurn, restored.Phase);
+            Assert.IsTrue(restored.PendingDetentionRescue);
+            Assert.IsFalse(restored.PendingAgoraVote);
+        }
+
+        [Test]
+        public void JsonRoundTrip_PreservesRoundTransitionCheckpoint()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.RoundTransition;
+            source.PendingDetentionRescue = false;
+
+            string json = CommonspolyGameSaveCodec.Serialize(source);
+            GameState restored;
+            string error;
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(json, out restored, out error), error);
+            Assert.AreEqual(GamePhase.RoundTransition, restored.Phase);
+        }
+
+        [Test]
         public void Deserialize_RejectsUnknownCurrentCardId()
         {
             var source = CreateState();
