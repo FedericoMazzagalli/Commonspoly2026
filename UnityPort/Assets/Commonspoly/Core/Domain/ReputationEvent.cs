@@ -7,6 +7,8 @@ namespace Commonspoly.Core.Domain
         public int Round;
         public int Delta;
         public string Reason;
+        public string ReasonKey;
+        public string[] ReasonArguments = new string[0];
         public bool Positive;
     }
 }
