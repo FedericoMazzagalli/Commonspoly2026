@@ -175,6 +175,18 @@ namespace Commonspoly.Presentation
             BoardTile activeTile = activePlayer == null || State.Tiles == null
                 ? null
                 : State.Tiles.FirstOrDefault(tile => tile.Id == activePlayer.Position);
+
+            // A pending neighborhood referendum takes precedence over the ordinary
+            // resource action on the same polling-station tile.
+            if (State.NeighborhoodDecision != null && activePlayer != null &&
+                NeighborhoodDecisionRules.IsAtPollingStation(State, activePlayer) &&
+                State.NeighborhoodDecision.VotesCast != null &&
+                !State.NeighborhoodDecision.VotesCast.Contains(activePlayer.Id))
+            {
+                _pendingChoice = PendingChoice.NeighborhoodVote;
+                return;
+            }
+
             if (activeTile != null &&
                 (activeTile.Category == TileCategory.Resource ||
                  activeTile.Category == TileCategory.AgoraEntry))
@@ -199,10 +211,6 @@ namespace Commonspoly.Presentation
                 }
             }
 
-            if (State.NeighborhoodDecision != null && activePlayer != null &&
-                NeighborhoodDecisionRules.IsAtPollingStation(State, activePlayer) &&
-                !State.NeighborhoodDecision.VotesCast.Contains(activePlayer.Id))
-                _pendingChoice = PendingChoice.NeighborhoodVote;
         }
 
         /// <summary>
