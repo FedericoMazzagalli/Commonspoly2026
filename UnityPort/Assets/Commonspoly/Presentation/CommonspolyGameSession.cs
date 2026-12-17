@@ -35,6 +35,7 @@ namespace Commonspoly.Presentation
 
         public GameState State { get; private set; }
         public bool IsPaused { get; private set; }
+        public bool HasPreservedLocalSave => _localSaveWritesBlocked;
         public event Action<GameState> StateChanged;
 
         public string NetworkActiveModal
