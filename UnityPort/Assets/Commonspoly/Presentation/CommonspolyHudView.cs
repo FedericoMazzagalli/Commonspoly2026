@@ -749,6 +749,22 @@ namespace Commonspoly.Presentation
             overlay.Add(MakeLabel(L("hud.pause.title", "PARTIDA EN PAUSA"), 22, true, AccentColor));
             overlay.Add(MakeLabel(L("hud.pause.description", "La partida y las decisiones locales están detenidas."), 12, false, TextColor));
             overlay.Add(MakeButton(L("hud.resume", "CONTINUAR"), TogglePauseMenu, true));
+            if (_session.HasPreservedLocalSave)
+            {
+                overlay.Add(MakeLabel(
+                    L("hud.save.preserved", "La partida guardada anterior no pudo reanudarse y se mantiene intacta."),
+                    11, false, MutedColor));
+                overlay.Add(MakeButton(
+                    L("hud.save.discard_previous", "DESCARTAR GUARDADO ANTERIOR Y GUARDAR ESTA PARTIDA"),
+                    () =>
+                    {
+                        _session.UiDiscardPreservedLocalSave();
+                        _pauseMenuVisible = false;
+                        _session.UiSetPaused(false);
+                        Render();
+                    },
+                    false));
+            }
             overlay.Add(MakeButton(L("hud.main_menu", "VOLVER AL MENÚ PRINCIPAL"), ReturnToMainMenu, false));
             _root.Add(overlay);
         }
