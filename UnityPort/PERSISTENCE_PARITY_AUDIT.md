@@ -98,3 +98,30 @@ The main menu's saved-match panel reads the file through the same validated code
 - The Web platform does not support `OnApplicationQuit`. The session also requests IDBFS synchronization at startup, on focus loss, and on pause; browser-close recovery still needs hands-on WebGL validation.
 - Local file saves are not cloud backups. Online matches must recover from their authoritative room service.
 - The codec and Editor tests have not yet been executed by Unity in this environment. No Unity compilation or test pass is claimed. The current GitHub repository has no Unity-specific Actions workflow that can validate this assembly.
+## Follow-up parity review — 2026-12-17
+
+A direct review of the TypeScript save implementation (src/utils/gameStorage.ts) against the Unity envelope and domain model confirms that the remaining metadata must not be fabricated from unrelated Unity fields.
+
+| Original payload field | Unity status after this review |
+|---|---|
+| savedAt | Present as envelope savedAtUtc. |
+| autoResumeOnReload | Present and enforced by the codec. |
+| pendingRoundAdvance | Not a separate envelope field. Unity represents the resumable boundary with GamePhase.RoundTransition; the session resolves that phase after restore. |
+| autosaveReason | Not stored. Unity currently checkpoints from session lifecycle callbacks, without a reason contract. |
+| autosaveCount | Not stored. A count cannot be reconstructed reliably from the current primary/backup rotation. |
+| lastEndedTurnBy | Not stored. The active player at checkpoint time is not necessarily the player who ended the previous turn. |
+| player autosave summary | Not stored as a separate denormalized snapshot; the full player domain state is stored. |
+| tile ownership summary | Not stored separately; ownership/state is represented by the complete tile records. |
+| storage-quota retry with reduced logs/replay | Not implemented as a compact retry policy. The file backend removes the browser LocalStorage 1 MB value ceiling, but device/browser quotas still apply. |
+
+### Safe implementation decision
+
+Do not add guessed values for the missing fields. In particular, do not label every lifecycle checkpoint as TURN_END, increment an autosave counter on every file write, or infer lastEndedTurnBy from the active player. Those would produce plausible-looking but semantically incorrect metadata.
+
+The Unity port also cannot directly consume the original browser payload: its schema, object model, card references, and state fields differ. A future cross-port importer needs an explicit versioned mapping and validation layer; it must reject unsupported or lossy conversions rather than silently starting a partially reconstructed match.
+
+### Next implementation slice
+
+Introduce an explicit save context at the session boundary with a closed reason enum (CHECKPOINT, TURN_END, ROUND_END, GAME_OVER, MANUAL). Increment the lifecycle counter only for the three lifecycle reasons, preserve it across primary/backup recovery, and capture the ended-turn player ID at the actual turn transition. Derive pendingRoundAdvance from the domain phase rather than storing a second potentially contradictory flag. Add round-trip, migration-default, backup-recovery, and reason-transition tests before exposing these values in the main-menu metadata panel.
+
+This review is a source-level parity audit only. It does not claim that Unity compilation, Editor tests, or target-platform builds were executed.
