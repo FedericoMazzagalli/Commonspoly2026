@@ -208,6 +208,18 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Serialize_RejectsSituationTileDecisionWithoutItsCardId()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.TileActionDecision;
+            source.Players[source.ActivePlayerIndex].Position = 3;
+            source.CurrentSituationCardId = null;
+
+            Assert.Throws<System.InvalidOperationException>(() =>
+                CommonspolyGameSaveCodec.Serialize(source));
+        }
+
+        [Test]
         public void Serialize_RejectsDecksWithMissingOrDuplicatedOfficialCards()
         {
             var source = CreateState();
