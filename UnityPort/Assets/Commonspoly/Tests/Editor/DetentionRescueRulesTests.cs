@@ -89,6 +89,49 @@ namespace Commonspoly.Tests
             Assert.AreEqual(originalWellness, state.Players[1].Wellness);
         }
 
+
+        [Test]
+        public void TryRollAndMove_DetainedPlayerLosesTurnAndNoticeUsesTheirOwnRemainingRounds()
+        {
+            var state = NewState(GamePhase.PlayerTurnReady, RulesetMode.Official);
+            state.ActivePlayerIndex = 1;
+            state.Players[1].IsDetained = true;
+            state.Players[1].DetentionRoundsLeft = 2;
+            state.Players[2].DetentionRoundsLeft = 3;
+
+            var result = MovementRules.TryRollAndMove(state, 4);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.IsNull(result.Movement);
+            Assert.AreEqual(1, result.State.Players[1].DetentionRoundsLeft);
+            Assert.AreEqual(2, result.State.ActivePlayerIndex);
+            StringAssert.Contains("1 ronda restante", result.Message);
+            StringAssert.DoesNotContain("3 rondas restantes", result.Message);
+            Assert.AreEqual(2, state.Players[1].DetentionRoundsLeft,
+                "The source state must remain unchanged.");
+        }
+
+        [Test]
+        public void TryRollAndMove_ReleasesPlayerWhenFinalDetentionRoundHasElapsed()
+        {
+            var state = NewState(GamePhase.PlayerTurnReady, RulesetMode.Official);
+            state.ActivePlayerIndex = 1;
+            state.Players[1].IsDetained = true;
+            state.Players[1].DetentionRoundsLeft = 1;
+            state.Players[1].Position = 18;
+
+            var result = MovementRules.TryRollAndMove(state, 2);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.IsNotNull(result.Movement);
+            Assert.IsFalse(result.State.Players[1].IsDetained);
+            Assert.AreEqual(0, result.State.Players[1].DetentionRoundsLeft);
+            Assert.AreEqual(20, result.State.Players[1].Position);
+            Assert.AreEqual(GamePhase.TileActionDecision, result.State.Phase);
+            Assert.IsTrue(state.Players[1].IsDetained,
+                "The source state must remain unchanged.");
+        }
+
         [Test]
         public void Rescue_RejectsDetentionWithoutRemainingRounds()
         {
