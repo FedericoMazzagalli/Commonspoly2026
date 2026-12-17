@@ -171,6 +171,9 @@ namespace Commonspoly.Presentation
         public static string Serialize(GameState state, bool autoResumeOnReload = true)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
+            RuleResult validation = new BasicGameRules().ValidateState(state);
+            if (!validation.Success)
+                throw new InvalidOperationException("SAVE_STATE_INVALID:" + validation.ErrorCode);
             GameStateSaveData data = ToSaveData(state);
             var envelope = new SaveEnvelope
             {
@@ -378,6 +381,19 @@ namespace Commonspoly.Presentation
                 return Fail("SAVE_DICE_INVALID", out error);
             if (data.hasLastWeatherKind && !IsEnumValue<DynamicWeatherEventKind>(data.lastWeatherKind))
                 return Fail("SAVE_WEATHER_KIND_INVALID", out error);
+            if (double.IsNaN(data.weatherIntensity) || double.IsInfinity(data.weatherIntensity) ||
+                data.weatherIntensity < 0.0 || data.weatherIntensity > 1.0)
+                return Fail("SAVE_WEATHER_INTENSITY_INVALID", out error);
+            if (data.globalDeckIds.Any(string.IsNullOrWhiteSpace) ||
+                data.situationDeckIds.Any(string.IsNullOrWhiteSpace))
+                return Fail("SAVE_CARD_ID_INVALID", out error);
+            if (data.activeWeatherEvent != null &&
+                (!IsEnumValue<DynamicWeatherEventKind>((int)data.activeWeatherEvent.Kind) ||
+                 !IsEnumValue<WeatherType>((int)data.activeWeatherEvent.WeatherType) ||
+                 !IsEnumValue<DynamicWeatherSeverity>((int)data.activeWeatherEvent.Severity) ||
+                 (data.activeWeatherEvent.AffectedGoodTypes != null &&
+                  data.activeWeatherEvent.AffectedGoodTypes.Any(kind => !Enum.IsDefined(typeof(GoodType), kind)))))
+                return Fail("SAVE_ACTIVE_WEATHER_INVALID", out error);
 
             var players = data.players.Select(FromSaveData).ToArray();
             if (players.Any(p => p == null))
@@ -572,18 +588,34 @@ namespace Commonspoly.Presentation
         {
             state = null;
             error = null;
-            if (!PlayerPrefs.HasKey(PlayerPrefsKey))
+            try
             {
-                error = "SAVE_NOT_FOUND";
+                if (!PlayerPrefs.HasKey(PlayerPrefsKey))
+                {
+                    error = "SAVE_NOT_FOUND";
+                    return false;
+                }
+                return CommonspolyGameSaveCodec.TryDeserialize(
+                    PlayerPrefs.GetString(PlayerPrefsKey), out state, out error);
+            }
+            catch (Exception exception)
+            {
+                error = "SAVE_READ_FAILED:" + exception.GetType().Name;
                 return false;
             }
-            return CommonspolyGameSaveCodec.TryDeserialize(PlayerPrefs.GetString(PlayerPrefsKey), out state, out error);
         }
 
         public static void Clear()
         {
-            PlayerPrefs.DeleteKey(PlayerPrefsKey);
-            PlayerPrefs.Save();
+            try
+            {
+                PlayerPrefs.DeleteKey(PlayerPrefsKey);
+                PlayerPrefs.Save();
+            }
+            catch
+            {
+                // A storage cleanup failure must not crash the gameplay session.
+            }
         }
     }
 }
