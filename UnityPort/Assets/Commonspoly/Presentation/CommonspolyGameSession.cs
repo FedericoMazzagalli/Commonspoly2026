@@ -746,7 +746,9 @@ namespace Commonspoly.Presentation
             SetStructuredStatus(result.Message, result.MessageKey,
                 result.MessageArguments, result.AdditionalMessages);
             if (State.Phase == GamePhase.GameOver)
-                SaveLocalCheckpoint(false, "GAME_OVER", State.Result == GameResult.Victory\n                ? "Victoria Comunitaria"\n                : "Cierre de Ronda 20");
+                SaveLocalCheckpoint(false, "GAME_OVER", State.Result == GameResult.Victory
+                    ? "Victoria Comunitaria"
+                    : "Cierre de Ronda 20");
             _pendingChoice = PendingChoice.None;
 
             switch (result.Stage)
