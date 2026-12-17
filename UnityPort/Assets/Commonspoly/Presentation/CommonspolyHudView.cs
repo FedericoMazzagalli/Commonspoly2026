@@ -338,6 +338,7 @@ namespace Commonspoly.Presentation
             }
 
             var atmosphere = MakeLabel(GetAtmosphereSummary(state), 10, false, MutedColor);
+            atmosphere.tooltip = GetAtmosphereDescription(state);
             atmosphere.style.position = Position.Absolute;
             atmosphere.style.left = 14;
             atmosphere.style.bottom = 4;
@@ -1302,7 +1303,19 @@ namespace Commonspoly.Presentation
                 return CommonspolyLocalization.Format("hud.atmosphere.event", "CLIMA · {0} · {1} turnos", CommonspolyEnvironmentalText.WeatherTitle(state.ActiveWeatherEvent), state.ActiveWeatherEvent.TurnsRemaining);
 
             var weather = WeatherRules.ResolveWeather(state);
-            return CommonspolyLocalization.Format("hud.atmosphere.current", "CLIMA · {0} · intensidad {1}", weather.Label, weather.Intensity.ToString("0.00", CommonspolyLocalization.CultureInfoForCurrentLocale()));
+            return CommonspolyLocalization.Format("hud.atmosphere.current", "CLIMA · {0} · intensidad {1}",
+                CommonspolyEnvironmentalText.WeatherConditionTitle(weather.Type),
+                weather.Intensity.ToString("0.00", CommonspolyLocalization.CultureInfoForCurrentLocale()));
+        }
+
+        private static string GetAtmosphereDescription(GameState state)
+        {
+            if (state == null) return string.Empty;
+            if (state.ActiveCrisis != null)
+                return CommonspolyEnvironmentalText.CrisisDescription(state.ActiveCrisis);
+            if (state.ActiveWeatherEvent != null)
+                return CommonspolyEnvironmentalText.WeatherDescription(state.ActiveWeatherEvent);
+            return CommonspolyEnvironmentalText.WeatherConditionSummary(WeatherRules.ResolveWeather(state));
         }
 
         private static string GetEnumLabel(string keyPrefix, string value)
