@@ -472,7 +472,7 @@ namespace Commonspoly.Tests
         }
 
         [Test]
-        public void LocalStore_SaveLoadAndClearUseDedicatedPlayerPrefsSlot()
+        public void LocalStore_SaveLoadAndClearUsePersistentFileSlot()
         {
             CommonspolyLocalSaveStore.Clear();
             try
