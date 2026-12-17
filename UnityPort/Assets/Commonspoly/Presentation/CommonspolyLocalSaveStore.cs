@@ -662,8 +662,17 @@ namespace Commonspoly.Presentation
                     error = "SAVE_NOT_FOUND";
                     return false;
                 }
-                return CommonspolyGameSaveCodec.TryDeserialize(
-                    PlayerPrefs.GetString(PlayerPrefsKey), out state, out error, force);
+                GameState loaded;
+                if (!CommonspolyGameSaveCodec.TryDeserialize(
+                    PlayerPrefs.GetString(PlayerPrefsKey), out loaded, out error, force))
+                    return false;
+                if (loaded.Mode == GameMode.OnlineMultiplayer)
+                {
+                    error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
+                    return false;
+                }
+                state = loaded;
+                return true;
             }
             catch (Exception exception)
             {
