@@ -374,3 +374,11 @@ The localization resolver and extensible catalog registration are in place. The 
 - Spanish and English catalogs render the same reason dynamically; legacy Spanish reason text remains stored as a fallback for older consumers.
 - Editor regression coverage checks the stable key and the localized name in both rescue paths, including a locale switch.
 - Rescue costs, refunds, +4 Neighborhood Reputation, detention state changes, and turn phases are unchanged. Unity Editor execution remains pending.
+
+## Semantic player and round transition notices
+
+- The turn coordinator now preserves the structured primary notice from `AdvancePlayer` as a secondary notice whenever a landing or decision message remains the main status. This makes the next-player transition and the speculator-phase summary visible together with the action outcome.
+- The presentation layer resolves `game.turn.next_player`, `game.speculators.turn.rescue_pending` and `game.speculators.turn.round_ready` using the active Spanish or English catalog.
+- The existing `game.turn.round_started` key remains the main status when the next round begins and continues to use its parameterized round number.
+- Notice order is deterministic: the action result remains first, followed by the turn/speculator transition, then any crisis and weather lifecycle notices. No turn order, action count, random-state consumption, or round progression is changed.
+- Editor regression coverage checks locale switching and verifies that the coordinator does not discard the next-player notice. These tests are committed source tests and have not yet been executed in Unity Editor.
