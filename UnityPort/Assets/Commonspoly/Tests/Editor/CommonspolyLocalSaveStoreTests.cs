@@ -421,10 +421,66 @@ namespace Commonspoly.Tests
                 Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.BackupSavePath));
 
                 System.IO.File.WriteAllText(CommonspolyLocalSaveStore.PrimarySavePath, "{ broken save");
+                System.IO.File.WriteAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath + ".tmp", "{ incomplete temporary save");
                 GameState restored;
                 Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(out restored, out error), error);
                 Assert.AreEqual(1, restored.Round);
                 Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.PrimarySavePath));
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
+        public void LocalStore_PromotesCompleteTemporarySaveBeforeOlderBackupAfterInterruptedWrite()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                string error;
+                var first = CreateState();
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    first, "ROUND_END", "Cierre de Ronda 1", false, out error), error);
+
+                var second = first.DeepClone();
+                second.Round = 2;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    second, "CHECKPOINT", null, false, out error), error);
+
+                var interrupted = second.DeepClone();
+                interrupted.Round = 3;
+                string temporaryJson = CommonspolyGameSaveCodec.Serialize(
+                    interrupted, true, "CHECKPOINT", "Cierre de Ronda 1", 1, false);
+                System.IO.File.WriteAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath, "{ interrupted primary");
+                System.IO.File.WriteAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath + ".tmp", temporaryJson);
+
+                GameState restored;
+                CommonspolySaveMetadata metadata;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(
+                    out restored, out metadata, out error), error);
+                Assert.AreEqual(3, restored.Round);
+                Assert.AreEqual("CHECKPOINT", metadata.AutosaveReason);
+                Assert.AreEqual("Cierre de Ronda 1", metadata.LastEndedTurnBy);
+                Assert.AreEqual(1, metadata.AutosaveCount);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.PrimarySavePath));
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.BackupSavePath));
+
+                GameState primaryRestored;
+                Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(
+                    System.IO.File.ReadAllText(CommonspolyLocalSaveStore.PrimarySavePath),
+                    out primaryRestored, out error), error);
+                Assert.AreEqual(3, primaryRestored.Round);
+
+                GameState backupRestored;
+                Assert.IsTrue(CommonspolyGameSaveCodec.TryDeserialize(
+                    System.IO.File.ReadAllText(CommonspolyLocalSaveStore.BackupSavePath),
+                    out backupRestored, out error), error);
+                Assert.AreEqual(1, backupRestored.Round);
             }
             finally
             {
