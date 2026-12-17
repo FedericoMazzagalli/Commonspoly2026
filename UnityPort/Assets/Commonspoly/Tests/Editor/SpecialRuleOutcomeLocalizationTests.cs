@@ -753,6 +753,58 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void AdverseSituationWeatherResilienceAndMitigationNoticesLocalizeWithoutChangingTheirEffects()
+        {
+            var resilienceState = NewState();
+            resilienceState.Ruleset = RulesetMode.Expanded;
+            resilienceState.WeatherMode = WeatherMode.Snow;
+            var resiliencePlayer = resilienceState.ActivePlayer;
+            resiliencePlayer.Wellness = 8;
+            var resilienceEffect = new CardEffectResult();
+
+            Assert.IsTrue(WeatherRules.ApplySituationCardClimateModifier(
+                resilienceState, resiliencePlayer, 7, resiliencePlayer.Legitimacy,
+                resilienceEffect, new Commonspoly.Core.Randomness.DeterministicRandom(7u)));
+            Assert.AreEqual("game.weather.situation.adverse.resilience",
+                resilienceEffect.AdditionalMessages[0].MessageKey);
+            Assert.AreEqual(8, resiliencePlayer.Wellness);
+
+            var mitigatedState = NewState();
+            mitigatedState.Ruleset = RulesetMode.Expanded;
+            mitigatedState.WeatherMode = WeatherMode.Snow;
+            var mitigatedPlayer = mitigatedState.ActivePlayer;
+            mitigatedPlayer.Wellness = 8;
+            var mitigatedEffect = new CardEffectResult();
+
+            Assert.IsTrue(WeatherRules.ApplySituationCardClimateModifier(
+                mitigatedState, mitigatedPlayer, 7, mitigatedPlayer.Legitimacy,
+                mitigatedEffect, new Commonspoly.Core.Randomness.DeterministicRandom(1u)));
+            Assert.AreEqual("game.weather.situation.adverse.mitigated",
+                mitigatedEffect.AdditionalMessages[0].MessageKey);
+            Assert.AreEqual(7, mitigatedPlayer.Wellness);
+
+            CommonspolyLocalization.SetLocale("es", false);
+            var spanishResilience = CommonspolySessionStatusText.LocalizeNotice(
+                resilienceEffect.AdditionalMessages[0]);
+            var spanishMitigated = CommonspolySessionStatusText.LocalizeNotice(
+                mitigatedEffect.AdditionalMessages[0]);
+            StringAssert.Contains("resiliencia vecinal", spanishResilience);
+            StringAssert.Contains("mitigación parcial", spanishMitigated);
+            StringAssert.Contains("Nieve", spanishResilience);
+            StringAssert.Contains("Nieve", spanishMitigated);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var englishResilience = CommonspolySessionStatusText.LocalizeNotice(
+                resilienceEffect.AdditionalMessages[0]);
+            var englishMitigated = CommonspolySessionStatusText.LocalizeNotice(
+                mitigatedEffect.AdditionalMessages[0]);
+            StringAssert.Contains("community resilience", englishResilience);
+            StringAssert.Contains("partial mitigation", englishMitigated);
+            StringAssert.Contains("Snow", englishResilience);
+            StringAssert.Contains("Snow", englishMitigated);
+        }
+
+        [Test]
         public void SituationCardWeatherNoticesResolveConditionAndDynamicEventTitles()
         {
             var conditionNotice = new RuleMessage(
