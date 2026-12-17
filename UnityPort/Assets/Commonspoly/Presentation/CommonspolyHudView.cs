@@ -792,10 +792,57 @@ namespace Commonspoly.Presentation
             return panel[0] is ScrollView scroll ? scroll.contentContainer : panel;
         }
 
+        private void BuildEnvironmentalContents(VisualElement content, GameState state)
+        {
+            if (content == null || state == null) return;
+            var card = MakeCard();
+            card.Add(MakeLabel(L("hud.environment.title", "CLIMA Y CRISIS"), 11, true, AccentColor));
+
+            if (state.ActiveCrisis != null)
+            {
+                var crisis = state.ActiveCrisis;
+                card.Add(MakeLabel(CommonspolyLocalization.Format(
+                    "hud.environment.crisis",
+                    "CRISIS · {0} · {1} turnos restantes",
+                    CommonspolyEnvironmentalText.CrisisTitle(crisis),
+                    crisis.TurnsRemaining), 12, true, TextColor));
+                card.Add(MakeLabel(CommonspolyEnvironmentalText.CrisisDescription(crisis),
+                    10, false, MutedColor));
+            }
+
+            if (state.ActiveWeatherEvent != null)
+            {
+                var weatherEvent = state.ActiveWeatherEvent;
+                card.Add(MakeLabel(CommonspolyLocalization.Format(
+                    "hud.environment.weather",
+                    "EVENTO CLIMÁTICO · {0} · {1} turnos restantes",
+                    CommonspolyEnvironmentalText.WeatherTitle(weatherEvent),
+                    weatherEvent.TurnsRemaining), 12, true, TextColor));
+                card.Add(MakeLabel(CommonspolyEnvironmentalText.WeatherDescription(weatherEvent),
+                    10, false, MutedColor));
+            }
+
+            if (state.ActiveCrisis == null && state.ActiveWeatherEvent == null)
+            {
+                var weather = WeatherRules.ResolveWeather(state);
+                card.Add(MakeLabel(CommonspolyLocalization.Format(
+                    "hud.environment.current",
+                    "{0} · intensidad {1}",
+                    CommonspolyEnvironmentalText.WeatherConditionTitle(weather.Type),
+                    weather.Intensity.ToString("0.00", CommonspolyLocalization.CultureInfoForCurrentLocale())),
+                    12, true, TextColor));
+                card.Add(MakeLabel(CommonspolyEnvironmentalText.WeatherConditionSummary(weather),
+                    10, false, MutedColor));
+            }
+
+            content.Add(card);
+        }
+
         private void BuildCommunityContents(VisualElement panel, GameState state)
         {
             var content = GetScrollContent(panel);
             content.Add(MakeLabel(L("hud.community", "COMUNIDAD"), 17, true, AccentColor));
+            BuildEnvironmentalContents(content, state);
 
             var active = state.ActivePlayer;
             if (active != null)
