@@ -72,6 +72,30 @@ namespace Commonspoly.Tests
             Assert.AreEqual(1, result.PrivateGoods);
         }
 
+        [TestCase(GoodState.Common, GameResult.Victory)]
+        [TestCase(GoodState.Public, GameResult.Draw)]
+        [TestCase(GoodState.Private, GameResult.Defeat)]
+        public void FinishingRoundTwentyEvaluatesTerminalOutcomeBeforeStartingRoundTwentyOne(
+            GoodState allGoodsState, GameResult expectedResult)
+        {
+            var state = NewState();
+            SetTransformableGoods(state, allGoodsState);
+            state.Round = 20;
+            state.Phase = GamePhase.RoundTransition;
+
+            var result = GameTurnCoordinator.FinishRoundAndDrawGlobalCard(state);
+
+            Assert.IsTrue(result.Success, result.ErrorCode);
+            Assert.AreEqual(TurnFlowStage.GameOver, result.Stage);
+            Assert.AreEqual(GamePhase.GameOver, result.State.Phase);
+            Assert.AreEqual(expectedResult, result.State.Result);
+            Assert.AreEqual(20, result.State.Round,
+                "The game must finish at the end of round 20, not enter round 21.");
+            Assert.AreEqual(GamePhase.RoundTransition, state.Phase,
+                "Terminal evaluation must not mutate the source state.");
+            Assert.AreEqual(20, state.Round);
+        }
+
         [Test]
         public void RoundTwentyDoesNotEndGameOnlyBecauseTimeLimitIsNear()
         {
