@@ -506,6 +506,39 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void LocalStore_MigratesLegacyAutosaveMetadataWithoutLosingIt()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                var source = CreateState();
+                string legacyJson = CommonspolyGameSaveCodec.Serialize(
+                    source, true, "ROUND_END", "Fin Ronda 6", 12, true);
+                UnityEngine.PlayerPrefs.SetString(
+                    CommonspolyLocalSaveStore.LegacyPlayerPrefsKey, legacyJson);
+                UnityEngine.PlayerPrefs.Save();
+
+                GameState restored;
+                CommonspolySaveMetadata metadata;
+                string error;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(
+                    out restored, out metadata, out error), error);
+                Assert.AreEqual(source.RandomState, restored.RandomState);
+                Assert.AreEqual("ROUND_END", metadata.AutosaveReason);
+                Assert.AreEqual("Fin Ronda 6", metadata.LastEndedTurnBy);
+                Assert.AreEqual(12, metadata.AutosaveCount);
+                Assert.IsTrue(metadata.PendingRoundAdvance);
+                Assert.IsTrue(System.IO.File.Exists(CommonspolyLocalSaveStore.PrimarySavePath));
+                Assert.IsFalse(UnityEngine.PlayerPrefs.HasKey(
+                    CommonspolyLocalSaveStore.LegacyPlayerPrefsKey));
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
         public void LocalStore_FileBackendCanStoreMoreThanOneMegabyte()
         {
             CommonspolyLocalSaveStore.Clear();
