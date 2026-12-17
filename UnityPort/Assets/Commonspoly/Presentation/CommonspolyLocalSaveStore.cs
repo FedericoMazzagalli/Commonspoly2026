@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
 using UnityEngine;
@@ -399,6 +400,18 @@ namespace Commonspoly.Presentation
             if (data.globalDeckIds.Any(string.IsNullOrWhiteSpace) ||
                 data.situationDeckIds.Any(string.IsNullOrWhiteSpace))
                 return Fail("SAVE_CARD_ID_INVALID", out error);
+            if (data.globalDeckIds.Any(id => !CardCatalog.GlobalCards.Any(card => card.Id == id)) ||
+                data.situationDeckIds.Any(id => !CardCatalog.SituationCards.Any(card => card.Id == id)))
+                return Fail("SAVE_DECK_CARD_UNKNOWN", out error);
+            if (!string.IsNullOrEmpty(data.currentGlobalCardId) &&
+                !CardCatalog.GlobalCards.Any(card => card.Id == data.currentGlobalCardId))
+                return Fail("SAVE_GLOBAL_CARD_UNKNOWN", out error);
+            if (!string.IsNullOrEmpty(data.currentSituationCardId) &&
+                !CardCatalog.SituationCards.Any(card => card.Id == data.currentSituationCardId))
+                return Fail("SAVE_SITUATION_CARD_UNKNOWN", out error);
+            if ((GamePhase)data.phase == GamePhase.GlobalCard &&
+                string.IsNullOrEmpty(data.currentGlobalCardId))
+                return Fail("SAVE_GLOBAL_CARD_MISSING", out error);
             if (data.activeWeatherEvent != null &&
                 (!IsEnumValue<DynamicWeatherEventKind>((int)data.activeWeatherEvent.Kind) ||
                  !IsEnumValue<WeatherType>((int)data.activeWeatherEvent.WeatherType) ||
