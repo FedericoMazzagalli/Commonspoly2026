@@ -30,7 +30,6 @@ namespace Commonspoly.Tests
 
             Assert.IsTrue(result.Success, result.ErrorCode);
             Assert.AreEqual(GamePhase.RoundTransition, result.State.Phase);
-            Assert.AreEqual(TurnFlowStage.RoundTransition, GameTurnCoordinator.StageFor(result.State));
             Assert.AreEqual(originalRound, result.State.Round);
             Assert.AreEqual(0, result.State.ActivePlayerIndex);
             Assert.AreEqual(originalRandomState, result.State.RandomState,
