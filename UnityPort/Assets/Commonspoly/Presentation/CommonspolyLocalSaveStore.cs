@@ -2,6 +2,9 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Runtime.InteropServices;
 using Commonspoly.Core.Data;
 using Commonspoly.Core.Domain;
 using Commonspoly.Core.Rules;
@@ -636,16 +639,49 @@ namespace Commonspoly.Presentation
     }
 
     /// <summary>
-    /// Small local slot stored with PlayerPrefs so the same API works on desktop,
-    /// Android and WebGL. Online matches must continue to use the server-authoritative room flow.
+    /// File-backed local save slot under Application.persistentDataPath.
+    /// A previous PlayerPrefs payload is migrated on first successful read.
+    /// WebGL uses Unity's IDBFS bridge to flush the persistent filesystem to IndexedDB.
+    /// Online matches remain server-authoritative and are never written here.
     /// </summary>
     public static class CommonspolyLocalSaveStore
     {
-        public const string PlayerPrefsKey = "commonspoly_unity_saved_game_v1";
+        public const string SaveFileName = "commonspoly_unity_saved_game_v1.json";
+        public const string LegacyPlayerPrefsKey = "commonspoly_unity_saved_game_v1";
+        private const string BackupSuffix = ".bak";
+        private const string TemporarySuffix = ".tmp";
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern void CommonspolySyncPersistentFs(string callbackObjectName);
+#endif
+
+        public static string PrimarySavePath
+        {
+            get { return Path.Combine(Application.persistentDataPath, SaveFileName); }
+        }
+
+        public static string BackupSavePath
+        {
+            get { return PrimarySavePath + BackupSuffix; }
+        }
 
         public static bool HasSave
         {
-            get { return PlayerPrefs.HasKey(PlayerPrefsKey); }
+            get
+            {
+                try
+                {
+                    return File.Exists(PrimarySavePath) ||
+                           File.Exists(BackupSavePath) ||
+                           PlayerPrefs.HasKey(LegacyPlayerPrefsKey);
+                }
+                catch
+                {
+                    try { return PlayerPrefs.HasKey(LegacyPlayerPrefsKey); }
+                    catch { return false; }
+                }
+            }
         }
 
         public static bool TrySave(GameState state, out string error)
@@ -661,13 +697,11 @@ namespace Commonspoly.Presentation
                 error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
                 return false;
             }
+
             try
             {
                 string json = CommonspolyGameSaveCodec.Serialize(state);
-                // Stage the latest snapshot in Unity's preference buffer. Flush at
-                // lifecycle checkpoints instead of forcing disk I/O during every render.
-                PlayerPrefs.SetString(PlayerPrefsKey, json);
-                return true;
+                return TryWriteJson(json, out error);
             }
             catch (Exception exception)
             {
@@ -676,59 +710,250 @@ namespace Commonspoly.Presentation
             }
         }
 
+        private static bool TryWriteJson(string json, out string error)
+        {
+            error = null;
+            string primary = PrimarySavePath;
+            string backup = BackupSavePath;
+            string temporary = primary + TemporarySuffix;
+            string directory = Path.GetDirectoryName(primary);
+            if (string.IsNullOrWhiteSpace(directory))
+            {
+                error = "SAVE_PERSISTENT_PATH_UNAVAILABLE";
+                return false;
+            }
+
+            bool movedPrimaryToBackup = false;
+            try
+            {
+                Directory.CreateDirectory(directory);
+                byte[] bytes = new UTF8Encoding(false).GetBytes(json);
+                using (var stream = new FileStream(
+                    temporary, FileMode.Create, FileAccess.Write, FileShare.None,
+                    8192, FileOptions.WriteThrough))
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+
+                // Verify the complete temporary file before replacing a known-good save.
+                GameState verified;
+                string verifyError;
+                if (!CommonspolyGameSaveCodec.TryDeserialize(
+                    File.ReadAllText(temporary, Encoding.UTF8), out verified, out verifyError, true) ||
+                    verified == null || verified.Mode == GameMode.OnlineMultiplayer)
+                {
+                    error = "SAVE_TEMPORARY_VERIFY_FAILED:" + (verifyError ?? "INVALID_STATE");
+                    File.Delete(temporary);
+                    return false;
+                }
+
+                if (File.Exists(primary))
+                {
+                    if (File.Exists(backup)) File.Delete(backup);
+                    File.Move(primary, backup);
+                    movedPrimaryToBackup = true;
+                }
+
+                try
+                {
+                    File.Move(temporary, primary);
+                }
+                catch
+                {
+                    if (!File.Exists(primary) && movedPrimaryToBackup && File.Exists(backup))
+                        File.Move(backup, primary);
+                    throw;
+                }
+
+                return true;
+            }
+            catch (Exception exception)
+            {
+                try
+                {
+                    if (File.Exists(temporary)) File.Delete(temporary);
+                    if (!File.Exists(primary) && movedPrimaryToBackup && File.Exists(backup))
+                        File.Move(backup, primary);
+                }
+                catch
+                {
+                    // Keep whichever complete primary/backup file remains recoverable.
+                }
+
+                error = "SAVE_FILE_WRITE_FAILED:" + exception.GetType().Name;
+                return false;
+            }
+        }
+
         public static bool TryLoad(out GameState state, out string error, bool force = false)
+        {
+            state = null;
+            error = null;
+            string primary = PrimarySavePath;
+            string backup = BackupSavePath;
+            string primaryError = null;
+
+            try
+            {
+                if (File.Exists(primary))
+                {
+                    if (TryLoadFile(primary, force, out state, out primaryError))
+                        return RejectOnlineLoadedState(ref state, ref error);
+
+                    // An intentional opt-out must not silently fall back to an older
+                    // backup and resume a different checkpoint.
+                    if (primaryError == "SAVE_AUTO_RESUME_DISABLED")
+                    {
+                        error = primaryError;
+                        return false;
+                    }
+                }
+
+                if (File.Exists(backup))
+                {
+                    string backupError;
+                    if (TryLoadFile(backup, force, out state, out backupError))
+                    {
+                        RejectOnlineLoadedState(ref state, ref error);
+                        if (state == null) return false;
+
+                        // Repair the primary file while retaining the backup itself.
+                        try { File.Copy(backup, primary, true); }
+                        catch (Exception repairException)
+                        {
+                            Debug.LogWarning("Commonspoly recovered its backup but could not repair the primary save: " +
+                                repairException.GetType().Name);
+                        }
+                        return true;
+                    }
+                    if (string.IsNullOrEmpty(primaryError)) primaryError = backupError;
+                }
+
+                // Migrate saves created by the previous PlayerPrefs-backed implementation.
+                if (PlayerPrefs.HasKey(LegacyPlayerPrefsKey))
+                {
+                    string legacyJson = PlayerPrefs.GetString(LegacyPlayerPrefsKey);
+                    GameState legacyState;
+                    string legacyError;
+                    if (CommonspolyGameSaveCodec.TryDeserialize(
+                        legacyJson, out legacyState, out legacyError, force))
+                    {
+                        if (legacyState.Mode == GameMode.OnlineMultiplayer)
+                        {
+                            error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
+                            return false;
+                        }
+
+                        string migrationError;
+                        if (TryWriteJson(legacyJson, out migrationError))
+                        {
+                            PlayerPrefs.DeleteKey(LegacyPlayerPrefsKey);
+                            PlayerPrefs.Save();
+                        }
+                        else
+                        {
+                            Debug.LogWarning("Commonspoly could not migrate the legacy save yet: " + migrationError);
+                        }
+
+                        state = legacyState;
+                        return true;
+                    }
+                    if (string.IsNullOrEmpty(primaryError)) primaryError = legacyError;
+                }
+
+                error = string.IsNullOrEmpty(primaryError) ? "SAVE_NOT_FOUND" : primaryError;
+                return false;
+            }
+            catch (Exception exception)
+            {
+                state = null;
+                error = "SAVE_FILE_READ_FAILED:" + exception.GetType().Name;
+                return false;
+            }
+        }
+
+        private static bool TryLoadFile(
+            string path, bool force, out GameState state, out string error)
         {
             state = null;
             error = null;
             try
             {
-                if (!PlayerPrefs.HasKey(PlayerPrefsKey))
-                {
-                    error = "SAVE_NOT_FOUND";
-                    return false;
-                }
-                GameState loaded;
-                if (!CommonspolyGameSaveCodec.TryDeserialize(
-                    PlayerPrefs.GetString(PlayerPrefsKey), out loaded, out error, force))
-                    return false;
-                if (loaded.Mode == GameMode.OnlineMultiplayer)
-                {
-                    error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
-                    return false;
-                }
-                state = loaded;
-                return true;
+                string json = File.ReadAllText(path, Encoding.UTF8);
+                return CommonspolyGameSaveCodec.TryDeserialize(json, out state, out error, force);
             }
             catch (Exception exception)
             {
-                error = "SAVE_READ_FAILED:" + exception.GetType().Name;
+                error = "SAVE_FILE_READ_FAILED:" + exception.GetType().Name;
                 return false;
             }
         }
 
-        public static void Flush()
+        private static bool RejectOnlineLoadedState(ref GameState state, ref string error)
         {
+            if (state != null && state.Mode == GameMode.OnlineMultiplayer)
+            {
+                state = null;
+                error = "SAVE_ONLINE_SERVER_AUTHORITATIVE";
+                return false;
+            }
+            return state != null;
+        }
+
+        /// <summary>
+        /// WebGL writes to its virtual persistent filesystem first. This requests
+        /// IDBFS synchronization; completion is reported to the supplied GameObject.
+        /// Desktop and mobile file writes are flushed synchronously by FileStream.
+        /// </summary>
+        public static void Flush(string callbackObjectName = null)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (string.IsNullOrWhiteSpace(callbackObjectName))
+            {
+                Debug.LogWarning("Commonspoly WebGL storage flush requires a callback GameObject.");
+                return;
+            }
             try
             {
-                PlayerPrefs.Save();
+                CommonspolySyncPersistentFs(callbackObjectName);
             }
-            catch
+            catch (Exception exception)
             {
-                // A flush failure is reported by the platform; it must not crash gameplay.
+                Debug.LogWarning("Commonspoly could not request an IndexedDB flush: " +
+                    exception.GetType().Name);
             }
+#endif
         }
 
         public static void Clear()
         {
             try
             {
-                PlayerPrefs.DeleteKey(PlayerPrefsKey);
+                DeleteIfExists(PrimarySavePath);
+                DeleteIfExists(BackupSavePath);
+                DeleteIfExists(PrimarySavePath + TemporarySuffix);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Commonspoly could not remove every local save file: " +
+                    exception.GetType().Name);
+            }
+
+            try
+            {
+                PlayerPrefs.DeleteKey(LegacyPlayerPrefsKey);
                 PlayerPrefs.Save();
             }
             catch
             {
-                // A storage cleanup failure must not crash the gameplay session.
+                // A legacy preference cleanup failure must not crash gameplay.
             }
+        }
+
+        private static void DeleteIfExists(string path)
+        {
+            if (File.Exists(path)) File.Delete(path);
         }
     }
 }
