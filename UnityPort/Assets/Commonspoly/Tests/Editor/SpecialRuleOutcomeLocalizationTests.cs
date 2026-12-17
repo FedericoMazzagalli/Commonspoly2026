@@ -56,6 +56,27 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void ResistanceFundCardReportsTheActualWellbeingCost()
+        {
+            var state = NewState();
+            var player = state.ActivePlayer;
+            player.Wellness = 1;
+
+            var result = CardEffectEngine.ApplySituation(state, player.Id, "sit_caja_resistencia");
+
+            Assert.IsTrue(result.Applied);
+            Assert.AreEqual("game.card.effect.sit_caja_resistencia.default", result.MessageKey);
+            CollectionAssert.AreEqual(new[] { player.Name, "0" }, result.MessageArguments);
+            Assert.AreEqual(1, player.Wellness);
+            Assert.AreEqual(2, player.Legitimacy);
+
+            CommonspolyLocalization.SetLocale("en", false);
+            var rendered = CommonspolySessionStatusText.Localize(
+                result.MessageKey, result.MessageArguments, result.Message);
+            StringAssert.Contains("(-0 Wellbeing, +2 Legitimacy)", rendered);
+        }
+
+        [Test]
         public void AutomaticTileOutcomeKeysExistInSpanishAndEnglishCatalogs()
         {
             var keys = new[]
