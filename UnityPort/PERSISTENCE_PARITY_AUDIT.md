@@ -6,7 +6,7 @@ Reference implementation: `src/utils/gameStorage.ts` and `src/store/gameEngine.t
 
 ## Executive finding
 
-The TypeScript game has a local, versioned save/load implementation. The Unity port currently has **no equivalent disk persistence service**: the inspected Unity tree contains domain state, network snapshot mapping/application, and snapshot tests, but no local save repository, save DTO/codec, or resume flow. The network snapshot is not a substitute for a complete local save.
+The TypeScript game has a local, versioned save/load implementation. The Unity port now has an initial local persistence implementation in `CommonspolyLocalSaveStore.cs`. The versioned DTO codec stores the full `GameState` with explicit presence flags for nullable fields; the session resumes matching non-online modes and checkpoints after state refreshes, application pause, and application quit. The network snapshot remains separate and is not used as a substitute for a complete local save.
 
 This document records the parity contract before implementing a codec. It does not claim that local persistence is implemented.
 
@@ -42,7 +42,7 @@ The domain objects are marked serializable and `GameState.DeepClone()` copies th
 
 ## Gaps and implementation constraints
 
-1. **No local save/load path exists yet.** The Unity session creates a fresh game in `Start()`; there is no corresponding local resume path in the inspected presentation code.
+1. **Initial local save/load is implemented, but still needs runtime validation.** `CommonspolyGameSession.Start()` attempts to restore a saved Solo or LocalMultiplayer session when the saved mode matches the configured mode. Online sessions bypass local persistence.
 2. **Do not use the multiplayer snapshot as a save file.** `CommonspolySnapshotMapper` intentionally emits a compact room document and clamps/omits local state. It does not carry the deterministic RNG state, full deck contents/cursors, setup rolls, complete player identity/history, all tile metadata, or every pending decision payload.
 3. **Pending UI choices need an explicit contract.** `CommonspolyGameSession` has a private `PendingChoice` and a temporary tragedy-selection set. Some decisions are represented in `GameState`, but presentation-only pending choice/selection is not automatically part of the domain snapshot. Persist only choices that are required to resume a rules decision; reconstruct purely visual state.
 4. **Card IDs must be rehydrated.** Persist stable IDs, then resolve against the installed official catalogs. Never serialize delegates or trust arbitrary executable content from a save.
@@ -66,6 +66,21 @@ The domain objects are marked serializable and `GameState.DeepClone()` copies th
 - unsupported schema, truncated JSON, missing catalogs/IDs and invalid indices;
 - save/load must not mutate the source state, and failed loads must leave the current session untouched.
 
-## Verification status
+## Implementation update — 2026-12-17
 
-This is a source audit and implementation contract only. No Unity Editor compilation, runtime save/load, or NUnit execution was performed as part of this audit.
+The first persistence slice is now published:
+
+- `CommonspolyGameSaveCodec` uses schema version 1 and Unity `JsonUtility` over dedicated DTOs. Nullable value types are encoded as a presence flag plus a primitive value rather than relying on unsupported nullable serialization.
+- Persisted fields cover every field in the current `GameState`: player and speculator state, all board-tile metadata, setup rolls, results, RNG seed/state, full deck ID arrays and cursors, pending card IDs, pending Agora/rescue flags, crisis/weather state, reputation history, speculator action history, and neighborhood decisions.
+- `CommonspolyLocalSaveStore` writes one slot through `PlayerPrefs`, including WebGL-compatible storage behavior. The session checkpoints local games from `RefreshView`, on application pause, and on application quit.
+- The session restores local games only when the saved mode matches the configured mode. Online multiplayer remains server-authoritative and is deliberately excluded from local autosave.
+- Transient `DiceRolling` and `MoveAnimating` phases are normalized to `PlayerTurnReady` on load. Pending choices are reconstructed from the restored domain state; transient tragedy selection is cleared.
+
+Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, unsupported schema rejection, and PlayerPrefs save/load/clear.
+
+## Remaining limitations
+
+- Schema version 1 is a new Unity format. There is no migration from the browser game's TypeScript LocalStorage payload; those schemas are not binary- or field-compatible.
+- The initial UI does not yet expose save-slot management, manual resume selection, or a user-facing autosave metadata panel. The persistence service API is available.
+- Local PlayerPrefs saves are not cloud backups. Online matches must recover from their authoritative room service.
+- The codec and Editor tests have not yet been executed by Unity in this environment. No Unity compilation or test pass is claimed.
