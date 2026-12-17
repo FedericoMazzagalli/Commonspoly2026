@@ -73,10 +73,10 @@ The first persistence slice is now published:
 - `CommonspolyGameSaveCodec` uses schema version 1 and Unity `JsonUtility` over dedicated DTOs. Nullable value types are encoded as a presence flag plus a primitive value rather than relying on unsupported nullable serialization. On load, deck and active-card IDs are checked against the official catalogs.
 - Persisted fields cover every field in the current `GameState`: player and speculator state, all board-tile metadata, setup rolls, results, RNG seed/state, full deck ID arrays and cursors, pending card IDs, pending Agora/rescue flags, crisis/weather state, reputation history, speculator action history, and neighborhood decisions.
 - `CommonspolyLocalSaveStore` writes one slot through `PlayerPrefs`. The session stages local checkpoints from `RefreshView` and flushes preferences when the application loses focus, pauses, or quits. This avoids forcing a preference flush on every render.
-- The session restores local games only when the saved mode matches the configured mode. Online multiplayer remains server-authoritative and is deliberately excluded from local autosave.
-- Transient `DiceRolling` and `MoveAnimating` phases are normalized to `PlayerTurnReady` on load. Pending choices are reconstructed from the restored domain state; transient tragedy selection is cleared.
+- The session restores local games only when the saved mode matches the configured mode. A corrupt, auto-resume-disabled, or mode-mismatched prior save is preserved rather than silently overwritten; an explicit session action is required to discard it. Online multiplayer remains server-authoritative and is deliberately excluded from local autosave.
+- Transient `DiceRolling` and `MoveAnimating` phases are normalized to `PlayerTurnReady` on load. Pending choices are reconstructed from the restored domain state; transient tragedy selection is cleared. A saved `RoundTransition` is completed by the session loop after resume.
 
-Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, active-card catalog references, unsupported schema rejection, auto-resume policy, transient-phase normalization, and PlayerPrefs save/load/clear.
+Editor tests were added in `CommonspolyLocalSaveStoreTests.cs` for full-state round-trip, nullable fields, RNG continuation, deck cursor continuity, active-card catalog references, exact deck integrity, pending rescue and round-transition phases, unsupported schema rejection, invalid positions, auto-resume policy, transient-phase normalization, online-save rejection, and PlayerPrefs save/load/clear.
 
 ## Remaining limitations
 
