@@ -141,6 +141,19 @@ namespace Commonspoly.Core.Rules
             };
         }
 
+        private static string MessageKeyForErrorCode(string code)
+        {
+            switch (code)
+            {
+                case "STATE_NULL": return "session.status.no_game";
+                case "NO_DECISION": return "session.status.no_referendum";
+                case "ACTIVE_PLAYER_INVALID": return "session.status.no_active_player";
+                case "NOT_AT_POLLING_STATION": return "session.status.not_at_polling_station";
+                case "ALREADY_VOTED": return "session.status.already_voted";
+                default: return null;
+            }
+        }
+
         private static NeighborhoodVoteResult Fail(string code, string message, GameState state)
         {
             return new NeighborhoodVoteResult
@@ -148,6 +161,8 @@ namespace Commonspoly.Core.Rules
                 Success = false,
                 ErrorCode = code,
                 Message = message,
+                MessageKey = MessageKeyForErrorCode(code),
+                MessageArguments = new string[0],
                 State = state
             };
         }
