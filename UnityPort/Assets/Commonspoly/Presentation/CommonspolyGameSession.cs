@@ -201,9 +201,15 @@ namespace Commonspoly.Presentation
                 State.Phase == GamePhase.Title || State.Phase == GamePhase.Setup)
                 return;
 
-            string ignoredError;
-            CommonspolyLocalSaveStore.TrySave(State, out ignoredError);
+            string saveError;
+            if (!CommonspolyLocalSaveStore.TrySave(State, out saveError))
+                Debug.LogWarning("Commonspoly local autosave failed: " + saveError);
             if (flush) CommonspolyLocalSaveStore.Flush();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) SaveLocalCheckpoint(true);
         }
 
         private void OnApplicationPause(bool paused)
