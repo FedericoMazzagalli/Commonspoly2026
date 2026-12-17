@@ -124,6 +124,8 @@ namespace Commonspoly.Core.Rules
                 if (wellnessDelta > 0) player.Wellness += 1;
                 if (legitimacyDelta > 0) player.Legitimacy += 1;
                 effect.Message += " [Clima óptimo (" + weather.Label + "): ¡Bonus de éxito +1 recurso!].";
+                effect.AdditionalMessages.Add(CreateSituationWeatherNotice(
+                    state, weather, "game.weather.situation.favorable"));
             }
             else
             {
@@ -131,15 +133,38 @@ namespace Commonspoly.Core.Rules
                 if (successRoll < successThreshold)
                 {
                     effect.Message += " [Clima adverso (" + weather.Label + "): Superado con resiliencia vecinal].";
+                    effect.AdditionalMessages.Add(CreateSituationWeatherNotice(
+                        state, weather, "game.weather.situation.adverse.resilience"));
                 }
                 else
                 {
                     effect.Message += " [Clima adverso (" + weather.Label + "): Desafío superado con mitigación parcial].";
+                    effect.AdditionalMessages.Add(CreateSituationWeatherNotice(
+                        state, weather, "game.weather.situation.adverse.mitigated"));
                     if (player.Wellness > previousWellness)
                         player.Wellness = Math.Max(previousWellness, player.Wellness - 1);
                 }
             }
             return true;
+        }
+
+        private static RuleMessage CreateSituationWeatherNotice(
+            GameState state, WeatherConditionData weather, string messageKey)
+        {
+            if (state.WeatherMode == WeatherMode.Auto && state.ActiveWeatherEvent != null)
+            {
+                return new RuleMessage(
+                    messageKey,
+                    "event",
+                    state.ActiveWeatherEvent.Kind.ToString(),
+                    state.ActiveWeatherEvent.Title);
+            }
+
+            return new RuleMessage(
+                messageKey,
+                "condition",
+                weather.Type.ToString(),
+                weather.Label);
         }
 
         private static WeatherType ManualModeToType(WeatherMode mode)
