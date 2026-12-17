@@ -422,6 +422,40 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void LocalStore_RestoresMetadataFromTheBackupWhenPrimaryIsCorrupt()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                string error;
+                var first = CreateState();
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    first, "ROUND_END", "Cierre de Ronda 4", true, out error), error);
+
+                var second = first.DeepClone();
+                second.Round = 5;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(
+                    second, "CHECKPOINT", null, false, out error), error);
+
+                System.IO.File.WriteAllText(
+                    CommonspolyLocalSaveStore.PrimarySavePath, "{ corrupt");
+                GameState restored;
+                CommonspolySaveMetadata metadata;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(
+                    out restored, out metadata, out error), error);
+                Assert.AreEqual(1, restored.Round);
+                Assert.AreEqual("ROUND_END", metadata.AutosaveReason);
+                Assert.AreEqual("Cierre de Ronda 4", metadata.LastEndedTurnBy);
+                Assert.AreEqual(0, metadata.AutosaveCount);
+                Assert.IsTrue(metadata.PendingRoundAdvance);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
         public void LocalStore_RejectsAnInvalidNewCheckpointWithoutReplacingTheLastGoodSave()
         {
             CommonspolyLocalSaveStore.Clear();
@@ -504,11 +538,19 @@ namespace Commonspoly.Tests
             string reason;
             string endedBy;
             int count;
+            bool pendingRoundAdvance;
             Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
-                json, out reason, out endedBy, out count));
+                json, out reason, out endedBy, out count, out pendingRoundAdvance));
             Assert.AreEqual("ROUND_END", reason);
             Assert.AreEqual("Federico", endedBy);
             Assert.AreEqual(7, count);
+            Assert.IsFalse(pendingRoundAdvance);
+
+            string pendingJson = CommonspolyGameSaveCodec.Serialize(
+                state, true, "CHECKPOINT", null, 7, true);
+            Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
+                pendingJson, out reason, out endedBy, out count, out pendingRoundAdvance));
+            Assert.IsTrue(pendingRoundAdvance);
 
             string legacyJson = CommonspolyGameSaveCodec.Serialize(state);
             Assert.IsTrue(CommonspolyGameSaveCodec.TryReadMetadata(
