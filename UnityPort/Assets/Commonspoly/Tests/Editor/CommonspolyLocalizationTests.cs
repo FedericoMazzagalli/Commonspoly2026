@@ -633,13 +633,33 @@ namespace Commonspoly.Tests
         public void EnglishCardPresentation_HasExpectedCoverageForGlobalAndSituationCards()
         {
             Assert.AreEqual(44, CommonspolyCardText.TranslationCount);
-            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("g_clima", "title"));
-            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("g_clima", "description"));
-            Assert.AreEqual(2, CommonspolyCardText.EnglishFieldCount("g_clima"));
-            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("sit_apoyo_mutuo", "title"));
-            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("sit_apoyo_mutuo", "description"));
-            Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation("sit_apoyo_mutuo", "impact"));
-            Assert.AreEqual(3, CommonspolyCardText.EnglishFieldCount("sit_apoyo_mutuo"));
+            Assert.AreEqual(44, CardCatalog.GlobalCards.Count + CardCatalog.SituationCards.Count);
+
+            foreach (var card in CardCatalog.GlobalCards)
+            {
+                Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation(card.Id, "title"),
+                    "Missing English global-card title: " + card.Id);
+                Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation(card.Id, "description"),
+                    "Missing English global-card description: " + card.Id);
+                Assert.AreEqual(2, CommonspolyCardText.EnglishFieldCount(card.Id), card.Id);
+                Assert.IsNotEmpty(CommonspolyCardText.Get(card.Id, "title", card.Title, true), card.Id);
+                Assert.IsNotEmpty(CommonspolyCardText.Get(card.Id, "description", card.Description, true), card.Id);
+            }
+
+            foreach (var card in CardCatalog.SituationCards)
+            {
+                Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation(card.Id, "title"),
+                    "Missing English situation-card title: " + card.Id);
+                Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation(card.Id, "description"),
+                    "Missing English situation-card description: " + card.Id);
+                Assert.IsTrue(CommonspolyCardText.HasEnglishTranslation(card.Id, "impact"),
+                    "Missing English situation-card impact: " + card.Id);
+                Assert.AreEqual(3, CommonspolyCardText.EnglishFieldCount(card.Id), card.Id);
+                Assert.IsNotEmpty(CommonspolyCardText.Get(card.Id, "title", card.Title, true), card.Id);
+                Assert.IsNotEmpty(CommonspolyCardText.Get(card.Id, "description", card.Description, true), card.Id);
+                Assert.IsNotEmpty(CommonspolyCardText.Get(card.Id, "impact", card.ImpactText, true), card.Id);
+            }
+
             Assert.IsFalse(CommonspolyCardText.HasEnglishTranslation("missing_card", "title"));
         }
 
