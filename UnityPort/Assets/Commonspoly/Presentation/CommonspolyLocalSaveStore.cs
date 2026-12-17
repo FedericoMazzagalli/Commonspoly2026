@@ -804,13 +804,16 @@ namespace Commonspoly.Presentation
             try
             {
                 string reason = NormalizeAutosaveReason(autosaveReason);
-                int previousCount = ReadPreviousAutosaveCount();
-                int nextCount = previousCount;
+                CommonspolySaveMetadata previousMetadata = ReadPreviousMetadata();
+                int nextCount = previousMetadata.AutosaveCount;
                 if (reason == "TURN_END" || reason == "ROUND_END" || reason == "GAME_OVER")
-                    nextCount = previousCount == int.MaxValue ? int.MaxValue : previousCount + 1;
+                    nextCount = nextCount == int.MaxValue ? int.MaxValue : nextCount + 1;
+                string effectiveEndedTurnBy = string.IsNullOrEmpty(lastEndedTurnBy)
+                    ? previousMetadata.LastEndedTurnBy
+                    : lastEndedTurnBy;
 
                 string json = CommonspolyGameSaveCodec.Serialize(
-                    state, true, reason, lastEndedTurnBy, nextCount, pendingRoundAdvance);
+                    state, true, reason, effectiveEndedTurnBy, nextCount, pendingRoundAdvance);
                 return TryWriteJson(json, out error);
             }
             catch (Exception exception)
@@ -820,7 +823,7 @@ namespace Commonspoly.Presentation
             }
         }
 
-        private static int ReadPreviousAutosaveCount()
+        private static CommonspolySaveMetadata ReadPreviousMetadata()
         {
             string[] candidates = { PrimarySavePath, BackupSavePath };
             foreach (string candidate in candidates)
@@ -831,17 +834,29 @@ namespace Commonspoly.Presentation
                     string reason;
                     string endedBy;
                     int count;
+                    bool pendingRoundAdvance;
                     if (CommonspolyGameSaveCodec.TryReadMetadata(
                         File.ReadAllText(candidate, Encoding.UTF8),
-                        out reason, out endedBy, out count))
-                        return count;
+                        out reason, out endedBy, out count, out pendingRoundAdvance))
+                    {
+                        return new CommonspolySaveMetadata
+                        {
+                            AutosaveReason = reason,
+                            LastEndedTurnBy = endedBy,
+                            AutosaveCount = count,
+                            PendingRoundAdvance = pendingRoundAdvance
+                        };
+                    }
                 }
                 catch
                 {
                     // An unreadable or invalid slot cannot contribute metadata.
                 }
             }
-            return 0;
+            return new CommonspolySaveMetadata
+            {
+                AutosaveReason = "CHECKPOINT"
+            };
         }
 
         private static string NormalizeAutosaveReason(string reason)
