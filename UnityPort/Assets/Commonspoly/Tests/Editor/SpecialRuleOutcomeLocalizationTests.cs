@@ -76,9 +76,9 @@ namespace Commonspoly.Tests
             ConfigureGoods(state, GoodType.Knowledge, 0, 2);
             AssertGlobalOutcome(state, "g_ciencia_abierta", "fail");
 
-            ConfigureGoods(state, GoodType.Resource, 6, 0);
+            ConfigureGoods(state, GoodType.Health, 6, 0);
             AssertGlobalOutcome(state, "g_auditoria_deuda", "success");
-            ConfigureGoods(state, GoodType.Resource, 0, 6);
+            ConfigureGoods(state, GoodType.Health, 0, 6);
             AssertGlobalOutcome(state, "g_auditoria_deuda", "fail");
 
             foreach (var player in state.Players) player.Wellness = 4;
