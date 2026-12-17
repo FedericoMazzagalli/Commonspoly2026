@@ -61,7 +61,10 @@ namespace Commonspoly.Core.Rules
                 return new LandingResolution
                 {
                     Success = true, State = draw.State, Kind = LandingResolutionKind.NeedsSituationCard,
-                    TileId = tile.Id, Message = draw.Message
+                    TileId = tile.Id,
+                    Message = draw.Message,
+                    MessageKey = draw.MessageKey,
+                    MessageArguments = draw.MessageArguments
                 };
             }
 
