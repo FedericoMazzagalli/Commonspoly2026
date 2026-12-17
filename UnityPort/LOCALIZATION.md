@@ -382,3 +382,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - The existing `game.turn.round_started` key remains the main status when the next round begins and continues to use its parameterized round number.
 - Notice order is deterministic: the action result remains first, followed by the turn/speculator transition, then any crisis and weather lifecycle notices. No turn order, action count, random-state consumption, or round progression is changed.
 - Editor regression coverage checks locale switching and verifies that the coordinator does not discard the next-player notice. These tests are committed source tests and have not yet been executed in Unity Editor.
+
+## Card draw status messages
+
+- Drawing a global card or a situation card now emits a semantic status key (`game.card.global.drawn` / `game.card.situation.drawn`) rather than relying only on Spanish display text.
+- Spanish and English catalogs provide the corresponding pending-application / pending-resolution messages. Existing card effects continue to use their per-card outcome keys and invariant arguments.
+- The draw still consumes the same deterministic deck/RNG state and enters the same game phase; only presentation metadata is added.
+- Editor regression coverage verifies both draw flows and both locales. The tests have not yet been run in Unity Editor.
