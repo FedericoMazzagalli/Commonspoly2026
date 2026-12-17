@@ -422,6 +422,30 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void LocalStore_RejectsAnInvalidNewCheckpointWithoutReplacingTheLastGoodSave()
+        {
+            CommonspolyLocalSaveStore.Clear();
+            try
+            {
+                var good = CreateState();
+                string error;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TrySave(good, out error), error);
+
+                var invalid = good.DeepClone();
+                invalid.Round = 0;
+                Assert.IsFalse(CommonspolyLocalSaveStore.TrySave(invalid, out error));
+
+                GameState restored;
+                Assert.IsTrue(CommonspolyLocalSaveStore.TryLoad(out restored, out error), error);
+                Assert.AreEqual(1, restored.Round);
+            }
+            finally
+            {
+                CommonspolyLocalSaveStore.Clear();
+            }
+        }
+
+        [Test]
         public void LocalStore_MigratesThePreviousPlayerPrefsSaveToPersistentFile()
         {
             CommonspolyLocalSaveStore.Clear();
