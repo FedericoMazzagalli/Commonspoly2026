@@ -249,6 +249,17 @@ namespace Commonspoly.Tests
         }
 
         [Test]
+        public void Serialize_RejectsRoundTransitionWithUnresolvedDecision()
+        {
+            var source = CreateState();
+            source.Phase = GamePhase.RoundTransition;
+            source.PendingAgoraVote = true;
+
+            Assert.Throws<System.InvalidOperationException>(() =>
+                CommonspolyGameSaveCodec.Serialize(source));
+        }
+
+        [Test]
         public void JsonRoundTrip_PreservesRoundTransitionCheckpoint()
         {
             var source = CreateState();
