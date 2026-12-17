@@ -336,3 +336,10 @@ The localization resolver and extensible catalog registration are in place. The 
 - Editor regression tests cover the five weather conditions, localized tile names in weather alerts, structured card climate notices and propagation through the coordinator. These tests are committed source coverage only and have not yet been executed in Unity Editor.
 - The weather classification, situation-card bonus/mitigation logic and random draw count are unchanged by this presentation migration.
 
+## Structured neighborhood referendum validation and lifecycle messages
+
+- Neighborhood referendum validation failures now expose stable status keys for missing game state, missing referendum, invalid active participant, voting away from an enabled polling station and duplicate votes. Legacy Spanish messages remain populated for existing callers.
+- The session routes referendum creation, arrival at a polling station, successful bot votes and rejected local/online votes through structured status metadata. The HUD resolves those statuses from the active locale instead of depending on exact matching of Spanish sentences.
+- Existing Spanish and English catalog entries are reused; no new translation IDs or gameplay-facing strings are embedded in the Core rules.
+- Editor regression tests cover the validation error-code/key mapping and Spanish/English rendering of failure and lifecycle statuses. They are committed source tests only and have not yet been executed in Unity Editor.
+- Vote weight, trust accumulation, quorum thresholds, participant rewards, common-good conversion, vote eligibility and turn progression are unchanged.
