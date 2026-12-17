@@ -182,6 +182,8 @@ namespace Commonspoly.Presentation
             var affected = WeatherAffectedTiles(value);
             if (string.IsNullOrWhiteSpace(affected))
                 affected = WeatherAffectedGoods(value);
+            if (string.IsNullOrWhiteSpace(affected))
+                affected = Ui("environment.tiles.none", "sin casillas asignadas", "no tiles assigned");
             var fallback = CommonspolyLocalization.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase)
                 ? "{0} ({1}) in {2}." : "{0} ({1}) en {2}.";
             var template = CommonspolyLocalization.Get("weather.alert", fallback);
